@@ -46,6 +46,9 @@ export default class FeedCrudManager {
       if (Object.hasOwn(item, field)) internalSchema[field] = item[field];
     }
     const attachment = item.attachment ?? item.attachments?.[0];
+    if (Array.isArray(item.attachments) && item.attachments.length === 0 && !item.attachment) {
+      internalSchema.mediaFile = null;
+    }
 
     if (Object.hasOwn(item, "language")) internalSchema.language = item.language || undefined;
     if (item._microfeed && Object.hasOwn(item._microfeed, "slug")) internalSchema.applySlug = item._microfeed.slug;

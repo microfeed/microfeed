@@ -120,6 +120,19 @@ describe("transport-neutral item service", () => {
     ).toBe(true);
   });
 
+  it("clears an attachment explicitly while preserving it when omitted", async () => {
+    const {crud, database} = await databaseAndCrud();
+    const id = await createItem(crud, {title: "Attachment test", attachments: [{category: "external_url", url: "https://example.com/attachment"}]});
+    try {
+      expect((await updateItem(database, crud, id, {title: "Preserved"}))?.mediaFile?.url).toBe("https://example.com/attachment");
+      const updated = await updateItem(database, crud, id, {attachments: []});
+      expect(updated?.mediaFile).toBeNull();
+      expect((await database.getItemById(id))?.mediaFile).toBeNull();
+      const publicFeed = await database.getPublicJsonData({...crud.feedContent, items: [updated]}, true);
+      expect(publicFeed.items[0]?.attachments ?? []).toEqual([]);
+    } finally {await env.FEED_DB.prepare("DELETE FROM items WHERE id = ?").bind(id).run();}
+  });
+
   it("returns not found instead of creating mutation targets", async () => {
     const {crud, database} = await databaseAndCrud();
     expect(await updateItem(database, crud, ITEM_ID, {title: "Nope"}))
