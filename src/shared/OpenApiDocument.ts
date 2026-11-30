@@ -202,7 +202,7 @@ export const OPENAPI_DOCUMENT = createDocument({
   tags: [
     {name: "MCP", description: "OAuth-protected Streamable HTTP server, available separately from REST access."},
     {name: "Tags", description: "Manage always-public tags and their item memberships."},
-    {name: "Discovery", description: "Public client connection metadata; app registrations require the instance owner's approval."},
+    {name: "Discovery", description: "Public connection metadata for server-approved API clients."},
     {name: "Feed", description: "Read the complete feed."},
     {name: "Items", description: "Create and manage feed items."},
     {name: "Pages", description: "Create and manage standalone public Pages."},
@@ -215,13 +215,13 @@ export const OPENAPI_DOCUMENT = createDocument({
     "/.well-known/oauth-authorization-server/api/auth": {
       servers: [{url: "/"}],
       get: {operationId: "getOAuthServerMetadata", summary: "Discover the OAuth authorization server", tags: ["Discovery"], security: [],
-        description: "Available with built-in login. Public clients use token authentication method none and PKCE S256, independently of MCP enablement. The optional registration endpoint is advertised only when MCP dynamic registration is enabled; API app approval remains owner-managed.",
+        description: "Available with built-in login. Public clients use token authentication method none and PKCE S256, independently of MCP enablement. The optional registration endpoint is advertised only when MCP dynamic registration is enabled; API app registrations are server-managed.",
         responses: {"200": success(apiOAuthServerMetadataSchema), "404": {description: "Built-in login disabled."}}},
     },
     "/.well-known/microfeed": {
       servers: [{url: "/"}],
       get: {operationId: "discoverMicrofeedClient", summary: "Discover API, OAuth and sync endpoints", tags: ["Discovery"], security: [],
-        description: "Public client discovery while the API and built-in login are enabled. Accepts trailing-slash forms. Configure the client ID and exact callback through the owner's Approved API apps form; registration is not public.",
+        description: "Public client discovery while the API and built-in login are enabled. Accepts trailing-slash forms. Official API apps have server-managed client IDs and exact callbacks; custom API app registration is not available. MCP registration remains separate.",
         responses: {"200": success(apiClientDiscoverySchema), "404": {description: "API or built-in login disabled."}}},
     },
     "/.well-known/oauth-protected-resource/api": {

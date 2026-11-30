@@ -18,6 +18,8 @@ export async function listApprovedApiApps(database: D1Database): Promise<Approve
 }
 export class ApiAppError extends Error {constructor(message: string, public status = 400) {super(message);}}
 
+// Internal policy administration for future client support. There is currently
+// no dashboard form or HTTP endpoint for custom API app registration.
 export async function saveApprovedApiApp(database: D1Database, origin: string, input: unknown, creating: boolean): Promise<ApprovedApiApp> {
   const parsed = approvedApiAppSchema.safeParse(input);
   if (!parsed.success) throw new ApiAppError(parsed.error.issues[0]?.message ?? "Check the app registration.");

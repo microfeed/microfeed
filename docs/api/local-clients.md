@@ -1,6 +1,6 @@
 ---
 title: Connect apps and sync content
-description: Approve public API apps, connect through browser OAuth, and mirror item text and tags into local SQLite.
+description: Connect official apps through browser OAuth and mirror item text and tags into local SQLite.
 ---
 
 An approved app can connect to a microfeed instance using its root URL, sign in
@@ -8,31 +8,32 @@ through the browser, and keep item text and tags in local SQLite. Browsing,
 latest lists, tag filters, and random review cards then work offline. Creating,
 editing, publishing, and deleting content require an immediate online API save.
 
-## Approve an app
+## Connect an official app
 
 Enable the API and the built-in microfeed login first. Cloudflare Access by
 itself does not provide this OAuth flow.
 
-1. Sign in as the instance owner and open **Account → Approved API apps**.
-2. Edit a known app or select **Add app**.
-3. Enter its public client ID, name, app type, and exact callback URLs supplied
-   by its developer. Several callbacks can belong to one app; wildcards are
-   rejected.
-4. Choose its maximum permissions and enable it.
-5. Save. Changes disconnect that app's current API sessions; users can reconnect
-   under the new policy. **Account → App access** manages granted connections.
+Official apps come with their connection details configured by microfeed. Enter
+the instance URL in the app, sign in in the browser, and approve the requested
+permissions. There is no app-registration form or callback URL to fill in.
+Use **Account → App access** to review or revoke granted connections.
 
-The database migration adds these disabled defaults:
+Database migrations install these server-managed registrations:
 
-| Client ID | Product |
-| --- | --- |
-| `microfeed-apple` | iOS, iPadOS, and macOS |
-| `microfeed-android` | Android |
-| `microfeed-browser-extension` | Chrome, Edge, and Firefox |
+| Client ID | Product | Callback |
+| --- | --- | --- |
+| `microfeed-apple` | iOS, iPadOS, and macOS | `org.microfeed.apple:/oauth/callback` |
+| `microfeed-android` | Android | `org.microfeed.android:/oauth/callback` |
+| `microfeed-browser-extension` | Chrome, Edge, and Firefox | Reserved; disabled until published extension callbacks ship |
 
 The existing `microfeed-cli` registration is preserved and managed by microfeed.
-Future apps and callbacks are registration data; adding them needs no Worker
-deployment. A public client ID is not a secret or proof of an installed app's
+Official native registrations are enabled for the API with read, write, and
+refresh permissions available for consent. The API itself must be enabled.
+These registrations prepare the server; they do not install the apps.
+Custom API app registration is not exposed in the dashboard or an account
+endpoint. Reusable registration policy remains in the backend for future use.
+Official callback changes ship with microfeed updates and database migrations.
+A public client ID is not a secret or proof of an installed app's
 identity. Browser consent and PKCE remain required. MCP retains its separate
 registration flow and token resource.
 
@@ -132,7 +133,8 @@ keeping that field.
 | `403` | Request the needed permission within the owner's policy. |
 | `404` | Check whether the API and built-in login are enabled. |
 
-Portable restore preserves approved public app configuration while clearing
+Portable restore preserves custom backend configuration and uses the current
+server-managed connection details for official apps, while clearing
 tokens and consents. It creates new sync history, so clients reconnect and
 bootstrap again. Keep device-owned review progress separate from replaceable
 content caches. The read-only MCP tool `sync_content` exposes the same sync

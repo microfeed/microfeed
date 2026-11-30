@@ -492,7 +492,7 @@ export const apiClientDiscoverySchema = z.object({
   api_version: z.literal("1"), api_base_url: z.url(), oauth_resource: z.url(),
   authorization_server_metadata: z.url(), protected_resource_metadata: z.url(),
   sync: z.object({url: z.url(), versions: z.array(z.literal(1))}),
-  client_registration: z.literal("owner-approved"),
+  client_registration: z.literal("built-in"),
 }).meta({id: "ClientDiscovery"});
 export const apiOAuthServerMetadataSchema = z.object({
   issuer: z.url(), authorization_endpoint: z.url(), token_endpoint: z.url(),

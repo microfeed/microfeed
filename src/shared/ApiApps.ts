@@ -2,9 +2,11 @@ import * as z from "zod";
 import {OAUTH_SCOPES} from "./OAuth";
 
 export const DEFAULT_API_APP_DEFINITIONS = [
-  {clientId: "microfeed-apple", name: "microfeed for Apple", type: "native"},
-  {clientId: "microfeed-android", name: "microfeed for Android", type: "native"},
-  {clientId: "microfeed-browser-extension", name: "microfeed browser extension", type: "user-agent-based"},
+  {clientId: "microfeed-apple", name: "microfeed for Apple", type: "native", redirectUris: ["org.microfeed.apple:/oauth/callback"], enabled: true},
+  {clientId: "microfeed-android", name: "microfeed for Android", type: "native", redirectUris: ["org.microfeed.android:/oauth/callback"], enabled: true},
+  // Published extension IDs determine its exact callbacks. Add them here and
+  // in a migration when the official extension is ready; never use wildcards.
+  {clientId: "microfeed-browser-extension", name: "microfeed browser extension", type: "user-agent-based", redirectUris: [], enabled: false},
 ] as const;
 
 export const approvedApiAppSchema = z.object({

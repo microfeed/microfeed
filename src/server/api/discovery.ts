@@ -15,7 +15,7 @@ export async function apiDiscoveryResponse(runtimeEnv: Env, request: Request): P
     ? apiClientDiscoverySchema.parse({api_version: "1", api_base_url: `${origin}/api/v1/`, oauth_resource: origin,
       authorization_server_metadata: `${origin}/.well-known/oauth-authorization-server/api/auth`,
       protected_resource_metadata: `${origin}/.well-known/oauth-protected-resource/api`,
-      sync: {url: `${origin}/api/v1/sync/`, versions: [1]}, client_registration: "owner-approved"})
+      sync: {url: `${origin}/api/v1/sync/`, versions: [1]}, client_registration: "built-in"})
     : apiMcpResourceMetadataSchema.parse(resource);
   return new Response(request.method === "HEAD" ? null : JSON.stringify(value), {headers: {"content-type": "application/json", "cache-control": "no-store"}});
 }

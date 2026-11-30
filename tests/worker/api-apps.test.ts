@@ -10,7 +10,6 @@ import {updateMcpSettings} from "@/server/mcp/settings";
 import {apiDiscoveryResponse} from "@/server/api/discovery";
 import {decideApiRequest} from "@/server/api/access";
 import {ALL as authRoute} from "@/pages/api/auth/[...all]";
-import {POST as register, PUT as update, GET as list} from "@/pages/[adminPath]/ajax/account/api-apps/index";
 import {onRequest} from "@/middleware";
 import {GET as oauthMetadata} from "@/pages/.well-known/oauth-authorization-server/api/auth";
 import type {ApprovedApiApp} from "@/shared/ApiApps";
@@ -30,13 +29,8 @@ async function throughMiddleware(req: Request) {
   const context = {request: req, url: new URL(req.url), params: {}, locals: {}} as APIContext;
   return await onRequest(context, async () => authRoute(context)) as Response;
 }
-const definition = (clientId = "microfeed-apple"): ApprovedApiApp => ({clientId, name: "Test app", type: "native", redirectUris: [CALLBACK], scopes: ["content:read", "offline_access"], enabled: true});
-async function saveViaForm(app: ApprovedApiApp, creating = false) {
-  const response = await call(creating ? register : update, request("/admin/ajax/account/api-apps/", {
-    method: creating ? "POST" : "PUT", headers: {"content-type": "application/json", origin: ORIGIN}, body: JSON.stringify(app),
-  }), true);
-  expect(response.status).toBe(creating ? 201 : 200);
-}
+const definition = (clientId: string): ApprovedApiApp => ({clientId, name: "Test app", type: "native", redirectUris: [CALLBACK], scopes: ["content:read", "offline_access"], enabled: true});
+const savePolicy = (app: ApprovedApiApp, creating = false) => saveApprovedApiApp(env.FEED_DB, ORIGIN, app, creating);
 async function authorize(app: ApprovedApiApp, resource = ORIGIN, browserOrigin?: string) {
   const verifier = "api-app-code-verifier-that-has-at-least-forty-three-characters";
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
@@ -78,18 +72,19 @@ beforeEach(async () => {
   await updateApiAccessSettings(env.FEED_DB, {enabled: true, publicDocsEnabled: false});
 });
 
-describe("owner-approved API apps", () => {
-  it("prefills disabled product registrations and keeps registration owner-only", async () => {
+describe("server-approved API apps", () => {
+  it("ships ready native registrations, reserves the extension, and preserves the CLI", async () => {
     expect((await listApprovedApiApps(env.FEED_DB)).map(x => x.clientId).sort()).toEqual(["microfeed-android", "microfeed-apple", "microfeed-browser-extension"]);
-    expect((await approvedApiApp(env.FEED_DB, "microfeed-android"))?.enabled).toBe(false);
-    expect((await call(list, request("/admin/ajax/account/api-apps/"))).status).toBe(404);
-    const untrusted = await call(register, request("/admin/ajax/account/api-apps/", {method: "POST", headers: {"content-type": "application/json", origin: "https://untrusted.example"}, body: JSON.stringify(definition("custom-untrusted"))}), true);
-    expect(untrusted.status).toBe(403);
+    expect(await approvedApiApp(env.FEED_DB, "microfeed-android")).toMatchObject({enabled: true, redirectUris: ["org.microfeed.android:/oauth/callback"]});
+    expect(await approvedApiApp(env.FEED_DB, "microfeed-browser-extension")).toMatchObject({enabled: false, redirectUris: []});
+    expect(await approvedApiApp(env.FEED_DB, "microfeed-cli")).toMatchObject({enabled: true, redirectUris: ["http://127.0.0.1:8977/callback"]});
     await expect(saveApprovedApiApp(env.FEED_DB, ORIGIN, definition("microfeed-cli"), true)).rejects.toMatchObject({status: 400});
   });
 
   it("connects approved Apple and custom API clients with MCP disabled", async () => {
-    const apple = definition(); await saveViaForm(apple);
+    const apple = await approvedApiApp(env.FEED_DB, "microfeed-apple");
+    expect(apple).toMatchObject({enabled: true, redirectUris: ["org.microfeed.apple:/oauth/callback"]});
+    if (!apple) throw new Error("Missing built-in Apple registration");
     const credentials = await authorize(apple);
     expect(await verifyOAuthAccessToken(env.FEED_DB, credentials.access_token, ORIGIN)).not.toBeNull();
     expect(await verifyOAuthAccessToken(env.FEED_DB, credentials.access_token, `${ORIGIN}/mcp/`, false)).toBeNull();
@@ -97,13 +92,14 @@ describe("owner-approved API apps", () => {
     expect(await decideApiRequest(env.FEED_DB, apiRequest, "/api/v1/sync/", "built-in")).toBe("allow-integration");
     const refresh = await throughMiddleware(request("/api/auth/oauth2/token", {method: "POST", headers: {"content-type": "application/x-www-form-urlencoded"}, body: new URLSearchParams({client_id: apple.clientId, grant_type: "refresh_token", refresh_token: credentials.refresh_token, resource: ORIGIN})}));
     expect(refresh.status).toBe(200);
-    const custom = definition("custom-new-platform"); await saveViaForm(custom, true);
+    // Reusable backend policy remains available without exposing registration UI.
+    const custom = definition("custom-new-platform"); await savePolicy(custom, true);
     expect(await verifyOAuthAccessToken(env.FEED_DB, (await authorize(custom)).access_token, ORIGIN)).not.toBeNull();
   });
 
   it("supports credential-free extension token exchange and protects cookie endpoints", async () => {
     const browser = {...definition("custom-extension"), type: "user-agent-based" as const, redirectUris: ["https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.chromiumapp.org/callback", "https://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.chromiumapp.org/callback"]};
-    await saveViaForm(browser, true);
+    await savePolicy(browser, true);
     await authorize(browser, ORIGIN, "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     const preflight = await throughMiddleware(request("/api/auth/oauth2/token", {method: "OPTIONS", headers: {origin: "https://extension.example", "access-control-request-method": "POST"}}));
     expect(preflight.status).toBe(204);
@@ -115,11 +111,11 @@ describe("owner-approved API apps", () => {
   });
 
   it("revokes API grants on policy changes while keeping MCP grants independent", async () => {
-    const app = definition("custom-policy"); await saveViaForm(app, true);
+    const app = definition("custom-policy"); await savePolicy(app, true);
     const api = await authorize(app);
     await updateMcpSettings(env, {enabled: true});
     const mcp = await authorize(app, `${ORIGIN}/mcp/`);
-    await saveViaForm({...app, enabled: false});
+    await savePolicy({...app, enabled: false});
     expect(await verifyOAuthAccessToken(env.FEED_DB, api.access_token, ORIGIN)).toBeNull();
     expect(await verifyOAuthAccessToken(env.FEED_DB, mcp.access_token, `${ORIGIN}/mcp/`, false)).not.toBeNull();
     const refresh = await throughMiddleware(request("/api/auth/oauth2/token", {method: "POST", headers: {"content-type": "application/x-www-form-urlencoded"}, body: new URLSearchParams({client_id: app.clientId, grant_type: "refresh_token", refresh_token: api.refresh_token, resource: ORIGIN})}));
@@ -127,7 +123,7 @@ describe("owner-approved API apps", () => {
   });
 
   it("rejects unknown apps, unsafe callbacks, excessive scopes and missing PKCE", async () => {
-    const app = definition("custom-validation"); await saveViaForm(app, true);
+    const app = definition("custom-validation"); await savePolicy(app, true);
     const base = new URLSearchParams({client_id: app.clientId, redirect_uri: CALLBACK, response_type: "code", scope: "content:read", resource: ORIGIN, code_challenge_method: "S256", code_challenge: "a".repeat(43)});
     for (const [field, value] of [["client_id", "unknown"], ["redirect_uri", "org.other.app:/callback"], ["scope", "content:write"], ["code_challenge_method", "plain"]]) {
       const query = new URLSearchParams(base); query.set(field!, value!);
@@ -139,7 +135,7 @@ describe("owner-approved API apps", () => {
   });
 
   it("rejects stale-policy tokens and refresh families even if they race grant deletion", async () => {
-    const app = definition("custom-concurrent-policy"); await saveViaForm(app, true);
+    const app = definition("custom-concurrent-policy"); await savePolicy(app, true);
     const credentials = await authorize(app);
     // Model an old exchange completing just after the policy mutation removed
     // existing grants: the old family still carries the earlier policy revision.
@@ -156,7 +152,7 @@ describe("owner-approved API apps", () => {
     expect(metadata).not.toHaveProperty("registration_endpoint");
     const response = await apiDiscoveryResponse(env, request("/.well-known/microfeed"));
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({oauth_resource: ORIGIN, client_registration: "owner-approved", sync: {url: `${ORIGIN}/api/v1/sync/`, versions: [1]}});
+    expect(await response.json()).toMatchObject({oauth_resource: ORIGIN, client_registration: "built-in", sync: {url: `${ORIGIN}/api/v1/sync/`, versions: [1]}});
     expect((await apiDiscoveryResponse(env, request("/.well-known/oauth-protected-resource/api"))).status).toBe(200);
     await updateApiAccessSettings(env.FEED_DB, {enabled: false, publicDocsEnabled: false});
     expect((await apiDiscoveryResponse(env, request("/.well-known/microfeed"))).status).toBe(404);

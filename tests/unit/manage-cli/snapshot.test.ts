@@ -1253,6 +1253,10 @@ describe("snapshot archive validation", () => {
     await applyMigrationRange(source, migrations, 0, migrations.length);
     insertRepresentativeData(source, migrations.length);
     source.exec(`UPDATE oauth_client SET apiEnabled = 1, apiScopes = '["content:read"]', redirectUris = '["org.microfeed.client:/oauth/callback"]' WHERE clientId = 'microfeed-apple';
+      UPDATE oauth_client SET apiEnabled = 0 WHERE clientId = 'microfeed-android';
+      UPDATE oauth_client SET apiEnabled = 1, redirectUris = '["https://outdated.example/callback"]' WHERE clientId = 'microfeed-browser-extension';
+      INSERT INTO oauth_client(id, clientId, name, type, redirectUris, apiApproved, apiEnabled, apiScopes)
+        VALUES ('custom-saved', 'custom-saved', 'Custom app', 'native', '["org.custom.app:/callback"]', 1, 1, '["content:read"]');
       INSERT INTO oauth_client(id, clientId, redirectUris) VALUES ('unapproved', 'unapproved', '[]');
       INSERT INTO oauth_access_token(id, token, clientId, userId, expiresAt, createdAt, scopes, resource)
         VALUES ('snapshot-test-token', 'snapshot-test-hash', 'microfeed-apple', 'owner', '2027-01-01', '2026-01-01', '["content:read"]', 'https://source.example');`);
@@ -1266,7 +1270,13 @@ describe("snapshot archive validation", () => {
     target.exec("UPDATE items SET content_text = content_text || ' restored';");
     target.exec(buildRestoreFinalizationSql("restored-instance"));
     expect(target.prepare("SELECT apiApproved, apiEnabled, apiScopes, redirectUris FROM oauth_client WHERE clientId = 'microfeed-apple'").get())
-      .toEqual({apiApproved: 1, apiEnabled: 1, apiScopes: '["content:read"]', redirectUris: '["org.microfeed.client:/oauth/callback"]'});
+      .toEqual({apiApproved: 1, apiEnabled: 1, apiScopes: '["content:read","content:write","offline_access"]', redirectUris: '["org.microfeed.apple:/oauth/callback"]'});
+    expect(target.prepare("SELECT apiEnabled, redirectUris FROM oauth_client WHERE clientId = 'microfeed-android'").get())
+      .toEqual({apiEnabled: 0, redirectUris: '["org.microfeed.android:/oauth/callback"]'});
+    expect(target.prepare("SELECT apiEnabled, redirectUris FROM oauth_client WHERE clientId = 'microfeed-browser-extension'").get())
+      .toEqual({apiEnabled: 0, redirectUris: '[]'});
+    expect(target.prepare("SELECT apiEnabled, apiScopes, redirectUris FROM oauth_client WHERE clientId = 'custom-saved'").get())
+      .toEqual({apiEnabled: 1, apiScopes: '["content:read"]', redirectUris: '["org.custom.app:/callback"]'});
     expect(target.prepare("SELECT count(*) AS n FROM oauth_client WHERE clientId = 'unapproved'").get()?.n).toBe(0);
     expect(target.prepare("SELECT count(*) AS n FROM oauth_access_token").get()?.n).toBe(0);
     expect(target.prepare("SELECT epoch FROM content_sync_clock").get()?.epoch).not.toBe(epoch);
