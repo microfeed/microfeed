@@ -19,9 +19,10 @@ describe("form request origin checks", () => {
   it.each([
     {origin: "https://untrusted.example"}, {origin: "null"},
     {"sec-fetch-site": "cross-site"}, {"sec-fetch-site": "same-site"}, {"sec-fetch-site": "none"},
-  ] as Array<Record<string, string>>)("blocks browser form submissions to OAuth machine endpoints: %j", headers => {
+  ] as Array<Record<string, string>>)("allows credential-free public-client exchanges but blocks cross-origin cookies: %j", headers => {
     for (const endpoint of ["token", "revoke", "introspect"]) {
-      expect(isForbiddenFormRequest(form(`/api/auth/oauth2/${endpoint}`, headers))).toBe(true);
+      expect(isForbiddenFormRequest(form(`/api/auth/oauth2/${endpoint}`, headers))).toBe(false);
+      expect(isForbiddenFormRequest(form(`/api/auth/oauth2/${endpoint}`, {...headers, cookie: "session=test"}))).toBe(true);
     }
   });
 

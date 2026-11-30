@@ -30,12 +30,21 @@ export const API_LLMS_FULL_TEXT = `# microfeed API\n\n` +
   `schema. You do not need to fetch another document to understand or use ` +
   `the API.\n\n` +
   `Use this API to build integrations that create and manage content in this ` +
-  `microfeed instance. Send either a full-access API key or a scoped, ` +
+  `microfeed instance. Send either a scoped named API key or a scoped, ` +
   `short-lived OAuth access token using Bearer authentication:\n\n` +
   `Authorization: Bearer YOUR_CREDENTIAL\n\n` +
   `OAuth read operations require content:read. Mutating operations require ` +
   `content:write. offline_access permits a rotating refresh token. A missing ` +
   `or invalid credential returns 401; an inadequate OAuth scope returns 403.\n\n` +
+  `Official API apps use built-in client IDs and exact server-managed callbacks, ` +
+  `authorization-code PKCE S256, and resource equal to the instance origin. ` +
+  `Discover endpoints and supported sync versions at /.well-known/microfeed. ` +
+  `Custom API app registration is not exposed. MCP keeps separate registration and its /mcp/ audience. ` +
+  `GET ${API_BASE_PATH}sync/ bootstraps item text/metadata and tags, then returns ` +
+  `indexed changes/deletion IDs after an opaque cursor. Apply each page and cursor ` +
+  `atomically in local SQLite. Rebuild on sync_reset_required; preserve the cache ` +
+  `and upgrade on sync_upgrade_required. Content edits require immediate online ` +
+  `mutation requests. Do not queue them or automatically load media resources.\n\n` +
   `When operating from a microfeed repository clone, prefer ` +
   `\`yarn microfeed --json\`. Let that CLI inject and refresh credentials, ` +
   `use JSON file or standard-input payloads, never request or print a key or ` +

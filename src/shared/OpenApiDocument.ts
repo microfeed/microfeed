@@ -26,6 +26,11 @@ import {
   apiPodcastChaptersSchema,
   apiSearchQuerySchema,
   apiSearchResponseSchema,
+  apiSyncQuerySchema,
+  apiSyncResponseSchema,
+  apiSyncErrorSchema,
+  apiClientDiscoverySchema,
+  apiOAuthServerMetadataSchema,
   apiSiteFileCreateResponseSchema,
   apiSiteFileInputSchema,
   apiSiteFileListResponseSchema,
@@ -148,7 +153,7 @@ export const OPENAPI_DOCUMENT = createDocument({
     version: MICROFEED_VERSION,
     description:
       "Create, read, update, and delete content in this microfeed instance. " +
-      "Send an API key using Bearer authentication. A protected dashboard " +
+      "Send a named API key or approved API app's scoped OAuth token using Bearer authentication. A protected dashboard " +
       "can separately expose experimental, draft-only WebMCP site tools to " +
       "compatible browser agents after the signed-in dashboard is opened; " +
       "WebMCP is separate from the optional OAuth MCP server at /mcp/.",
@@ -197,6 +202,7 @@ export const OPENAPI_DOCUMENT = createDocument({
   tags: [
     {name: "MCP", description: "OAuth-protected Streamable HTTP server, available separately from REST access."},
     {name: "Tags", description: "Manage always-public tags and their item memberships."},
+    {name: "Discovery", description: "Public connection metadata for server-approved API clients."},
     {name: "Feed", description: "Read the complete feed."},
     {name: "Items", description: "Create and manage feed items."},
     {name: "Pages", description: "Create and manage standalone public Pages."},
@@ -206,6 +212,24 @@ export const OPENAPI_DOCUMENT = createDocument({
     {name: "Media", description: "Prepare same-origin media uploads."},
   ],
   paths: {
+    "/.well-known/oauth-authorization-server/api/auth": {
+      servers: [{url: "/"}],
+      get: {operationId: "getOAuthServerMetadata", summary: "Discover the OAuth authorization server", tags: ["Discovery"], security: [],
+        description: "Available with built-in login. Public clients use token authentication method none and PKCE S256, independently of MCP enablement. The optional registration endpoint is advertised only when MCP dynamic registration is enabled; API app registrations are server-managed.",
+        responses: {"200": success(apiOAuthServerMetadataSchema), "404": {description: "Built-in login disabled."}}},
+    },
+    "/.well-known/microfeed": {
+      servers: [{url: "/"}],
+      get: {operationId: "discoverMicrofeedClient", summary: "Discover API, OAuth and sync endpoints", tags: ["Discovery"], security: [],
+        description: "Public client discovery while the API and built-in login are enabled. Accepts trailing-slash forms. Official API apps have server-managed client IDs and exact callbacks; custom API app registration is not available. MCP registration remains separate.",
+        responses: {"200": success(apiClientDiscoverySchema), "404": {description: "API or built-in login disabled."}}},
+    },
+    "/.well-known/oauth-protected-resource/api": {
+      servers: [{url: "/"}],
+      get: {operationId: "getApiResourceMetadata", summary: "Discover API OAuth resource", tags: ["Discovery"], security: [],
+        description: "API resource metadata, independent of MCP enablement. The resource is this instance's origin. Accepts trailing-slash forms.",
+        responses: {"200": success(apiMcpResourceMetadataSchema), "404": {description: "API or built-in login disabled."}}},
+    },
     "/mcp/": mcpTransportPath(),
     "/mcp": mcpTransportPath(true),
     "/.well-known/oauth-protected-resource": mcpMetadataPath(),
@@ -621,6 +645,21 @@ export const OPENAPI_DOCUMENT = createDocument({
         },
       },
     },
+    "/sync/": {
+      get: {
+        operationId: "syncContent", summary: "Sync item text, metadata, and tags", tags: ["Items"], security: readSecurity,
+        description: "Initial download and incremental read sync for local SQLite clients. Omit cursor to bootstrap, then persist each returned cursor with its upserts, membership replacements, and deletions in one local transaction. Every returned item or tag replaces its previous local representation; deletion IDs remove entities and their memberships. Continue while has_more is true; later calls with the completed cursor read only changed states using an indexed version range. A fixed upper version bounds each run; concurrent changes arrive in the next run. No Pages, site files, or media bytes. Unknown optional fields may be ignored. Cursors are instance/history/protocol-bound; on reset build a replacement cache before discarding the old one. Existing online mutation operations remain authoritative; writes are never queued by sync.",
+        requestParams: {query: apiSyncQuerySchema},
+        responses: {
+          "200": success(apiSyncResponseSchema),
+          "400": {description: "Malformed query or cursor.", ...json(apiSyncErrorSchema)},
+          "401": error("Missing or invalid Bearer credential."), "403": error("Requires content:read."),
+          "404": error("API disabled."),
+          "409": {description: "History or instance changed; bootstrap a replacement content cache.", ...json(apiSyncErrorSchema)},
+          "426": {description: "Unsupported sync version; preserve cache and upgrade the client.", ...json(apiSyncErrorSchema)},
+        },
+      },
+    },
     "/search/": {
       get: {
         security: readSecurity,
@@ -704,7 +743,7 @@ export const OPENAPI_DOCUMENT = createDocument({
         type: "http",
         scheme: "bearer",
         description:
-          "A named mf_ integration credential sent using Bearer authentication. " +
+          "A named mf_ integration credential or an approved app's OAuth token for the instance-origin API resource, sent using Bearer authentication. MCP resource tokens are not accepted. " +
           "The credential must have the read or write permission required by the operation.",
       },
     },

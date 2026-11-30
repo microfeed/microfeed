@@ -5,6 +5,8 @@ import {MICROFEED_OAUTH_CLIENT_ID, OAUTH_ACCESS_TOKEN_PREFIX, OAUTH_REFRESH_TOKE
 export interface OAuthResourceBinding {
   validated?: boolean;
   resource?: string | null;
+  apiRevision?: number;
+  authorizedApiRevision?: number | null;
 }
 
 export async function storedOAuthTokenHash(token: string, prefix: string): Promise<string | null> {
@@ -45,10 +47,11 @@ export async function validateTokenResource(
     const hash = typeof body.refresh_token === "string"
       ? await storedOAuthTokenHash(body.refresh_token, OAUTH_REFRESH_TOKEN_PREFIX) : null;
     const row = hash ? await database.prepare(
-      'SELECT resource FROM oauth_refresh_token WHERE token = ? LIMIT 1',
-    ).bind(hash).first<{resource: string | null}>() : null;
+      'SELECT resource, apiRevision FROM oauth_refresh_token WHERE token = ? LIMIT 1',
+    ).bind(hash).first<{resource: string | null; apiRevision: number | null}>() : null;
     if (!row) return invalidTarget();
     authorized = row.resource;
+    binding.authorizedApiRevision = row.apiRevision;
   }
   if (requested !== authorized || (requested === mcpResource(origin) && !mcpEnabled)) return invalidTarget();
   binding.resource = authorized;
@@ -70,8 +73,8 @@ export async function bindOAuthResponse(database: D1Database, request: Request, 
   const accessHash = data.access_token ? await storedOAuthTokenHash(data.access_token, OAUTH_ACCESS_TOKEN_PREFIX) : null;
   const refreshHash = data.refresh_token ? await storedOAuthTokenHash(data.refresh_token, OAUTH_REFRESH_TOKEN_PREFIX) : null;
   if (!accessHash) throw new Error("Expected an opaque OAuth access token.");
-  const statements = [database.prepare('UPDATE oauth_access_token SET resource = ? WHERE token = ?').bind(binding.resource ?? null, accessHash)];
-  if (refreshHash) statements.push(database.prepare('UPDATE oauth_refresh_token SET resource = ? WHERE token = ?').bind(binding.resource ?? null, refreshHash));
+  const statements = [database.prepare('UPDATE oauth_access_token SET resource = ?, apiRevision = ? WHERE token = ?').bind(binding.resource ?? null, binding.apiRevision ?? null, accessHash)];
+  if (refreshHash) statements.push(database.prepare('UPDATE oauth_refresh_token SET resource = ?, apiRevision = ? WHERE token = ?').bind(binding.resource ?? null, binding.apiRevision ?? null, refreshHash));
   const results = await database.batch(statements);
   if (results.some(result => result.meta.changes !== 1)) throw new Error("OAuth resource binding failed.");
   return response;

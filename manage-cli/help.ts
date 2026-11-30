@@ -249,6 +249,7 @@ export const CLI_COMMANDS: readonly CliCommandMetadata[] = [
       "Item and tag URLs, redirect reservations, and item-tag memberships are preserved. Older snapshots restore without tags. Restore imports durable rows before enabling database triggers and rejects reserved /tags/ route collisions before upgrading.",
       "Every archive records the exact applied migration filenames and SHA-256 hashes. Restore recreates that historical schema and ledger, then applies this checkout's newer migrations.",
       "D1 FTS virtual tables are rebuildable rather than archived. Creation briefly removes them for export and always recreates them; restore rebuilds them from durable item, Page, and tag data.",
+      "Approved public API app configuration is preserved without OAuth tokens or consents. Content sync history is rebuilt; clients reconnect and bootstrap. Fresh-target checks accept only unchanged disabled app defaults.",
       "Long-running create and restore phases show an animated elapsed-time indicator with brief D1, migration, R2, and verification updates.",
       "Archive validation and target readiness are separate checks. A valid archive is not restorable until fresh-target validation also succeeds.",
       "If a completed initialization is missing its fingerprint, --dry-run can repair the local safety record only after read-only Worker, D1, migration, bootstrap-data, installation-identity, and R2 checks pass.",

@@ -5,6 +5,7 @@ import {describe, expect, it} from "vitest";
 
 import AccountSettingsApp from "@/components/admin/account/AccountSettingsApp";
 import OAuthConsentApp from "@/components/admin/api/OAuthConsentApp";
+import {ADMIN_ACCOUNT_SECTIONS} from "@/shared/AdminAccountNavigation";
 
 const client = {
   clientId: "client-id",
@@ -16,6 +17,19 @@ const client = {
 };
 
 describe("App access", () => {
+  it("keeps connection revocation without exposing client registration, even with legacy props", () => {
+    const legacyProps = {
+      apiEnabled: true, applications: [], builtInEmail: "owner@example.com",
+      cloudflareAccessDetected: false, hostname: "feed.example.com", passkeys: [], sessions: [],
+      apiApps: [],
+    };
+    const output = renderToStaticMarkup(React.createElement(AccountSettingsApp, legacyProps));
+    expect(output).toContain('id="app-access"');
+    expect(output).not.toContain('id="approved-api-apps"');
+    expect(output).not.toContain('id="api-app-callbacks"');
+    expect(ADMIN_ACCOUNT_SECTIONS.some(section => String(section.id) === "approved-api-apps")).toBe(false);
+  });
+
   it("groups CLI computers and keeps suspended connections revocable", () => {
     const output = renderToStaticMarkup(React.createElement(AccountSettingsApp, {
       apiEnabled: false,

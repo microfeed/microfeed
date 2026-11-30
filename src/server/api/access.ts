@@ -40,6 +40,7 @@ function integrationSuffix(suffix: string, legacy: boolean): boolean {
       suffix === "tags/" || /^tags\/[^/]+\/$/u.test(suffix) ||
       /^tags\/by-id\/[^/]+\/$/u.test(suffix) ||
       suffix === "search/" ||
+      suffix === "sync/" ||
       suffix === "pages/" ||
       suffix === "pages/validate/" ||
       /^pages\/[^/]+\/$/u.test(suffix) ||

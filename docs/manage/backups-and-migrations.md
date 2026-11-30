@@ -31,6 +31,10 @@ App-access connections, temporary CLI credentials, and dashboard sessions are
 intentionally not portable. Run `npx @microfeed/cli login <restored-site-url>`
 before managing restored content.
 
+Approved API app names, callbacks, scopes, and enabled states are portable.
+Access/refresh tokens and consents are cleared, and content sync history is
+rebuilt. Apps reconnect and bootstrap their local content cache after restore.
+
 ## Test a production snapshot locally
 
 ```console

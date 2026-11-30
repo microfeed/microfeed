@@ -14,6 +14,8 @@ import {mcpAvailable} from "@/server/mcp/settings";
 import {mcpResource} from "@/shared/Mcp";
 import {bindOAuthResponse, oauthBody, normalizeOAuthResource, storedOAuthTokenHash as storedTokenHash, type OAuthResourceBinding} from "@/server/auth/oauth-resource";
 import {createMicrofeedAuth} from "@/server/auth/better-auth";
+import {apiAuthorizationAllowed} from "@/server/auth/api-apps";
+import {oauthMachineRequest} from "@/server/auth/request-origin";
 import {
   revokeOAuthConnectionTokens,
   touchOAuthConnection,
@@ -237,7 +239,7 @@ export const ALL: APIRoute = async ({request: originalRequest}) => {
   }
   const prepared = await requestWithOAuthConnection(resourceRequest);
   if (prepared instanceof Response) return prepared;
-  const request = prepared.request;
+  const request = oauthMachineRequest(prepared.request);
   if (!await hasExactRegisteredRedirect(request)) {
     return Response.json(
       {
@@ -255,9 +257,11 @@ export const ALL: APIRoute = async ({request: originalRequest}) => {
   if (url.pathname === "/api/auth/oauth2/authorize") {
     try {
       const resource = normalizeOAuthResource(url.searchParams.get("resource"), url.origin);
-      if (url.searchParams.get("client_id") !== MICROFEED_OAUTH_CLIENT_ID &&
+      if (resource === url.origin) {
+        if (!await apiAuthorizationAllowed(env.FEED_DB, url.origin, url.searchParams)) return oauthError("This API application is not enabled or its callback, scopes, or PKCE parameters are not allowed.");
+      } else if (url.searchParams.get("client_id") !== MICROFEED_OAUTH_CLIENT_ID &&
           (!enabled || resource !== mcpResource(url.origin))) {
-        return oauthError("Enable the MCP server and request its resource URL before authorizing this application.");
+        return oauthError("An approved API application must request the API resource, or an MCP application must request the enabled MCP resource.");
       }
       if (resource === mcpResource(url.origin) && !enabled) return oauthError("The MCP server is disabled.");
       if (resource === mcpResource(url.origin) &&
@@ -276,7 +280,14 @@ export const ALL: APIRoute = async ({request: originalRequest}) => {
   const path = new URL(request.url).pathname;
   const consentBody = path === "/api/auth/oauth2/consent" ? await oauthBody(request.clone()) : {};
   const consentQuery = typeof consentBody.oauth_query === "string" ? new URLSearchParams(consentBody.oauth_query) : null;
-  if (consentQuery && consentQuery.get("client_id") !== MICROFEED_OAUTH_CLIENT_ID && !enabled) return oauthError("The MCP server is disabled.");
+  if (consentQuery) {
+    try {
+      const resource = normalizeOAuthResource(consentQuery.get("resource"), url.origin);
+      if (resource === url.origin) {
+        if (!await apiAuthorizationAllowed(env.FEED_DB, url.origin, consentQuery)) return oauthError("This API application is no longer allowed.");
+      } else if (consentQuery.get("client_id") !== MICROFEED_OAUTH_CLIENT_ID && (!enabled || resource !== mcpResource(url.origin))) return oauthError("The MCP server is disabled or its resource is missing.");
+    } catch {return oauthError("The requested OAuth resource is invalid.");}
+  }
   const handoff = consentQuery?.get("client_id") === MICROFEED_OAUTH_CLIENT_ID
     ? await oauthConnectionHandoff(request, env.BETTER_AUTH_SECRET) : null;
   let consentAccepted = false;

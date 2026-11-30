@@ -4,6 +4,7 @@ import {OPENAPI_DOCUMENT} from "@/shared/OpenApiDocument";
 import {OAUTH_SCOPES} from "@/shared/OAuth";
 import * as operations from "@/server/content/operations";
 import * as tags from "@/server/tags/operations";
+import {syncContentOperation} from "@/server/sync/operation";
 import {contentResult, feedResult, type ContentOperation} from "@/server/content/operation";
 import {podcastChaptersData} from "@/server/feed/responses";
 
@@ -38,6 +39,7 @@ function tool(operationId: string, operation: ContentOperation, fields: z.ZodRaw
 }
 
 export const MCP_TOOLS = [
+  tool("syncContent", syncContentOperation, schemas.apiSyncQuerySchema.shape),
   tool("getFeed", operations.getFeedOperation, schemas.apiPaginationQuerySchema.shape),
   tool("searchContent", operations.searchItemsOperation, schemas.apiSearchQuerySchema.shape),
   tool("getItem", operations.getItemOperation, {itemId: schemas.apiItemIdSchema}),
