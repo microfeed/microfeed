@@ -3,6 +3,7 @@ export const ADMIN_ACCOUNT_SECTIONS = [
   {icon: "passkey", id: "passkeys", name: "Passkeys"},
   {icon: "sessions", id: "active-sessions", name: "Active sessions"},
   {icon: "apps", id: "app-access", name: "App access"},
+  {icon: "apps", id: "approved-api-apps", name: "Approved API apps"},
 ] as const;
 
 export type AdminAccountSection = typeof ADMIN_ACCOUNT_SECTIONS[number];

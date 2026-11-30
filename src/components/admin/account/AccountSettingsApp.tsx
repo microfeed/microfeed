@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 
 import {authClient} from "@/client/auth-client";
+import ApprovedApiApps from "./ApprovedApiApps";
+import type {ApprovedApiApp} from "@/shared/ApiApps";
 import {showToast} from "@/client/ToastUtils";
 import type {
   AccountPasskeySummary,
@@ -39,6 +41,7 @@ import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
 
 interface Props {
+  apiApps?: ApprovedApiApp[];
   apiEnabled: boolean;
   applications: OAuthApplicationAccessSummary[];
   builtInEmail?: string;
@@ -344,6 +347,7 @@ export default function AccountSettingsApp(props: Props) {
         </SectionCard>
       </section>
 
+      {props.apiApps && <ApprovedApiApps initialApps={props.apiApps} />}
       <Dialog
         open={credentialDialog === "password"}
         onOpenChange={(open) => {

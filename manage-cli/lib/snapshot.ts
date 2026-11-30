@@ -19,6 +19,8 @@ import {
   OAUTH_SCOPES,
 } from "../../src/shared/OAuth";
 import {ITEM_SEARCH_VIRTUAL_TABLE_PREFIXES} from "../../src/shared/ItemSearchSql";
+import {CONTENT_SYNC_REBUILD_SQL} from "../../src/shared/ContentSync";
+import {DEFAULT_API_APP_DEFINITIONS} from "../../src/shared/ApiApps";
 import {repositoryRoot} from "./process";
 
 export const SNAPSHOT_FORMAT = "microfeed-portable-snapshot";
@@ -37,6 +39,7 @@ export const SNAPSHOT_TABLES = {
     "site_files",
     "settings",
     "api_keys",
+    "approved_api_apps",
     "auth_user",
     "auth_account",
     "passkey",
@@ -76,10 +79,35 @@ export const SNAPSHOT_TABLES = {
     "webhook_subscriptions",
   ],
   internal: ["_cf_KV", "d1_kv"],
-  targetSpecific: ["microfeed_installation"],
+  targetSpecific: ["microfeed_installation", "content_sync_clock", "content_sync_state"],
 } as const;
 
 export type SnapshotTableCategory = keyof typeof SNAPSHOT_TABLES;
+
+// Seeded public registrations are expected bootstrap data, not evidence of a
+// used restore target. Any custom registration or changed default still fails.
+export function validateFreshOAuthDefaults(input: {
+  applicationRowCounts: Record<string, number>;
+  oauthClientRows?: readonly Record<string, unknown>[];
+  approvedApiAppRows?: readonly Record<string, unknown>[];
+}): void {
+  const clients = input.oauthClientRows ?? [];
+  const apps = input.approvedApiAppRows ?? [];
+  if (!(input.applicationRowCounts.oauth_client ?? 0) && !(input.applicationRowCounts.approved_api_apps ?? 0) && !clients.length && !apps.length) return;
+  const defaults = [{clientId: MICROFEED_OAUTH_CLIENT_ID, name: "microfeed CLI", type: "native"}, ...DEFAULT_API_APP_DEFINITIONS];
+  const scopes = JSON.stringify(Object.values(OAUTH_SCOPES));
+  const validClients = clients.length === defaults.length && input.applicationRowCounts.oauth_client === clients.length &&
+    defaults.every(definition => clients.some(row => row.id === definition.clientId && row.clientId === definition.clientId &&
+      row.name === definition.name && row.type === definition.type && row.public === 1 && row.requirePKCE === 1 &&
+      row.skipConsent === 0 && row.disabled === 0 && row.apiApproved === 1 && row.apiRevision === 0 && row.apiEnabled === Number(definition.clientId === MICROFEED_OAUTH_CLIENT_ID) &&
+      row.redirectUris === JSON.stringify(definition.clientId === MICROFEED_OAUTH_CLIENT_ID ? [MICROFEED_OAUTH_CALLBACK_URL] : []) &&
+      row.scopes === scopes && row.apiScopes === scopes && row.tokenEndpointAuthMethod === "none" &&
+      row.grantTypes === '["authorization_code","refresh_token"]' && row.responseTypes === '["code"]' &&
+      ["clientSecret", "userId", "uri", "icon", "contacts", "tos", "policy", "softwareId", "softwareVersion", "softwareStatement", "referenceId", "metadata", "enableEndSession", "subjectType", "postLogoutRedirectUris"].every(key => row[key] === null || row[key] === undefined)));
+  const validApps = apps.length === DEFAULT_API_APP_DEFINITIONS.length && input.applicationRowCounts.approved_api_apps === apps.length &&
+    DEFAULT_API_APP_DEFINITIONS.every(definition => apps.some(row => row.clientId === definition.clientId && row.name === definition.name && row.type === definition.type && row.redirectUris === "[]" && row.scopes === scopes && row.enabled === 0));
+  if (!validClients || !validApps) throw new Error("The remote D1 OAuth registrations differ from the disabled defaults of a fresh instance.");
+}
 
 export interface SnapshotMigration {
   filename: string;
@@ -770,6 +798,7 @@ export function buildRestoreSql(input: {
     ...tablesToDrop.map((table) => `DROP TABLE IF EXISTS ${sqlIdentifier(table)};`),
     ...schema.filter((statement) => !isTrigger(statement)).map((statement) => `${statement};`),
     unwrapD1Export(input.dataSql),
+    ...(input.snapshotApplicationTables.includes("content_sync_clock") ? [CONTENT_SYNC_REBUILD_SQL] : []),
     ...schema.filter(isTrigger).map((statement) => `${statement};`),
     "",
   ].join("\n");
@@ -799,6 +828,10 @@ export function buildRestoreFinalizationSql(instanceId: string): string {
       `${sqlString("none")}, ` +
       `${sqlString(JSON.stringify(["authorization_code", "refresh_token"]))}, ` +
       `${sqlString(JSON.stringify(["code"]))}, 1, ${sqlString("native")}, 1);`,
+    `UPDATE oauth_client SET apiApproved = 1, apiEnabled = 1, apiScopes = ${sqlString(officialScopes)} WHERE clientId = ${sqlString(MICROFEED_OAUTH_CLIENT_ID)};`,
+    `INSERT INTO oauth_client (id, clientId, name, type, redirectUris, scopes, public, requirePKCE, skipConsent, disabled, tokenEndpointAuthMethod, grantTypes, responseTypes, createdAt, updatedAt, apiApproved, apiEnabled, apiScopes)
+     SELECT clientId, clientId, name, type, redirectUris, ${sqlString(officialScopes)}, 1, 1, 0, 0, 'none', '["authorization_code","refresh_token"]', '["code"]', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, enabled, scopes FROM approved_api_apps;`,
+    `UPDATE content_sync_clock SET epoch = lower(hex(randomblob(16))) WHERE id = 1;`,
     `DELETE FROM ${sqlIdentifier("microfeed_installation")};`,
     `INSERT INTO ${sqlIdentifier("microfeed_installation")} ` +
       `(${sqlIdentifier("id")}, ${sqlIdentifier("instanceId")}) VALUES ` +

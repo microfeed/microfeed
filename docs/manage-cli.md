@@ -927,6 +927,12 @@ alerts are deployment-specific and are recreated empty; after a restore,
 create new endpoints and distribute their new signing secrets.
 `publicBucketUrl` is reset to `/media/`.
 
+Approved public API app configuration is preserved without OAuth tokens or
+consents; dynamically registered MCP clients reconnect. Sync state is rebuilt
+with a new history identifier so cached clients receive a reset instead of
+resuming an old cursor. Fresh-target checks accept only the unchanged disabled
+app defaults; custom registrations and edited defaults still block repair.
+
 ### Restore safety and recovery
 
 Local restore requires a name that has never been initialized. It builds D1 and

@@ -1,4 +1,5 @@
-import {OAUTH_ACCESS_TOKEN_PREFIX} from "@/shared/OAuth";
+import {MICROFEED_OAUTH_CLIENT_ID, OAUTH_ACCESS_TOKEN_PREFIX} from "@/shared/OAuth";
+import {oauthScopes} from "./api-apps";
 
 interface OAuthAccessTokenRow {
   clientId: string;
@@ -6,6 +7,11 @@ interface OAuthAccessTokenRow {
   expiresAt: Date | number | string;
   scopes: string | string[];
   resource: string | null;
+  apiApproved: number;
+  apiEnabled: number;
+  apiScopes: string;
+  tokenApiRevision: number | null;
+  clientApiRevision: number;
 }
 
 export interface OAuthAccessGrant {
@@ -72,7 +78,8 @@ export async function verifyOAuthAccessToken(
        access_token."expiresAt" AS "expiresAt",
        access_token."scopes" AS "scopes",
        access_token."resource" AS "resource",
-       client."disabled" AS "disabled"
+       client."disabled" AS "disabled", client.apiApproved, client.apiEnabled, client.apiScopes,
+       client.apiRevision AS clientApiRevision, access_token.apiRevision AS tokenApiRevision
      FROM "oauth_access_token" AS access_token
      JOIN "oauth_client" AS client
        ON client."clientId" = access_token."clientId"
@@ -84,6 +91,10 @@ export async function verifyOAuthAccessToken(
     return null;
   }
   if (row.resource === null ? !allowLegacyResource : row.resource !== expectedResource) return null;
+  const apiResource = expectedResource && expectedResource === new URL(expectedResource).origin;
+  if (row.resource === null && row.clientId !== MICROFEED_OAUTH_CLIENT_ID) return null;
+  if (apiResource && (!row.apiApproved || !row.apiEnabled || parseScopes(row.scopes).some(scope => !oauthScopes(row.apiScopes).includes(scope)))) return null;
+  if (apiResource && row.tokenApiRevision !== row.clientApiRevision && !(row.clientId === MICROFEED_OAUTH_CLIENT_ID && row.clientApiRevision === 0 && row.tokenApiRevision === null)) return null;
   return {
     resource: row.resource,
     clientId: row.clientId,

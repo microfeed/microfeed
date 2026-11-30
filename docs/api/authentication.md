@@ -3,13 +3,15 @@ title: Bearer authentication
 description: Enable the microfeed API, create a named API key, and send it in the Authorization Bearer header.
 ---
 
-Every direct REST API request uses a named API key in the standard
-`Authorization: Bearer` header. The API is disabled by default on a new
+REST API requests use a named API key or an approved app's scoped OAuth access
+token in the standard `Authorization: Bearer` header. Public apps use
+[browser OAuth and owner approval](/api/local-clients/); unattended integrations
+can use named keys. The API is disabled by default on a new
 instance, so an administrator must enable it before an integration can connect.
 Never use a Cloudflare token or dashboard password as an API credential.
 
-“Bearer” means the request is allowed because it carries the secret API key.
-Anyone who obtains that key can use its access, so keep it in the integration’s
+“Bearer” means the request is allowed because it carries the secret credential.
+Anyone who obtains it can use its access, so keep it in the integration’s
 secret storage and never place it in public code or documentation.
 
 This credential is only for direct API clients. `@microfeed/cli` obtains its
@@ -36,7 +38,7 @@ the database but cannot be used until access is deliberately re-enabled.
 1. Open **API → API Authentication**.
 2. Select **Create API key**.
 3. Enter a name that identifies one integration, such as “Publishing
-   automation” or “Mobile app.”
+   automation” or “Archive exporter.”
 4. Select **Read content**, **Write content**, or both. A receiver that only
    indexes or announces content should not receive write permission.
 5. Create the key, then copy it into that integration’s secret storage.

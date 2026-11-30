@@ -32,6 +32,8 @@ import {
 } from "@/server/auth/admin-owner";
 import {isAdminPasswordSetupPath} from "@/server/auth/password-setup";
 import {isForbiddenFormRequest} from "@/server/auth/request-origin";
+import {publicClientCors, publicClientCorsPath} from "@/server/auth/cors";
+import {apiDiscoveryResponse} from "@/server/api/discovery";
 import {
   addLegacyApiDeprecationHeaders,
   decideApiRequest,
@@ -114,6 +116,7 @@ const handleRequest = defineMiddleware(async (context, next) => {
   const builtInAuthEnabled = builtInAdminAuthEnabled(
     env.MICROFEED_ADMIN_AUTH_MODE,
   );
+  if (["/.well-known/microfeed", "/.well-known/oauth-protected-resource/api"].includes(pathname.replace(/\/$/u, ""))) return apiDiscoveryResponse(env, context.request);
   if (isMcpMetadataPath(pathname)) return mcpMetadataResponse(env, context.request);
   if (isMcpPath(pathname)) {
     if (await mcpAvailable(env)) return mcpResponse(env, context.request);
@@ -208,6 +211,8 @@ const handleRequest = defineMiddleware(async (context, next) => {
       }
     }
 
+    // Sync owns bounded indexed reads and must not load the default feed list.
+    if (pathname === "/api/v1/sync/") return next();
     const loaded = await loadFeed(env, context.request, undefined, cache);
     const webGlobalSettings = loaded.content.settings?.webGlobalSettings ?? {};
     context.locals.feedDb = loaded.database;
@@ -376,13 +381,15 @@ const handleRequest = defineMiddleware(async (context, next) => {
 });
 
 export const onRequest = defineMiddleware(async (context, next) => {
+  const cors = publicClientCorsPath(context.url.pathname);
+  if (cors && context.request.method === "OPTIONS") return publicClientCors(new Response(null, {status: 204}));
   const response = isForbiddenFormRequest(context.request, context.isPrerendered)
     ? new Response(`Cross-site ${context.request.method} form submissions are forbidden`, {status: 403})
     : await handleRequest(context, next);
   if (!(response instanceof Response)) {
     throw new TypeError("microfeed middleware did not return a response");
   }
-  return applyWorkerCachePolicy(context.request, response, {
+  return applyWorkerCachePolicy(context.request, cors ? publicClientCors(response) : response, {
     adminPath: normalizeAdminPath(env.MICROFEED_ADMIN_PATH),
     deploymentEnvironment: env.DEPLOYMENT_ENVIRONMENT,
   });

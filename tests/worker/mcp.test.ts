@@ -188,7 +188,7 @@ describe("OAuth MCP server", () => {
     const listed = await client.listTools();
     expect(new Set(listed.tools.map(tool => tool.name))).toEqual(new Set(MCP_TOOLS.map(tool => tool.name)));
     const operations = Object.values(OPENAPI_DOCUMENT.paths ?? {}).flatMap(path => Object.entries(path)
-      .filter(([method, value]) => ["get", "post", "put", "delete"].includes(method) && value && typeof value === "object" && "operationId" in value && !("tags" in value && value.tags?.includes("MCP")))
+      .filter(([method, value]) => ["get", "post", "put", "delete"].includes(method) && value && typeof value === "object" && "operationId" in value && !("tags" in value && (value.tags?.includes("MCP") || value.tags?.includes("Discovery"))))
       .map(([, value]) => (value as {operationId: string}).operationId));
     expect(new Set(MCP_TOOLS.map(tool => tool.operationId))).toEqual(new Set(operations));
     expect(listed.tools.find(tool => tool.name === "delete_item")?.annotations?.destructiveHint).toBe(true);

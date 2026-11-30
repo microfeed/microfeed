@@ -483,6 +483,40 @@ export const apiErrorSchema = z.object({
   error: z.string(),
 }).meta({id: "Error"});
 
+export const apiSyncQuerySchema = z.object({
+  cursor: z.string().min(1).max(1024).optional().meta({description: "Opaque continuation or completed cursor. Omit for initial download. Persist with the applied page in one local transaction."}),
+  limit: z.coerce.number().int().min(1).max(100).default(100),
+  sync_version: z.coerce.number().int().positive().default(1),
+});
+export const apiClientDiscoverySchema = z.object({
+  api_version: z.literal("1"), api_base_url: z.url(), oauth_resource: z.url(),
+  authorization_server_metadata: z.url(), protected_resource_metadata: z.url(),
+  sync: z.object({url: z.url(), versions: z.array(z.literal(1))}),
+  client_registration: z.literal("owner-approved"),
+}).meta({id: "ClientDiscovery"});
+export const apiSyncItemSchema = z.object({
+  id: z.string(), version: z.number().int().nonnegative(),
+  status: z.enum(["published", "unlisted", "unpublished"]),
+  title: z.string(), content_html: z.string(), content_text: z.string(),
+  date_created: z.iso.datetime().nullable(), date_modified: z.iso.datetime().nullable(), date_published: z.iso.datetime().nullable(),
+  web_url: z.url(), tag_ids: z.array(z.string()),
+  metadata: z.record(z.string(), z.unknown()).meta({description: "Saved item metadata: guid, image, link, language, authorIdentities, seo, podcast, mediaFile, and itunes fields when present. Media references are metadata only; no files are downloaded. Content rendering must suppress remote resources for offline use."}),
+}).meta({id: "SyncItem"});
+export const apiSyncTagSchema = z.object({
+  id: z.string(), version: z.number().int().nonnegative(),
+  name: z.string(), slug: z.string(), description: z.string(),
+  date_created: z.iso.datetime().nullable(), date_modified: z.iso.datetime().nullable(),
+}).meta({id: "SyncTag"});
+export const apiSyncResponseSchema = z.object({
+  sync_version: z.literal(1),
+  items: z.array(apiSyncItemSchema), tags: z.array(apiSyncTagSchema),
+  deleted_items: z.array(z.string()), deleted_tags: z.array(z.string()),
+  cursor: z.string(), has_more: z.boolean(),
+}).meta({id: "SyncResponse"});
+export const apiSyncErrorSchema = apiErrorSchema.extend({
+  code: z.enum(["invalid_sync_cursor", "sync_reset_required", "sync_upgrade_required"]),
+}).meta({id: "SyncError"});
+
 export const apiPaginationQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(300).optional(),
   next_cursor: z.string().optional(),

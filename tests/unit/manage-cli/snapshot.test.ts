@@ -30,6 +30,7 @@ import {
   sha256File,
   validateAppliedMigrationPrefix,
   validateSnapshotMigrations,
+  validateFreshOAuthDefaults,
   writeSnapshotManifest,
 } from "../../../manage-cli/lib/snapshot";
 import {repositoryRoot} from "../../../manage-cli/lib/process";
@@ -300,7 +301,7 @@ function snapshotSql(
     type: string;
   }>).filter(({name, tbl_name, type}) =>
     exportedTables.has(type === "table" ? name : tbl_name) &&
-    !name.startsWith("item_search_") &&
+    (name === "item_search_metadata" || !name.startsWith("item_search_")) &&
     !name.startsWith("items_search_") &&
     !name.startsWith("items_site_search_") &&
     !name.startsWith("pages_site_search_") &&
@@ -817,6 +818,21 @@ describe("remote snapshot next steps", () => {
 });
 
 describe("remote restore baseline repair", () => {
+  it("accepts only unchanged seeded OAuth registrations as bootstrap data", async () => {
+    const database = new DatabaseSync(":memory:");
+    const migrations = await repositoryMigrations();
+    createMigrationLedger(database);
+    await applyMigrationRange(database, migrations, 0, migrations.length);
+    const input = {
+      applicationRowCounts: {oauth_client: 4, approved_api_apps: 3},
+      oauthClientRows: database.prepare("SELECT * FROM oauth_client").all(),
+      approvedApiAppRows: database.prepare("SELECT * FROM approved_api_apps").all(),
+    };
+    expect(() => validateFreshOAuthDefaults(input)).not.toThrow();
+    expect(() => validateFreshOAuthDefaults({...input, oauthClientRows: input.oauthClientRows.map(row => ({...row, apiEnabled: 1}))})).toThrow("registrations differ");
+    expect(() => validateFreshOAuthDefaults({...input, approvedApiAppRows: [...input.approvedApiAppRows, {clientId: "custom"}]})).toThrow("registrations differ");
+    database.close();
+  });
   const applicationTables = [
     ...SNAPSHOT_TABLES.durable,
     ...SNAPSHOT_TABLES.ephemeral,
@@ -1212,7 +1228,7 @@ describe("snapshot archive validation", () => {
         .toEqual({count: 0});
     }
     expect(database.prepare(
-      "SELECT clientId, redirectUris, requirePKCE FROM oauth_client",
+      "SELECT clientId, redirectUris, requirePKCE FROM oauth_client WHERE clientId = 'microfeed-cli'",
     ).all()).toEqual([{
       clientId: "microfeed-cli",
       redirectUris: '["http://127.0.0.1:8977/callback"]',
@@ -1228,6 +1244,34 @@ describe("snapshot archive validation", () => {
       "SELECT password FROM auth_account WHERE id = 'credential'",
     ).get()).toEqual({password: "password-hash"});
     database.close();
+  });
+
+  it("restores approved app configuration with fresh sync history and no old grants", async () => {
+    const source = new DatabaseSync(":memory:");
+    const migrations = await repositoryMigrations();
+    createMigrationLedger(source);
+    await applyMigrationRange(source, migrations, 0, migrations.length);
+    insertRepresentativeData(source, migrations.length);
+    source.exec(`UPDATE oauth_client SET apiEnabled = 1, apiScopes = '["content:read"]', redirectUris = '["org.microfeed.client:/oauth/callback"]' WHERE clientId = 'microfeed-apple';
+      INSERT INTO oauth_client(id, clientId, redirectUris) VALUES ('unapproved', 'unapproved', '[]');
+      INSERT INTO oauth_access_token(id, token, clientId, userId, expiresAt, createdAt, scopes, resource)
+        VALUES ('snapshot-test-token', 'snapshot-test-hash', 'microfeed-apple', 'owner', '2027-01-01', '2026-01-01', '["content:read"]', 'https://source.example');`);
+    const epoch = source.prepare("SELECT epoch FROM content_sync_clock").get()?.epoch;
+    const exported = snapshotSql(source);
+    const target = new DatabaseSync(":memory:");
+    target.exec("BEGIN TRANSACTION;");
+    target.exec(buildRestoreSql({currentApplicationTables: [], snapshotApplicationTables: [...SNAPSHOT_TABLES.durable, ...SNAPSHOT_TABLES.ephemeral, ...SNAPSHOT_TABLES.targetSpecific], schemaSql: exported.schema, dataSql: exported.data}));
+    target.exec("COMMIT;");
+    // Maintenance writes before finalization must have a working sequence.
+    target.exec("UPDATE items SET content_text = content_text || ' restored';");
+    target.exec(buildRestoreFinalizationSql("restored-instance"));
+    expect(target.prepare("SELECT apiApproved, apiEnabled, apiScopes, redirectUris FROM oauth_client WHERE clientId = 'microfeed-apple'").get())
+      .toEqual({apiApproved: 1, apiEnabled: 1, apiScopes: '["content:read"]', redirectUris: '["org.microfeed.client:/oauth/callback"]'});
+    expect(target.prepare("SELECT count(*) AS n FROM oauth_client WHERE clientId = 'unapproved'").get()?.n).toBe(0);
+    expect(target.prepare("SELECT count(*) AS n FROM oauth_access_token").get()?.n).toBe(0);
+    expect(target.prepare("SELECT epoch FROM content_sync_clock").get()?.epoch).not.toBe(epoch);
+    expect(target.prepare("SELECT count(*) AS n FROM content_sync_state WHERE entity_type = 'item'").get()?.n).toBeGreaterThan(0);
+    source.close(); target.close();
   });
 
   it("restores local R2 bodies and metadata into Wrangler's persistence layout", async () => {

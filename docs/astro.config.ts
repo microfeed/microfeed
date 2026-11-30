@@ -138,6 +138,7 @@ export default defineConfig({
             { label: "API overview", link: "/api/" },
             { label: "Bearer authentication", link: "/api/authentication/" },
             { label: "Build an API integration", link: "/api/build-and-test/" },
+            { label: "Connect apps and sync content", link: "/api/local-clients/" },
           ],
         },
         {
@@ -199,7 +200,7 @@ export default defineConfig({
               label: "Build with the microfeed API",
               description:
                 "The REST API overview, Bearer authentication guide, and integration workflow for a microfeed instance.",
-              paths: ["api/index", "api/authentication", "api/build-and-test"],
+              paths: ["api/index", "api/authentication", "api/build-and-test", "api/local-clients"],
             },
             {
               label: "Content management: Admin UI, CLI, WebMCP, and MCP server",

@@ -11,8 +11,12 @@ import {
 } from "@/server/auth/account-admin";
 import {cloudflareAccessIdentity} from "@/server/auth/admin-protection";
 import {listOAuthApplicationAccess} from "@/server/auth/oauth-admin";
+import {listApprovedApiApps} from "@/server/auth/api-apps";
+import {adminOwner} from "@/server/auth/admin-owner";
 
 const {authSession, authUser, feedContent, onboardingResult} = Astro.locals;
+const apiApps = authUser && (await adminOwner(env.FEED_DB))?.id === authUser.id
+  ? await listApprovedApiApps(env.FEED_DB) : undefined;
 const accessIdentity = cloudflareAccessIdentity(Astro.request);
 if (!authUser && !accessIdentity.detected) {
   return new Response("Not found", {status: 404});
@@ -41,6 +45,7 @@ const [passkeys, sessions, applications, apiSettings] = authUser
   <AccountSettingsApp
     client:only="react"
     apiEnabled={apiSettings.enabled}
+    {apiApps}
     {applications}
     builtInEmail={authUser?.email}
     cloudflareAccessDetected={accessIdentity.detected}

@@ -135,6 +135,7 @@ import {
   sha256File,
   validateAppliedMigrationPrefix,
   validateSnapshotMigrations,
+  validateFreshOAuthDefaults,
   writeSnapshotManifest,
 } from "./lib/snapshot";
 import {
@@ -6286,6 +6287,8 @@ export function validateRemoteRestoreBaselineRepair(input: {
   r2ObjectCount: number;
   themeRows?: readonly Record<string, unknown>[];
   themeStateRows?: readonly Record<string, unknown>[];
+  oauthClientRows?: readonly Record<string, unknown>[];
+  approvedApiAppRows?: readonly Record<string, unknown>[];
 }): void {
   assertClassifiedTables(input.applicationTables);
   const expectedTables = [
@@ -6345,6 +6348,8 @@ export function validateRemoteRestoreBaselineRepair(input: {
       table !== "settings" &&
       table !== "auth_password_setup" &&
       table !== "theme_state" &&
+      table !== "oauth_client" &&
+      table !== "approved_api_apps" &&
       table !== "themes"
     )
     .map(([table]) => table)
@@ -6356,6 +6361,7 @@ export function validateRemoteRestoreBaselineRepair(input: {
         "snapshot restore target.",
     );
   }
+  validateFreshOAuthDefaults(input);
   validateRemoteRestoreBootstrapRows(input);
   validateRemoteRestoreInitialPasswordSetup(input);
   validateRemoteRestoreThemeState(input);
@@ -6618,7 +6624,7 @@ async function assertFreshRemoteRestoreBaselineTarget(
     !targetSpecificTables.has(table)
   );
   const [appliedMigrations, currentMigrations, currentIndexes, expectedIndexes,
-    rowCounts, channels, settings, passwordSetups, themes, themeState, installations, objects] =
+    rowCounts, channels, settings, passwordSetups, themes, themeState, installations, objects, oauthClients, approvedApiApps] =
     await Promise.all([
       migrationLedger(context.cloudflare, config),
       repositoryMigrations(),
@@ -6654,6 +6660,8 @@ async function assertFreshRemoteRestoreBaselineTarget(
         cloudflareAccountId(config),
         config.r2.name,
       ),
+      context.cloudflare.queryD1(config, "SELECT * FROM oauth_client ORDER BY clientId"),
+      context.cloudflare.queryD1(config, "SELECT * FROM approved_api_apps ORDER BY clientId"),
     ]);
   validateRemoteRestoreBaselineRepair({
     allowInitialPasswordSetup: adminAuthMode(config) === "built-in",
@@ -6685,6 +6693,8 @@ async function assertFreshRemoteRestoreBaselineTarget(
     r2ObjectCount: objects.length,
     themeRows: themes,
     themeStateRows: themeState,
+    oauthClientRows: oauthClients,
+    approvedApiAppRows: approvedApiApps,
   });
 }
 
