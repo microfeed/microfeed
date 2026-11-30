@@ -30,6 +30,7 @@ import {
   apiSyncResponseSchema,
   apiSyncErrorSchema,
   apiClientDiscoverySchema,
+  apiOAuthServerMetadataSchema,
   apiSiteFileCreateResponseSchema,
   apiSiteFileInputSchema,
   apiSiteFileListResponseSchema,
@@ -211,6 +212,12 @@ export const OPENAPI_DOCUMENT = createDocument({
     {name: "Media", description: "Prepare same-origin media uploads."},
   ],
   paths: {
+    "/.well-known/oauth-authorization-server/api/auth": {
+      servers: [{url: "/"}],
+      get: {operationId: "getOAuthServerMetadata", summary: "Discover the OAuth authorization server", tags: ["Discovery"], security: [],
+        description: "Available with built-in login. Public clients use token authentication method none and PKCE S256, independently of MCP enablement. The optional registration endpoint is advertised only when MCP dynamic registration is enabled; API app approval remains owner-managed.",
+        responses: {"200": success(apiOAuthServerMetadataSchema), "404": {description: "Built-in login disabled."}}},
+    },
     "/.well-known/microfeed": {
       servers: [{url: "/"}],
       get: {operationId: "discoverMicrofeedClient", summary: "Discover API, OAuth and sync endpoints", tags: ["Discovery"], security: [],

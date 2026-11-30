@@ -1,10 +1,6 @@
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const FORM_CONTENT_TYPES = ["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"];
-const OAUTH_MACHINE_ENDPOINTS = new Set([
-  "/api/auth/oauth2/token",
-  "/api/auth/oauth2/revoke",
-  "/api/auth/oauth2/introspect",
-]);
+import {OAUTH_MACHINE_PATHS as OAUTH_MACHINE_ENDPOINTS} from "@/shared/ClientCors";
 
 export function isOAuthMachineEndpoint(pathname: string): boolean {return OAUTH_MACHINE_ENDPOINTS.has(pathname);}
 

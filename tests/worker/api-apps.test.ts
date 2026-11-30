@@ -12,6 +12,7 @@ import {decideApiRequest} from "@/server/api/access";
 import {ALL as authRoute} from "@/pages/api/auth/[...all]";
 import {POST as register, PUT as update, GET as list} from "@/pages/[adminPath]/ajax/account/api-apps/index";
 import {onRequest} from "@/middleware";
+import {GET as oauthMetadata} from "@/pages/.well-known/oauth-authorization-server/api/auth";
 import type {ApprovedApiApp} from "@/shared/ApiApps";
 
 const ORIGIN = "https://apps.example.com";
@@ -149,6 +150,10 @@ describe("owner-approved API apps", () => {
   });
 
   it("discovers the API and sync independently from MCP and public API docs", async () => {
+    const metadata = await (await call(oauthMetadata, request("/.well-known/oauth-authorization-server/api/auth"))).json() as Record<string, unknown>;
+    expect(metadata.token_endpoint_auth_methods_supported).toContain("none");
+    expect(metadata.revocation_endpoint_auth_methods_supported).toContain("none");
+    expect(metadata).not.toHaveProperty("registration_endpoint");
     const response = await apiDiscoveryResponse(env, request("/.well-known/microfeed"));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({oauth_resource: ORIGIN, client_registration: "owner-approved", sync: {url: `${ORIGIN}/api/v1/sync/`, versions: [1]}});

@@ -161,6 +161,7 @@ describe("generated API reference", () => {
   it("documents only current routes and Bearer authentication", () => {
     const specification = JSON.stringify(OPENAPI_DOCUMENT);
     expect(Object.keys(OPENAPI_DOCUMENT.paths ?? {})).toEqual([
+      "/.well-known/oauth-authorization-server/api/auth",
       "/.well-known/microfeed", "/.well-known/oauth-protected-resource/api",
       "/mcp/", "/mcp", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp",
       "/tags/",

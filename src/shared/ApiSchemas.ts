@@ -494,6 +494,18 @@ export const apiClientDiscoverySchema = z.object({
   sync: z.object({url: z.url(), versions: z.array(z.literal(1))}),
   client_registration: z.literal("owner-approved"),
 }).meta({id: "ClientDiscovery"});
+export const apiOAuthServerMetadataSchema = z.object({
+  issuer: z.url(), authorization_endpoint: z.url(), token_endpoint: z.url(),
+  introspection_endpoint: z.url(), revocation_endpoint: z.url(),
+  registration_endpoint: z.url().optional(),
+  scopes_supported: z.array(z.string()), response_types_supported: z.array(z.string()),
+  response_modes_supported: z.array(z.string()), grant_types_supported: z.array(z.string()),
+  token_endpoint_auth_methods_supported: z.array(z.string()),
+  introspection_endpoint_auth_methods_supported: z.array(z.string()),
+  revocation_endpoint_auth_methods_supported: z.array(z.string()),
+  code_challenge_methods_supported: z.array(z.string()),
+  authorization_response_iss_parameter_supported: z.boolean(),
+}).loose().meta({id: "OAuthServerMetadata"});
 export const apiSyncItemSchema = z.object({
   id: z.string(), version: z.number().int().nonnegative(),
   status: z.enum(["published", "unlisted", "unpublished"]),
