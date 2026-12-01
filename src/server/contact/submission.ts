@@ -1,6 +1,15 @@
 import {
+  CONTACT_HONEYPOT_FIELD,
+  CONTACT_RATE_LIMIT_SUMMARY,
+  CONTACT_REJECTED_SUMMARY,
+} from "@/shared/ContactMessage";
+import {contactClientAddress, contactClientMarker} from
+  "@/server/contact/client-marker";
+import {
+  ContactRateLimitError,
   ContactValidationError,
   createContactMessage,
+  normalizeContactValues,
 } from "@/server/contact/service";
 import {jsonResponse} from "@/server/http";
 import type {
@@ -26,27 +35,61 @@ function stringField(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+interface SubmittedValues {
+  /** The trap field. Any non-empty value marks an automated submission. */
+  honeypot: string;
+  values: ContactMessageInput;
+}
+
 /**
  * Reads the submitted values. An unreadable body counts as an empty
  * submission, so it is reported back as validation errors instead of a
  * server error.
  */
-async function submissionValues(request: Request): Promise<ContactMessageInput> {
+async function submissionValues(request: Request): Promise<SubmittedValues> {
   const contentType = request.headers.get("content-type") ?? "";
   if (contentType.includes("application/json")) {
     const body = await request.json().catch(() => null) as
       Record<string, unknown> | null;
     return {
-      email: stringField(body?.email),
-      message: stringField(body?.message),
-      name: stringField(body?.name),
+      honeypot: stringField(body?.[CONTACT_HONEYPOT_FIELD]),
+      values: {
+        email: stringField(body?.email),
+        message: stringField(body?.message),
+        name: stringField(body?.name),
+      },
     };
   }
   const body = await request.formData().catch(() => null);
   return {
-    email: stringField(body?.get("email")),
-    message: stringField(body?.get("message")),
-    name: stringField(body?.get("name")),
+    honeypot: stringField(body?.get(CONTACT_HONEYPOT_FIELD)),
+    values: {
+      email: stringField(body?.get("email")),
+      message: stringField(body?.get("message")),
+      name: stringField(body?.get("name")),
+    },
+  };
+}
+
+/**
+ * A rejection that must not be mistaken for success. The generic summary never
+ * explains how the trap works or how much budget is left.
+ */
+function rejectedSubmission(
+  wantsJson: boolean,
+  values: ContactMessageInput,
+  summary: string,
+  status: 400 | 429 = 400,
+): ContactSubmissionResult {
+  if (wantsJson) {
+    return {
+      kind: "response",
+      response: jsonResponse({error: summary}, {status}),
+    };
+  }
+  return {
+    form: {errors: {}, summary, values: normalizeContactValues(values)},
+    kind: "invalid",
   };
 }
 
@@ -99,12 +142,31 @@ export async function submitContactForm(
 ): Promise<ContactSubmissionResult> {
   const wantsJson =
     request.headers.get("accept")?.includes("application/json") === true;
-  try {
-    await createContactMessage(
-      runtimeEnv.FEED_DB,
-      await submissionValues(request),
+  const submission = await submissionValues(request);
+  if (submission.honeypot.trim() !== "") {
+    return rejectedSubmission(
+      wantsJson,
+      submission.values,
+      CONTACT_REJECTED_SUMMARY,
     );
+  }
+  const address = contactClientAddress(request);
+  const clientMarker = address
+    ? await contactClientMarker(runtimeEnv.BETTER_AUTH_SECRET, address)
+    : null;
+  try {
+    await createContactMessage(runtimeEnv.FEED_DB, submission.values, {
+      clientMarker,
+    });
   } catch (error) {
+    if (error instanceof ContactRateLimitError) {
+      return rejectedSubmission(
+        wantsJson,
+        submission.values,
+        CONTACT_RATE_LIMIT_SUMMARY,
+        429,
+      );
+    }
     if (error instanceof ContactValidationError) {
       return wantsJson
         ? {

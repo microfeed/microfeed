@@ -6,6 +6,7 @@ import {describe, expect, it} from "vitest";
 
 import {
   CONTACT_FORM_ERROR_SUMMARY,
+  CONTACT_HONEYPOT_FIELD,
   contactFormThemeContext,
   type ContactFormState,
 } from "@/shared/ContactMessage";
@@ -84,6 +85,43 @@ describe("bundled contact forms", () => {
       expect(html).toContain('name="message"');
       expect(html).not.toContain('role="alert"');
       expect(html).not.toContain('aria-invalid="true"');
+    });
+
+    it(`announces a rejection that has no invalid field on ${theme}'s form`, async () => {
+      const html = render(
+        await pageTemplate(theme),
+        contactFormThemeContext({
+          errors: {},
+          summary: "Your message was not sent. Please try again.",
+          values: {email: "reader@example.com", message: "Hello", name: "A Reader"},
+        }),
+      );
+
+      expect(html).toContain('role="alert"');
+      expect(html).toContain("Your message was not sent. Please try again.");
+      expect(html).not.toContain('href="#mf-contact-name"');
+      expect(html).not.toContain("A name is required.");
+    });
+
+    it(`hides a honeypot field from people and assistive technology on ${theme}'s form`, async () => {
+      const html = render(await pageTemplate(theme), contactFormThemeContext());
+
+      const fieldIndex = html.indexOf(`name="${CONTACT_HONEYPOT_FIELD}"`);
+      expect(fieldIndex).toBeGreaterThan(-1);
+      const fieldStart = html.lastIndexOf("<input", fieldIndex);
+      const field = html.slice(fieldStart, html.indexOf(">", fieldIndex) + 1);
+      expect(field).toContain('tabindex="-1"');
+      expect(field).toContain('autocomplete="off"');
+      expect(field).not.toContain("required");
+      // The wrapper that holds the field is hidden from assistive technology,
+      // and the theme styles it out of sight instead of relying on display:none.
+      const wrapper = html.slice(html.lastIndexOf("<div", fieldStart), fieldStart);
+      expect(wrapper).toContain('aria-hidden="true"');
+      expect(wrapper).toContain('class="mf-contact-honeypot"');
+      const stylesheet = theme === "default"
+        ? await readFile(path.join(root, "themes/default/src/theme.css"), "utf8")
+        : await readFile(path.join(root, "themes/personal/web-header.mustache"), "utf8");
+      expect(stylesheet).toMatch(/\.mf-contact-honeypot\s*\{[^}]*position:\s*absolute/u);
     });
 
     it(`renders ${theme}'s form when the contact state is absent`, async () => {

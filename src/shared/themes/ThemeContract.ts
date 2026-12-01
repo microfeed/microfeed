@@ -350,7 +350,10 @@ export const themeContextSchema = z.object({
     description: "Why the email address from a rejected public contact form is invalid. Empty when the field is acceptable.",
   }),
   contact_error: z.string().optional().meta({
-    description: "Summary shown on a rejected public contact form. Empty unless the Page is rendering a failed submission.",
+    description: "Summary shown on a rejected public contact form. Empty unless the Page is rendering a failed submission. It also explains a discarded submission that has no invalid field.",
+  }),
+  contact_field_errors: z.string().optional().meta({
+    description: "Non-empty when a rejected public contact form has at least one invalid field, so the theme renders its field list only when there is something to list.",
   }),
   contact_message: z.string().optional().meta({
     description: "The message text from a rejected public contact form, so the Page can repopulate the field. Empty on a fresh form and on every other slot.",

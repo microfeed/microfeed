@@ -239,6 +239,13 @@
     border-color: var(--mf-text);
   }
   .mf-contact-form { display: grid; gap: 1rem; }
+  .mf-contact-honeypot {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
   .mf-contact-field { display: grid; gap: 0.35rem; font-size: 0.9rem; }
   .mf-contact-field span { color: var(--mf-muted); }
   .mf-contact-field input,

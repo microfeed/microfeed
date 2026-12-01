@@ -390,7 +390,11 @@
       "type": "string"
     },
     "contact_error": {
-      "description": "Summary shown on a rejected public contact form. Empty unless the Page is rendering a failed submission.",
+      "description": "Summary shown on a rejected public contact form. Empty unless the Page is rendering a failed submission. It also explains a discarded submission that has no invalid field.",
+      "type": "string"
+    },
+    "contact_field_errors": {
+      "description": "Non-empty when a rejected public contact form has at least one invalid field, so the theme renders its field list only when there is something to list.",
       "type": "string"
     },
     "contact_message": {

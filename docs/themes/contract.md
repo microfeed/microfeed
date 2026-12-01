@@ -109,7 +109,8 @@ fresh form, so a theme that ignores them still renders a working form.
 | --- | --- |
 | `is_contact_page` | `true` only on the contact Page. |
 | `contact_sent` | `true` after a stored submission; show the success message. |
-| `contact_error` | Summary of a rejected submission; empty otherwise. |
+| `contact_error` | Summary of a rejected submission; empty otherwise. It also explains a discarded submission that has no invalid field. |
+| `contact_field_errors` | Non-empty when at least one field is invalid, so render the field list only when there is something to list. |
 | `contact_name`, `contact_email`, `contact_message` | Values from the rejected submission, ready to repopulate the fields. |
 | `contact_name_error`, `contact_email_error`, `contact_message_error` | Why that field is invalid; empty when the field is acceptable. |
 
@@ -123,11 +124,13 @@ once it renders:
 {{#contact_error}}
 <div id="contact-error" role="alert" tabindex="-1">
   <p>{{contact_error}}</p>
+  {{#contact_field_errors}}
   <ul>
     {{#contact_name_error}}<li>{{contact_name_error}}</li>{{/contact_name_error}}
     {{#contact_email_error}}<li>{{contact_email_error}}</li>{{/contact_email_error}}
     {{#contact_message_error}}<li>{{contact_message_error}}</li>{{/contact_message_error}}
   </ul>
+  {{/contact_field_errors}}
 </div>
 <script>
   document.getElementById("contact-error")?.focus();
@@ -137,9 +140,18 @@ once it renders:
   <label for="contact-name">Name</label>
   <input{{#contact_name_error}} aria-describedby="contact-name-error" aria-invalid="true"{{/contact_name_error}} id="contact-name" name="name" type="text" value="{{contact_name}}">
   {{#contact_name_error}}<p id="contact-name-error">{{contact_name_error}}</p>{{/contact_name_error}}
+  <div aria-hidden="true" class="contact-honeypot">
+    <label for="contact-extra">Leave this field empty</label>
+    <input autocomplete="off" id="contact-extra" name="mf_contact_extra" tabindex="-1" type="text">
+  </div>
   <button type="submit">Send</button>
 </form>
 ```
+
+The hidden `mf_contact_extra` field is a trap for automated submissions. Keep
+it out of sight, out of the tab order, and hidden from assistive technology;
+microfeed discards a submission that fills it and reports a generic failure
+without explaining the trap. Installed themes that omit the field keep working.
 
 Mustache escapes these values, so the visitor's text cannot inject markup.
 

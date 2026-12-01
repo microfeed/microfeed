@@ -35,6 +35,32 @@ const CONTACT_FIELDS = ["name", "email", "message"] as const;
 type ContactField = typeof CONTACT_FIELDS[number];
 
 /**
+ * A field people never see and assistive technology never reaches. Only an
+ * automated submission fills it, so a non-empty value is discarded instead of
+ * stored. The name is deliberately unrelated to the visible fields so form
+ * autofill does not mistake it for one.
+ */
+export const CONTACT_HONEYPOT_FIELD = "mf_contact_extra";
+
+/**
+ * Shown when a submission is discarded without naming the reason. It must not
+ * describe the trap, and it must not read like a success.
+ */
+export const CONTACT_REJECTED_SUMMARY =
+  "Your message was not sent. Please try again.";
+
+/**
+ * One client may send this many messages inside the window before further
+ * submissions are refused. The budget is per client marker, never per site.
+ */
+export const CONTACT_RATE_LIMIT_WINDOW_MINUTES = 10;
+export const CONTACT_RATE_LIMIT_MAX_SUBMISSIONS = 5;
+
+export const CONTACT_RATE_LIMIT_SUMMARY =
+  "Too many messages were just sent from this connection. " +
+  "Please wait a few minutes and try again.";
+
+/**
  * Shown above a rejected public contact form. Each invalid field also carries
  * its own message so the visitor knows exactly what to fix.
  */
@@ -51,10 +77,13 @@ export interface ContactFormValues {
 
 /**
  * The state a rejected submission exposes to the contact page render. Values
- * are the visitor's normalized input so the form can be repopulated.
+ * are the visitor's normalized input so the form can be repopulated. A
+ * rejection that does not belong to one field, such as a discarded automated
+ * submission, carries only a summary.
  */
 export interface ContactFormState {
   errors: ContactFormErrors;
+  summary?: string;
   values: ContactFormValues;
 }
 
@@ -145,6 +174,7 @@ export const CONTACT_THEME_KEYS = [
   "contact_email",
   "contact_email_error",
   "contact_error",
+  "contact_field_errors",
   "contact_message",
   "contact_message_error",
   "contact_name",
@@ -160,10 +190,13 @@ export function contactFormThemeContext(
   form?: ContactFormState,
 ): ContactFormThemeContext {
   const errors = form?.errors ?? {};
+  const hasFieldErrors = contactFormHasErrors(errors);
   return {
     contact_email: form?.values.email ?? "",
     contact_email_error: errors.email ?? "",
-    contact_error: contactFormHasErrors(errors) ? CONTACT_FORM_ERROR_SUMMARY : "",
+    contact_error: form?.summary ??
+      (hasFieldErrors ? CONTACT_FORM_ERROR_SUMMARY : ""),
+    contact_field_errors: hasFieldErrors ? "true" : "",
     contact_message: form?.values.message ?? "",
     contact_message_error: errors.message ?? "",
     contact_name: form?.values.name ?? "",
