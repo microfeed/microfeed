@@ -3,26 +3,65 @@ import type {
   StoredThemeVersion,
   ThemeBundleV1,
   ThemeFileKey,
+  ThemeSearchItemDestination,
 } from "@/shared/themes/ThemeContract";
 import {
   renderThemeTemplate,
   themeContext,
   type ThemeRuntimeMetadata,
 } from "@/shared/themes/ThemeRenderer";
-import {validateThemePackage} from "@/shared/themes/ThemeValidation";
+import {validateStoredThemePackage} from "@/shared/themes/ThemeValidation";
 import {MICROFEED_VERSION} from "@/shared/Version";
+import {manifestSearchItemDestination} from "@/shared/themes/ThemeSearch";
+import {DEFAULT_WEB_TAGS_TEMPLATE} from "@/shared/themes/ThemeTags";
 import {
-  CLASSIC_THEME_BUNDLE,
-  CLASSIC_THEME_MANIFEST,
+  BUNDLED_DEFAULT_THEME_BUNDLE,
+  BUNDLED_DEFAULT_THEME_MANIFEST,
 } from "./BundledThemes";
 
 type Settings = Record<string, any> | null;
+
+export function themeSupportsPagesAndSearch(
+  installedTheme: StoredThemeVersion | null | undefined,
+): boolean {
+  if (!installedTheme) {
+    return BUNDLED_DEFAULT_THEME_MANIFEST.formatVersion >= 2;
+  }
+  try {
+    return validateStoredThemePackage(
+      installedTheme.manifest,
+      installedTheme.bundle,
+      MICROFEED_VERSION,
+    ).manifest.formatVersion >= 2;
+  } catch {
+    return BUNDLED_DEFAULT_THEME_MANIFEST.formatVersion >= 2;
+  }
+}
+
+export function activeThemeSearchItemDestination(
+  installedTheme: StoredThemeVersion | null | undefined,
+): ThemeSearchItemDestination {
+  const fallback = manifestSearchItemDestination(
+    BUNDLED_DEFAULT_THEME_MANIFEST,
+  );
+  if (!installedTheme) return fallback;
+  try {
+    return manifestSearchItemDestination(validateStoredThemePackage(
+      installedTheme.manifest,
+      installedTheme.bundle,
+      MICROFEED_VERSION,
+    ).manifest);
+  } catch {
+    return fallback;
+  }
+}
 
 export default class Theme {
   private readonly context: Record<string, unknown>;
   private readonly settings: Settings;
   private readonly theme: string;
   private readonly themeBundle: ThemeBundleV1 | Record<string, string> | null;
+  private readonly formatVersion: number;
 
   constructor(
     jsonData: Record<string, unknown>,
@@ -30,12 +69,14 @@ export default class Theme {
     themeName: string | null = null,
     installedTheme: StoredThemeVersion | null = null,
     assetBaseUrl = "",
+    extraContext: Record<string, unknown> = {},
   ) {
     this.settings = settings;
+    this.formatVersion = themeSupportsPagesAndSearch(installedTheme) ? 2 : 1;
     let metadata: ThemeRuntimeMetadata = {
       assetBaseUrl: "",
-      packageId: CLASSIC_THEME_MANIFEST.packageId,
-      version: CLASSIC_THEME_MANIFEST.version,
+      packageId: BUNDLED_DEFAULT_THEME_MANIFEST.packageId,
+      version: BUNDLED_DEFAULT_THEME_MANIFEST.version,
     };
 
     if (themeName === CODE_TYPES.SHARED) {
@@ -43,7 +84,7 @@ export default class Theme {
       this.themeBundle = null;
       if (installedTheme) {
         try {
-          validateThemePackage(
+          validateStoredThemePackage(
             installedTheme.manifest,
             installedTheme.bundle,
             MICROFEED_VERSION,
@@ -56,14 +97,14 @@ export default class Theme {
         } catch {
           metadata = {
             assetBaseUrl: "",
-            packageId: CLASSIC_THEME_MANIFEST.packageId,
-            version: CLASSIC_THEME_MANIFEST.version,
+            packageId: BUNDLED_DEFAULT_THEME_MANIFEST.packageId,
+            version: BUNDLED_DEFAULT_THEME_MANIFEST.version,
           };
         }
       }
     } else if (installedTheme) {
       try {
-        const validated = validateThemePackage(
+        const validated = validateStoredThemePackage(
           installedTheme.manifest,
           installedTheme.bundle,
           MICROFEED_VERSION,
@@ -81,14 +122,14 @@ export default class Theme {
           message: "Active theme is invalid or incompatible; falling back",
           themeId: installedTheme.id,
         }));
-        this.theme = "classic";
+        this.theme = "default";
         this.themeBundle = null;
       }
     } else {
-      this.theme = "classic";
+      this.theme = "default";
       this.themeBundle = null;
     }
-    this.context = themeContext(jsonData, metadata);
+    this.context = {...themeContext(jsonData, metadata), ...extraContext};
   }
 
   name(): string {
@@ -101,7 +142,18 @@ export default class Theme {
 
   private template(file: ThemeFileKey): string {
     if (this.theme === CODE_TYPES.SHARED) return this.sharedTemplate(file);
-    return this.themeBundle?.[file] ?? CLASSIC_THEME_BUNDLE[file];
+    const installed = this.themeBundle?.[file];
+    const fallback = BUNDLED_DEFAULT_THEME_BUNDLE[file];
+    return typeof installed === "string"
+      ? installed
+      : typeof fallback === "string" ? fallback : "";
+  }
+
+  supportsPagesAndSearch(): boolean {
+    const bundle = this.themeBundle ?? BUNDLED_DEFAULT_THEME_BUNDLE;
+    return this.formatVersion >= 2 &&
+      typeof bundle.webPage === "string" &&
+      typeof bundle.webSearch === "string";
   }
 
   getWebHeader(): {html: string} {
@@ -146,6 +198,22 @@ export default class Theme {
     return this.template(CODE_FILES.WEB_FEED as ThemeFileKey);
   }
 
+  getWebTag(): {html: string} {
+    return {html: renderThemeTemplate(this.getWebTagTmpl(), this.context)};
+  }
+
+  getWebTagTmpl(): string {
+    return this.themeBundle?.webTag ?? this.getWebFeedTmpl();
+  }
+
+  getWebTags(): {html: string} {
+    return {html: renderThemeTemplate(this.getWebTagsTmpl(), this.context)};
+  }
+
+  getWebTagsTmpl(): string {
+    return (this.themeBundle ?? BUNDLED_DEFAULT_THEME_BUNDLE).webTags ?? DEFAULT_WEB_TAGS_TEMPLATE;
+  }
+
   getWebItem(item: Record<string, unknown>): {html: string} {
     return {
       html: renderThemeTemplate(this.getWebItemTmpl(), {
@@ -158,5 +226,38 @@ export default class Theme {
 
   getWebItemTmpl(): string {
     return this.template(CODE_FILES.WEB_ITEM as ThemeFileKey);
+  }
+
+  getWebPage(
+    page: object,
+    navigationPages: object[] = [],
+  ): {html: string} {
+    return {
+      html: renderThemeTemplate(this.getWebPageTmpl(), {
+        ...this.context,
+        navigation_pages: navigationPages,
+        page,
+      }),
+    };
+  }
+
+  getWebPageTmpl(): string {
+    return this.template("webPage");
+  }
+
+  getWebSearch(
+    query = "",
+    results: Array<Record<string, unknown>> = [],
+  ): {html: string} {
+    return {
+      html: renderThemeTemplate(this.getWebSearchTmpl(), {
+        ...this.context,
+        search: {query, results},
+      }),
+    };
+  }
+
+  getWebSearchTmpl(): string {
+    return this.template("webSearch");
   }
 }

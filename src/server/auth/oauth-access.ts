@@ -1,15 +1,23 @@
-import {OAUTH_ACCESS_TOKEN_PREFIX} from "@/shared/OAuth";
+import {MICROFEED_OAUTH_CLIENT_ID, OAUTH_ACCESS_TOKEN_PREFIX} from "@/shared/OAuth";
+import {oauthScopes} from "./api-apps";
 
 interface OAuthAccessTokenRow {
   clientId: string;
   disabled: number | boolean | null;
   expiresAt: Date | number | string;
   scopes: string | string[];
+  resource: string | null;
+  apiApproved: number;
+  apiEnabled: number;
+  apiScopes: string;
+  tokenApiRevision: number | null;
+  clientApiRevision: number;
 }
 
 export interface OAuthAccessGrant {
   clientId: string;
   scopes: ReadonlySet<string>;
+  resource: string | null;
 }
 
 function base64Url(bytes: Uint8Array): string {
@@ -57,6 +65,8 @@ function parseScopes(value: OAuthAccessTokenRow["scopes"]): string[] {
 export async function verifyOAuthAccessToken(
   database: D1Database,
   credential: string,
+  expectedResource?: string,
+  allowLegacyResource = true,
 ): Promise<OAuthAccessGrant | null> {
   if (!credential.startsWith(OAUTH_ACCESS_TOKEN_PREFIX)) return null;
   const rawToken = credential.slice(OAUTH_ACCESS_TOKEN_PREFIX.length);
@@ -67,7 +77,9 @@ export async function verifyOAuthAccessToken(
        access_token."clientId" AS "clientId",
        access_token."expiresAt" AS "expiresAt",
        access_token."scopes" AS "scopes",
-       client."disabled" AS "disabled"
+       access_token."resource" AS "resource",
+       client."disabled" AS "disabled", client.apiApproved, client.apiEnabled, client.apiScopes,
+       client.apiRevision AS clientApiRevision, access_token.apiRevision AS tokenApiRevision
      FROM "oauth_access_token" AS access_token
      JOIN "oauth_client" AS client
        ON client."clientId" = access_token."clientId"
@@ -75,10 +87,16 @@ export async function verifyOAuthAccessToken(
      LIMIT 1`,
   ).bind(await hashToken(rawToken)).first<OAuthAccessTokenRow>();
 
-  if (!row || Boolean(row.disabled) || timestampMs(row.expiresAt) <= Date.now()) {
+  if (!row || Boolean(row.disabled) || (!Number.isFinite(timestampMs(row.expiresAt)) || timestampMs(row.expiresAt) <= Date.now())) {
     return null;
   }
+  if (row.resource === null ? !allowLegacyResource : row.resource !== expectedResource) return null;
+  const apiResource = expectedResource && expectedResource === new URL(expectedResource).origin;
+  if (row.resource === null && row.clientId !== MICROFEED_OAUTH_CLIENT_ID) return null;
+  if (apiResource && (!row.apiApproved || !row.apiEnabled || parseScopes(row.scopes).some(scope => !oauthScopes(row.apiScopes).includes(scope)))) return null;
+  if (apiResource && row.tokenApiRevision !== row.clientApiRevision && !(row.clientId === MICROFEED_OAUTH_CLIENT_ID && row.clientApiRevision === 0 && row.tokenApiRevision === null)) return null;
   return {
+    resource: row.resource,
     clientId: row.clientId,
     scopes: new Set(parseScopes(row.scopes)),
   };

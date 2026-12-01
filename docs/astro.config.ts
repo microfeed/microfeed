@@ -30,6 +30,8 @@ export default defineConfig({
         },
       ],
       components: {
+        Footer: "./src/components/Footer.astro",
+        PageTitle: "./src/components/PageTitle.astro",
         SocialIcons: "./src/components/GitHubRepoButtons.astro",
       },
       editLink: {
@@ -47,27 +49,82 @@ export default defineConfig({
           items: [
             { label: "Quick start", link: "/start-here/" },
             { label: "How microfeed works", link: "/start-here/concepts/" },
-            { label: "Deploy with an AI agent", link: "/start-here/ai-agent/" },
-            { label: "Deploy manually", link: "/start-here/manual/" },
+            {
+              label: "Different ways to install",
+              items: [
+                {
+                  label: "Overview",
+                  link: "/start-here/install/",
+                },
+                {
+                  label: "1. Use a local AI agent",
+                  link: "/start-here/ai-agent/",
+                },
+                {
+                  label: "2. Use GitHub Actions",
+                  link: "/start-here/github-actions/",
+                },
+                {
+                  label: "3. Use @microfeed/cli manually",
+                  link: "/start-here/manual/",
+                },
+              ],
+            },
             { label: "After deployment", link: "/start-here/after-deploy/" },
           ],
         },
         {
-          label: "Dashboard",
+          label: "Content management",
           items: [
-            { label: "Dashboard tour", link: "/dashboard/" },
-            { label: "Create and edit items", link: "/dashboard/publish/" },
-            { label: "Edit channel", link: "/dashboard/edit-channel/" },
-            { label: "Media and feeds", link: "/dashboard/media-and-feeds/" },
-            { label: "Themes and website code", link: "/dashboard/themes/" },
-            { label: "Site access", link: "/dashboard/customize/" },
+            { label: "Choose a workflow", link: "/content-management/" },
+            {
+              label: "Admin UI",
+              items: [
+                { label: "Dashboard tour", link: "/dashboard/" },
+                { label: "Create and edit items", link: "/dashboard/publish/" },
+                { label: "Public tags", link: "/dashboard/tags/" },
+                { label: "Edit channel", link: "/dashboard/edit-channel/" },
+                { label: "Media and feeds", link: "/dashboard/media-and-feeds/" },
+                { label: "Themes and website code", link: "/dashboard/themes/" },
+                { label: "Pages, search, and Site Files", link: "/dashboard/pages-search-and-site-files/" },
+                { label: "Site access", link: "/dashboard/customize/" },
+              ],
+            },
+            { label: "CLI", link: "/automation/cli/" },
+            { label: "WebMCP", link: "/content-management/webmcp/" },
+            { label: "MCP server", link: "/automation/mcp/" },
+          ],
+        },
+        {
+          label: "Theme development",
+          items: [
+            { label: "Build and release a theme", link: "/themes/" },
+            { label: "Theme contract and rendering", link: "/themes/contract/" },
+            { label: "Bundle CSS, JavaScript, and assets", link: "/themes/assets/" },
           ],
         },
         {
           label: "Manage your site",
           items: [
             { label: "Overview", link: "/manage/" },
-            { label: "Update microfeed", link: "/manage/update/" },
+            {
+              label: "Update microfeed",
+              items: [
+                { label: "Overview", link: "/manage/update/" },
+                {
+                  label: "1. Use a local AI agent",
+                  link: "/manage/update/ai-agent/",
+                },
+                {
+                  label: "2. Use GitHub Actions",
+                  link: "/manage/update/github-actions/",
+                },
+                {
+                  label: "3. Use @microfeed/cli manually",
+                  link: "/manage/update/manual/",
+                },
+              ],
+            },
             { label: "Domains and authentication", link: "/manage/domains-and-access/" },
             { label: "Multiple instances", link: "/manage/multiple-instances/" },
             { label: "Snapshots and migrations", link: "/manage/backups-and-migrations/" },
@@ -80,22 +137,39 @@ export default defineConfig({
           items: [
             { label: "API overview", link: "/api/" },
             { label: "Bearer authentication", link: "/api/authentication/" },
-            { label: "Build and test integrations", link: "/api/build-and-test/" },
+            { label: "Build an API integration", link: "/api/build-and-test/" },
+            { label: "Connect apps and sync content", link: "/api/local-clients/" },
           ],
         },
         {
-          label: "@microfeed/cli and AI agents",
+          label: "Webhooks and integrations",
           items: [
-            { label: "Manage content with @microfeed/cli", link: "/api/cli/" },
-            { label: "Manage content with AI agents", link: "/api/ai-agents/" },
+            { label: "Webhooks overview", link: "/webhooks/" },
+            { label: "Test webhooks without code", link: "/webhooks/testing/" },
+            { label: "Build webhook endpoints", link: "/webhooks/endpoints/" },
+            { label: "Operate and troubleshoot webhooks", link: "/webhooks/operations/" },
+          ],
+        },
+        {
+          label: "Content automation",
+          items: [
+            { label: "Content automation overview", link: "/automation/" },
+            {
+              label: "Connect automation platforms",
+              items: [
+                { label: "Connect microfeed to n8n", link: "/automation/platforms/n8n/" },
+                { label: "Connect microfeed to Zapier", link: "/automation/platforms/zapier/" },
+              ],
+            },
+            { label: "AI agent workflows", link: "/automation/ai-agents/" },
           ],
         },
         {
           label: "Reference",
           items: [
-            { label: "yarn manage command reference", link: "/manage-cli/" },
-            { label: "microfeed cli reference", link: "/microfeed-cli/" },
-            { label: "theme-kit cli reference", link: "/theme-kit-cli/" },
+            { label: "Management CLI reference", link: "/manage-cli/" },
+            { label: "@microfeed/cli reference", link: "/microfeed-cli/" },
+            { label: "@microfeed/theme-kit reference", link: "/theme-kit-cli/" },
             { label: "Glossary", link: "/reference/glossary/" },
           ],
         },
@@ -112,8 +186,8 @@ export default defineConfig({
           description:
             "microfeed is an open-source CMS that publishes one collection as a website, RSS feed, and JSON Feed from the owner's Cloudflare account.",
           details:
-            "Use the Installation guides for deployment workflows. Use the yarn manage reference for site-management commands and the microfeed CLI reference for content commands and safety rules.",
-          promote: ["index", "start-here/**", "manage-cli", "microfeed-cli", "theme-kit-cli"],
+            "Use the Installation guides for deployment and the management CLI reference for site administration. Content management has four workflows: Admin UI, CLI, experimental browser WebMCP, and each instance's remote MCP server using Streamable HTTP and OAuth.",
+          promote: ["index", "start-here/**", "content-management/**", "automation/mcp", "manage-cli", "microfeed-cli", "theme-kit-cli"],
           demote: ["contribute/**"],
           customSets: [
             {
@@ -126,13 +200,25 @@ export default defineConfig({
               label: "Build with the microfeed API",
               description:
                 "The REST API overview, Bearer authentication guide, and integration workflow for a microfeed instance.",
-              paths: ["api/index", "api/authentication", "api/build-and-test"],
+              paths: ["api/index", "api/authentication", "api/build-and-test", "api/local-clients"],
             },
             {
-              label: "Manage content with @microfeed/cli and AI agents",
+              label: "Content management: Admin UI, CLI, WebMCP, and MCP server",
               description:
-                "The guided CLI workflow, AI-agent conventions, and complete content-management command reference.",
-              paths: ["api/cli", "api/ai-agents", "microfeed-cli"],
+                "Choose a visual dashboard, terminal commands, experimental browser draft tools, or remote MCP tools for AI assistants using Streamable HTTP and OAuth.",
+              paths: ["content-management/**", "dashboard/index", "dashboard/publish", "automation/cli", "automation/mcp", "automation/ai-agents", "microfeed-cli"],
+            },
+            {
+              label: "Build content automations and integrations",
+              description:
+                "Choose MCP, the API, webhooks, or the CLI; connect n8n and Zapier; build secure webhook endpoints; and operate production automations.",
+              paths: ["automation/**", "webhooks/**", "api/index", "api/authentication", "microfeed-cli"],
+            },
+            {
+              label: "Build microfeed themes",
+              description:
+                "Customize an installed theme, develop standalone theme packages, understand the render contract, and bundle browser assets.",
+              paths: ["dashboard/themes", "themes/**", "theme-kit-cli", "manage-cli"],
             },
           ],
           optionalLinks: [

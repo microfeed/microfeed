@@ -18,7 +18,7 @@ R2 bucket, declared theme assets restore in the same archive.
 ## Create a backup
 
 ```console
-yarn manage snapshot create \
+npx @microfeed/cli manage snapshot create \
   --instance <source-name> \
   --output <new-backup-file>.tar.gz
 ```
@@ -28,13 +28,17 @@ not overwritten. Store the archive like private site data; it can contain
 unpublished content and media.
 
 App-access connections, temporary CLI credentials, and dashboard sessions are
-intentionally not portable. Run `yarn microfeed login <restored-site-url>`
+intentionally not portable. Run `npx @microfeed/cli login <restored-site-url>`
 before managing restored content.
+
+Approved API app names, callbacks, scopes, and enabled states are portable.
+Access/refresh tokens and consents are cleared, and content sync history is
+rebuilt. Apps reconnect and bootstrap their local content cache after restore.
 
 ## Test a production snapshot locally
 
 ```console
-yarn manage snapshot pull \
+npx @microfeed/cli manage snapshot pull \
   --instance <source-name> \
   --local-instance <new-local-name>
 ```
@@ -49,7 +53,7 @@ target must be a newly initialized, unchanged deployment. First run the exact
 restore with `--dry-run`, inspect the source and target, then use
 `--confirm <target-instance-name>` only when every identifier matches.
 
-See [the canonical snapshot reference](/manage-cli/#yarn-manage-snapshot) for
+See [the canonical snapshot reference](/manage-cli/#npx-microfeedcli-manage-snapshot) for
 eligibility checks, resumable maintenance state, and all options.
 
 ## Migrate an older Pages installation
@@ -57,7 +61,7 @@ eligibility checks, resumable maintenance state, and all options.
 [Older microfeed deployments](https://github.com/microfeed/microfeed/tree/microfeed-classic) hosted with Cloudflare Pages use:
 
 ```console
-yarn manage migrate-pages
+npx @microfeed/cli manage migrate-pages
 ```
 
 The command creates a new Worker beside the existing Pages project and connects
@@ -70,4 +74,4 @@ Verify the new Worker at its temporary address before moving the custom domain.
 You can move the domain back to Pages if you need to reverse the traffic
 switch; the shared data remains in D1 and R2.
 
-See [the canonical migrate-pages reference](/manage-cli/#yarn-manage-migrate-pages) for all options.
+See [the canonical migrate-pages reference](/manage-cli/#npx-microfeedcli-manage-migrate-pages) for all options.

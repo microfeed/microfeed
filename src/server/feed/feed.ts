@@ -14,8 +14,10 @@ import type {PublicCachePurger} from "@/server/cache/public-cache";
 import ThemeStore from "@/server/themes/ThemeStore";
 
 export interface FeedQuery {
+  searchParams?: URLSearchParams;
   adminProtection?: AdminProtectionStatus;
   includeActiveTheme?: boolean;
+  includeItems?: boolean;
   itemsOrder?: ItemOrder;
   itemsSort?: ItemSort;
   limit?: number;
@@ -35,13 +37,14 @@ export async function loadFeed(
   publicCachePurger?: PublicCachePurger,
 ): Promise<LoadedFeed> {
   const database = new FeedDb(runtimeEnv, request, publicCachePurger);
-  const fetchItems = query
+  const fetchItems = query && query.includeItems !== false
     ? getFetchItemsParams(
         request,
         query.queryKwargs ?? {},
         query.limit,
         query.itemsSort,
         query.itemsOrder,
+        query.searchParams,
       )
     : null;
   const content = await database.getContent(
@@ -60,7 +63,7 @@ export async function loadFeed(
     } catch (error) {
       console.error(JSON.stringify({
         error: error instanceof Error ? error.message : String(error),
-        message: "Theme appearance migration could not complete; using the bundled classic fallback",
+        message: "Theme migration could not complete; using the bundled default fallback",
       }));
     }
   }

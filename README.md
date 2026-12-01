@@ -16,7 +16,9 @@
     ·    
     <a href="https://www.microfeed.org/api/"><b>API</b></a>   
     ·
-    <a href="https://www.npmjs.com/package/@microfeed/cli"><b>Content CLI</b></a>
+    <a href="https://docs.microfeed.org/automation/mcp/"><b>MCP</b></a>
+    ·
+    <a href="https://www.npmjs.com/package/@microfeed/cli"><b>CLI</b></a>
     ·        
     <a href="https://github.com/microfeed/microfeed/issues/new?assignees=&labels=bug"><b>Report Bug</b></a>
     ·
@@ -30,8 +32,10 @@ With microfeed, you can easily publish a variety of content such as audios, vide
 and external URLs to a feed in the form of web, RSS, and JSON. It's the perfect solution for tech-savvy individuals who
 want to self-host their own CMS without having to run their own servers.
 
-Publish content yourself in [the built-in admin dashboard](https://docs.microfeed.org/dashboard/), or let an AI agent
-manage it through the official [`@microfeed/cli`](https://www.npmjs.com/package/@microfeed/cli).
+Manage content through the [Admin UI](https://docs.microfeed.org/dashboard/),
+the official [CLI](https://www.npmjs.com/package/@microfeed/cli),
+experimental browser [WebMCP](https://docs.microfeed.org/content-management/webmcp/),
+or each instance's remote [MCP server](https://docs.microfeed.org/automation/mcp/).
 
 microfeed is built by [Listen Notes](https://www.listennotes.com/) and is hosted on Cloudflare's [Workers](https://workers.cloudflare.com/),
 [R2](https://www.cloudflare.com/products/r2/), and [D1](https://developers.cloudflare.com/d1/).
@@ -45,9 +49,10 @@ If you have any questions or feedback, please don't hesitate to reach out to us 
 * [⭐️ How it works](#%EF%B8%8F-how-it-works)
 * [🚀 Installation](#-installation)
   * [Quickstarts](#quickstarts)
-  * [Details](#details)
+  * [Different ways to deploy](#different-ways-to-deploy)
   * [Advanced](#advanced)
 * [✍️ Start publishing](#%EF%B8%8F-start-publishing)
+  * [Connect an AI app with MCP](#connect-an-ai-app-with-mcp)
 * [✨ Features](#-features)
 * [💻 FAQs](#-faqs)
 * [💪 Contributions](#-contributions)
@@ -66,8 +71,9 @@ microfeed makes it easy for individuals to self-host their own feed on Cloudflar
 * a personal website with custom links
 * a content curation feed of external news article urls
 * a marketing site with updates and press coverage (e.g., [microfeed.org](https://www.microfeed.org/))
-* a headless CMS with a GUI dashboard, JSON Feed, and generated API docs. Explore the public demo’s [interactive API reference](https://www.microfeed.org/api/v1/), [OpenAPI JSON](https://www.microfeed.org/api/v1/openapi.json) and [YAML](https://www.microfeed.org/api/v1/openapi.yaml), or agent-ready [llms.txt](https://www.microfeed.org/api/v1/llms.txt) and [llms-full.txt](https://www.microfeed.org/api/v1/llms-full.txt).
-* a themeable publishing platform with immutable D1-backed versions, isolated Admin drafts and previews, GitHub installation through `yarn manage theme`, and the standalone [`@microfeed/theme-kit`](https://www.npmjs.com/package/@microfeed/theme-kit) authoring CLI.
+* a headless CMS with a GUI dashboard, RSS Feed, JSON Feed, API, [MCP server](https://docs.microfeed.org/automation/mcp/), Webhooks, and [`@microfeed/cli`](https://www.npmjs.com/package/@microfeed/cli). Explore the public demo’s [interactive API docs](https://www.microfeed.org/api/v1/), [OpenAPI JSON](https://www.microfeed.org/api/v1/openapi.json) and [YAML](https://www.microfeed.org/api/v1/openapi.yaml), or agent-ready [llms.txt](https://www.microfeed.org/api/v1/llms.txt) and [llms-full.txt](https://www.microfeed.org/api/v1/llms-full.txt).
+* a themeable publishing platform with immutable D1-backed versions, isolated Admin drafts and previews, GitHub installation through `npx @microfeed/cli manage theme`, and the standalone [`@microfeed/theme-kit`](https://www.npmjs.com/package/@microfeed/theme-kit) authoring CLI.
+* standalone public Pages, credential-free typeahead search with Command/Ctrl-K, and editable generated `robots.txt`, `llms.txt`, and `sitemap.xml` files.
 * a list of domain names for sale (e.g., [ListenHost.com](https://www.listenhost.com/)...)
 * a website for an entire book (e.g., [The Art of War](https://the-art-of-war.microfeed.org/))
 * a changelog website (e.g., [changelog.listennotes.com](https://changelog.listennotes.com/))
@@ -92,19 +98,22 @@ microfeed provides a simple yet powerful [admin dashboard](https://docs.microfee
 where you create and edit posts, upload media files, and customize how
 your site looks. If you've used WordPress before, you'll find it familiar.
 
-<p align="center">
-  <a href="docs/public/images/screenshots/2-dashboard-1-home.png">
-    <img src="docs/public/images/screenshots/2-dashboard-1-home.png" width="45%" alt="Dashboard home">
-  </a>
-  <a href="docs/public/images/screenshots/2-dashboard-2-add-item.png">
-    <img src="docs/public/images/screenshots/2-dashboard-2-add-item.png" width="45%" alt="Dashboard Add Item">
-  </a>
-</p>
+<img width="3400" height="2358" alt="Dashboard home" src="https://github.com/user-attachments/assets/faedf9e4-59aa-4802-847d-41f2c2ba9581" />
 
-For agentic content management, the official
+
+Each instance includes a remote [MCP server](https://docs.microfeed.org/automation/mcp/)
+for compatible AI assistants such as ChatGPT, Claude, Gemini, and Codex.
+It uses Streamable HTTP with OAuth authentication. Enable it, connect with your
+site's `/mcp/` URL, then sign in and approve permissions in your browser. With
+write access, assistants can create drafts, publish items, and manage Pages,
+tags, and Site Files.
+
+For terminal-based content management, the official
 [`@microfeed/cli`](https://www.npmjs.com/package/@microfeed/cli) lets a local
 AI agent create, update, and delete items; upload media files like images, audios, videos and documents. 
-Inside this repository the same command is available as `yarn microfeed`, without global installation.
+Run it from any folder with `npx @microfeed/cli`. If you have Git-cloned the
+microfeed source repository and installed its dependencies, `yarn microfeed`
+is a shortcut that runs the repository's local CLI version.
 
 [Back to 📚TOC](#-table-of-contents)
 
@@ -112,49 +121,36 @@ Inside this repository the same command is available as `yarn microfeed`, withou
 
 ### Quickstarts
 
-The simplest way to install microfeed is with a local AI coding agent:
+Open a local AI coding agent such as Codex, Claude Code, or Cursor, then paste
+this prompt:
 
-1. Create a local copy of this Git repository on your computer. [Install Git](https://git-scm.com/downloads) first if
-   the `git` command is not available on your computer:
-
-   ```console
-   git clone https://github.com/microfeed/microfeed.git
-   ```
-
-2. Open the new `microfeed` folder in an AI coding agent such as OpenAI Codex,
-   Claude Code, Cursor, or another local agent that can run terminal commands
-   and open a browser.
-
-3. Give the agent this prompt:
-
-   ```text
-   Deploy microfeed to Cloudflare.
-   ```
-
-That's it. The agent guides the setup, runs the deployment, and verifies the
-finished site. You only step in for Cloudflare browser authorization, choices
-that require your approval, and creating your private dashboard password.
-
+```text
+Deploy microfeed to Cloudflare. Start by running `npx @microfeed/cli manage`,
+then follow its instructions until deployment is verified.
+```
 
 https://github.com/user-attachments/assets/96c73a94-2068-4172-9003-8bf3a262121d
 
+The agent guides the Cloudflare authorization, deployment, and verification.
+[Read the complete AI-agent guide](https://docs.microfeed.org/start-here/ai-agent/).
 
+[Back to 📚TOC](#-table-of-contents)
 
+### Different ways to deploy
 
+* **[Use a local AI agent](https://docs.microfeed.org/start-here/ai-agent/):**
+  the simplest option—start with one prompt and let the agent deploy and verify
+  the site.
+* **[Use GitHub Actions](https://docs.microfeed.org/start-here/github-actions/):**
+  deploy from a consistent hosted Ubuntu runner after configuring your fork.
+* **[Use the management CLI manually](https://docs.microfeed.org/start-here/manual/):**
+  run `npx @microfeed/cli manage` to deploy an official microfeed release, or
+  run `yarn manage` inside a Git-cloned source directory to deploy that
+  checkout—including a fork or your own modifications.
 
-### Details
-
-microfeed has one supported deployment engine: `yarn manage`, run from a local
-Git copy of this repository. A local AI coding agent can operate it for you, or
-you can run the same guided commands yourself.
-
-* **Recommended:** [deploy with an AI coding agent](https://docs.microfeed.org/start-here/ai-agent/).
-* **Manual:** [deploy with `yarn manage`](https://docs.microfeed.org/start-here/manual/).
-* **Every command and option:** read the [canonical `yarn manage` reference](https://docs.microfeed.org/manage-cli/).
-
-Both paths pause for Cloudflare browser authorization and choices that require
-your approval. Never paste a Cloudflare token, dashboard password, or private
-password-setup link into an agent conversation or command.
+[Compare the benefits and tradeoffs](https://docs.microfeed.org/start-here/install/)
+of all three methods. Each uses Cloudflare browser authorization and the same
+guarded deployment engine.
 
 [Back to 📚TOC](#-table-of-contents)
 
@@ -170,7 +166,7 @@ The documentation site covers advanced setup and ongoing management:
 * [Check status and troubleshoot problems](https://docs.microfeed.org/manage/troubleshooting/)
 * [Remove a deployment safely](https://docs.microfeed.org/manage/remove/)
 
-For exact CLI behavior and safeguards, use the [canonical `yarn manage`
+For exact CLI behavior and safeguards, use the [management CLI
 reference](https://docs.microfeed.org/manage-cli/).
 
 [Back to 📚TOC](#-table-of-contents)
@@ -178,44 +174,72 @@ reference](https://docs.microfeed.org/manage-cli/).
 ## ✍️ Start publishing
 
 Once initialization is complete, your microfeed instance is ready to use.
-Choose the publishing workflow that fits the task:
+Choose one of four ways to manage content:
 
-* **For people:** use the microfeed [admin
-  dashboard](https://docs.microfeed.org/dashboard/) to create, edit, or delete
-  posts; upload audio, video, images, and other media files when R2 is enabled;
-  use external URLs in content-only mode; [customize themes and shared website
-  code](https://docs.microfeed.org/dashboard/themes/); and choose [Public,
-  Headless, or Offline site access](https://docs.microfeed.org/dashboard/customize/).
-* **For AI agents:** use the official
-  [`@microfeed/cli`](https://www.npmjs.com/package/@microfeed/cli) to manage the
-  same content through browser-authorized access after you enable the API. The
-  agent may start login, but you sign in and approve permissions in the
-  browser. See the [guided CLI workflow](https://docs.microfeed.org/api/cli/)
-  or the complete [`yarn microfeed`
-  reference](https://docs.microfeed.org/microfeed-cli/).
+| Workflow | Use it for |
+| --- | --- |
+| **[Admin UI](https://docs.microfeed.org/dashboard/)** | Create, edit, upload media, review drafts, and publish in the visual dashboard. |
+| **[CLI](https://docs.microfeed.org/automation/cli/)** | Run content commands yourself or give a local coding agent a task through `@microfeed/cli`. Requires API access and browser authorization. |
+| **[WebMCP](https://docs.microfeed.org/content-management/webmcp/)** | Let a compatible browser agent read content and edit the visible new or unpublished draft in a protected dashboard. Experimental and draft-only. |
+| **[MCP server](https://docs.microfeed.org/automation/mcp/)** | Connect an AI assistant to your instance's remote `/mcp/` endpoint over Streamable HTTP with OAuth read/write permissions. Enable it separately in the dashboard. |
 
-Inside a microfeed clone, ask your agent to use `yarn microfeed`. For one-off
-use elsewhere, it can run `yarn dlx @microfeed/cli`. Never paste an API key or
-CLI credential into an agent conversation.
+See [Choose how to manage content](https://docs.microfeed.org/content-management/)
+for requirements and setup links.
+
+Use `npx @microfeed/cli` from any folder. If the agent is already working in a
+Git-cloned microfeed source repository whose dependencies are installed, it
+can use `yarn microfeed` as a shortcut to the repository's local CLI version.
+Never paste an API key or CLI credential into an agent conversation.
+
+### Connect an AI app with MCP
+
+1. Sign in to your dashboard using built-in administrator login.
+2. Open **MCP Server**, turn on **Enable MCP server**, and copy the URL,
+   such as `https://feed.example.com/mcp/`.
+3. Add that URL to your app as an OAuth MCP server using **Streamable HTTP**,
+   then sign in and approve the requested permissions.
+
+Select the connected integration in your app and try:
+
+```text
+Create an unpublished draft titled "My next post" from the notes below.
+Return its item ID so I can review it in microfeed. Ask before publishing.
+```
+
+MCP starts disabled and has its own switch. See the
+[MCP connection guide](https://docs.microfeed.org/automation/mcp/) for client
+setup, refresh access, media uploads, troubleshooting, and revocation.
 
 ### Change the public theme
 
 Open **Settings → Themes** in the admin dashboard to change how the public
-website looks. You can create a new version from any installed theme, edit its
-feed, item, shared layout, and RSS stylesheet, and preview it without changing
-the live site. Installing a version and activating it are separate actions, so
-the current design remains available for rollback.
+website looks. New sites install and activate the bundled
+`microfeed.default` theme. Its eight Mustache templates cover the feed, item,
+standalone Page, Search page, web header, body start, body end, and RSS
+stylesheet. Page navigation comes from `navigation_pages`; theme controls marked
+with `data-microfeed-search-open` use microfeed's shared search dialog,
+typeahead results, and Command/Ctrl-K behavior.
+
+Installed theme versions are immutable and stored in D1. Create an editable
+draft from any installed version, preview feed, item, Page, Search, and RSS
+views, then install the draft as a new inactive version. Installation never
+changes the public site: activation is a separate action, and the previous
+version remains available for rollback. Existing installed themes continue to
+work after an upgrade because their complete manifests and templates are
+already stored with the site.
 
 Themes developed by the community can be installed from public GitHub
-repositories with `yarn manage theme`. Developers and AI coding agents can
+repositories with `npx @microfeed/cli manage theme`. Developers and AI coding agents can
 initialize a standalone theme repository, work with fixtures or a live public
 JSON Feed, use tools such as Tailwind CSS, and validate the package before it
-is installed. See [Themes and website code](https://docs.microfeed.org/dashboard/themes/)
-for the complete authoring, preview, installation, and asset workflow.
-New sites start with a familiar, responsive Classic-inspired default whose
-colors can be adjusted from a short design-token block in an Admin version
-draft. Its footer stays at the bottom on short or empty pages without becoming
-fixed or covering long content.
+is installed. See [Build and release a theme](https://docs.microfeed.org/themes/)
+for the complete authoring workflow and [Themes and website
+code](https://docs.microfeed.org/dashboard/themes/) for the site-owner controls.
+The only bundled source project is [`themes/default`](themes/default). It is a
+complete standalone Theme Kit workspace with Tailwind CSS, TypeScript,
+fixtures, validation, tests, and `yarn preview`. Its generated package has no
+runtime dependency or required R2 assets, and its design tokens can be adjusted
+from an Admin version draft.
 
 Every site also exposes JSON Feed data, so you can use microfeed as a headless
 CMS and build separate websites, apps, automations, or integrations around the
@@ -229,10 +253,14 @@ same published content.
 | --- | --- |
 | Publish many content types | Share articles, podcasts, videos, images, documents, and curated external links from one feed. |
 | Website, RSS, and JSON Feed | Reach browsers, podcast and feed readers, developer tools, and AI agents without publishing the same item repeatedly. |
-| Friendly admin dashboard | Create and edit posts, upload media, control visibility, manage settings, and preview changes in the browser. |
-| AI-agent workflows | Deploy and administer sites with `yarn manage`, then manage content through the official `@microfeed/cli` and documented API. |
+| [Podcast-specific fields](https://docs.microfeed.org/dashboard/media-and-feeds/#podcast-fields-in-feeds) | Add transcripts, chapters with JSON import, hosts and guests, support links, content licenses, and advisory feed import locks, with Podcasting 2.0 RSS tags and JSON Feed fields. |
+| [SEO / GEO](https://docs.microfeed.org/dashboard/publish/#customize-metadata-and-the-item-url) | Customize search titles, descriptions, social images, publisher and author identities, and stable item URLs, with search and social previews and structured data. |
+| [Admin UI](https://docs.microfeed.org/dashboard/) | Create and edit posts, upload media, control visibility, manage settings, and preview changes in the browser. |
+| [Content CLI](https://docs.microfeed.org/automation/cli/) | Run task-oriented content commands from a terminal or local coding agent with browser-authorized access. |
+| [Experimental WebMCP](https://docs.microfeed.org/content-management/webmcp/) | Let a compatible browser agent discover read and draft-only editing tools in the signed-in dashboard. |
+| [Remote MCP server](https://docs.microfeed.org/automation/mcp/) | Connect AI assistants over Streamable HTTP with OAuth read/write access to items, Pages, tags, channel details, media preparation, and Site Files. |
+| Headless CMS and content automation | Read and update content through the API, receive signed change notifications through webhooks, and give local AI agents a friendlier workflow through `@microfeed/cli`. |
 | Versioned themes | Edit safely in Admin or install community themes from GitHub, preview inactive versions, and activate or roll back explicitly. |
-| Headless CMS and generated API docs | Use the public JSON Feed or authenticated API with OpenAPI, interactive reference pages, and agent-readable `llms.txt`. |
 | Your data on your Cloudflare account | Keep content metadata in D1 and optional media and theme assets in R2 under infrastructure you control. |
 | Portable backups | Export the database, media bucket, theme versions, and migration history together in an owner-readable snapshot. |
 | Custom domains and access controls | Use your own web address and choose public, headless, or offline delivery while protecting the dashboard separately. |
@@ -307,23 +335,25 @@ durable data, migration history, the entire R2 bucket, object metadata, and
 checksums:
 
 ```console
-yarn manage snapshot create --instance production --output backup.tar.gz
+# Replace <instance-name> with a saved instance name.
+npx @microfeed/cli manage snapshot create --instance <instance-name> --output backup.tar.gz
 ```
 
 You can also download a Cloudflare site and immediately create a new local copy
 with its real content:
 
 ```console
-yarn manage snapshot pull \
-  --instance production \
-  --local-instance production-copy
+# Replace both placeholders with saved or new instance names.
+npx @microfeed/cli manage snapshot pull \
+  --instance <instance-name> \
+  --local-instance <local-instance-name>
 ```
 
-Restore archives only with a checkout whose migration history exactly extends
-the snapshot's recorded history. Local restore requires a new local instance.
+Restore archives only with a microfeed release whose migration history exactly
+extends the snapshot's recorded history. Local restore requires a new local instance.
 Cloudflare restore requires a newly initialized site with nonreused, unchanged
 D1 and R2 resources, a successful dry run, and exact site-name confirmation.
-See the canonical [`snapshot` command reference](docs/manage-cli.md#yarn-manage-snapshot)
+See the canonical [`snapshot` command reference](docs/manage-cli.md#npx-microfeedcli-manage-snapshot)
 for restore examples, migration rules, maintenance mode, and resume behavior.
 
 The archive contains administrator password hashes and possibly private media.

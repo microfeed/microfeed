@@ -1,4 +1,5 @@
 ---
+import {resolveMetadata} from "@/server/seo/metadata";
 import {env} from "cloudflare:workers";
 
 import {CODE_TYPES} from "@/shared/Constants";
@@ -6,6 +7,7 @@ import Theme from "@/server/themes/Theme";
 import PublicLayout from "../layouts/PublicLayout.astro";
 import {loadPublishedFeed, shouldHidePublicWeb} from "@/server/feed/feed";
 import {themeAssetBaseUrl} from "@/server/themes/ThemeAssets";
+import {publicThemeNavigation} from "@/server/themes/navigation";
 
 const loaded = await loadPublishedFeed(env, Astro.request, {
   includeActiveTheme: true,
@@ -20,18 +22,22 @@ if (!unavailable && !loaded.onboarding.requiredOk) {
 if (unavailable) {
   Astro.response.status = 404;
 }
+const webSettings = loaded.content.settings?.webGlobalSettings ?? {};
 const assetBaseUrl = themeAssetBaseUrl(
   env,
   Astro.request.url,
   loaded.content.activeTheme?.assetOwnerThemeId,
   loaded.content.activeTheme?.bundle.assets,
+  webSettings.publicBucketUrl,
 );
+const extraContext = await publicThemeNavigation(loaded.database.FEED_DB, Astro.request);
 const theme = new Theme(
   loaded.publicFeed,
   loaded.content.settings,
   null,
   loaded.content.activeTheme,
   assetBaseUrl,
+  extraContext,
 );
 const sharedTheme = new Theme(
   loaded.publicFeed,
@@ -39,14 +45,17 @@ const sharedTheme = new Theme(
   CODE_TYPES.SHARED,
   loaded.content.activeTheme,
   assetBaseUrl,
+  extraContext,
 );
-const webSettings = loaded.content.settings?.webGlobalSettings ?? {};
+const metadata = await resolveMetadata({feed: loaded.publicFeed, origin: Astro.url.origin,
+  headHtml: sharedTheme.getWebHeader().html + theme.getWebHeader().html});
 ---
 
 {unavailable ? (
   <h1>Not Found</h1>
 ) : (
   <PublicLayout
+    metadataHtml={metadata.headHtml}
     title={loaded.publicFeed.title}
     description={String(loaded.publicFeed._microfeed?.description_text ?? "")}
     language={loaded.publicFeed.language}
@@ -60,5 +69,6 @@ const webSettings = loaded.content.settings?.webGlobalSettings ?? {};
     bodyHtml={theme.getWebFeed().html}
     bodyEnd={theme.getWebBodyEnd().html}
     sharedBodyEnd={sharedTheme.getWebBodyEnd().html}
+    searchEnabled={theme.supportsPagesAndSearch()}
   />
 )}

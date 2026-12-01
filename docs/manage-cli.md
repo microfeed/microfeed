@@ -1,5 +1,5 @@
 ---
-title: yarn manage command reference
+title: Management CLI reference
 description: Canonical commands, options, side effects, and safety contracts for the microfeed management CLI.
 ---
 
@@ -9,7 +9,8 @@ understand what the CLI can do, what it changes, and which safeguards apply.
 
 For a guided task, start with [Manage your site](/manage/) or the installation
 guides. Use this page when you need the complete command and option contract.
-Run `yarn manage help <command>` for the corresponding terminal reference.
+Run `npx @microfeed/cli manage help <command>` for the corresponding terminal
+reference.
 
 ## Contents
 
@@ -18,51 +19,100 @@ Run `yarn manage help <command>` for the corresponding terminal reference.
 - [Command summary](#command-summary)
 - [Shared conventions](#shared-conventions)
 - [Command reference](#command-reference)
-  - [`accounts`](#yarn-manage-accounts)
-  - [`init`](#yarn-manage-init)
-  - [`connect`](#yarn-manage-connect)
-  - [`deploy`](#yarn-manage-deploy)
+  - [`accounts`](#npx-microfeedcli-manage-accounts)
+  - [`init`](#npx-microfeedcli-manage-init)
+  - [`connect`](#npx-microfeedcli-manage-connect)
+  - [`deploy`](#npx-microfeedcli-manage-deploy)
   - [`dev`](#yarn-manage-dev)
-  - [`theme`](#yarn-manage-theme)
-  - [`snapshot`](#yarn-manage-snapshot)
-  - [`status`](#yarn-manage-status)
-  - [`destroy`](#yarn-manage-destroy)
-  - [`migrate-pages`](#yarn-manage-migrate-pages)
-  - [`domain`](#yarn-manage-domain)
-  - [`access`](#yarn-manage-access)
-  - [`auth`](#yarn-manage-auth)
-  - [`config`](#yarn-manage-config)
-  - [`instances`](#yarn-manage-instances)
-  - [`use`](#yarn-manage-use)
+  - [`theme`](#npx-microfeedcli-manage-theme)
+  - [`snapshot`](#npx-microfeedcli-manage-snapshot)
+  - [`status`](#npx-microfeedcli-manage-status)
+  - [`destroy`](#npx-microfeedcli-manage-destroy)
+  - [`migrate-pages`](#npx-microfeedcli-manage-migrate-pages)
+  - [`domain`](#npx-microfeedcli-manage-domain)
+  - [`access`](#npx-microfeedcli-manage-access)
+  - [`auth`](#npx-microfeedcli-manage-auth)
+  - [`config`](#npx-microfeedcli-manage-config)
+  - [`instances`](#npx-microfeedcli-manage-instances)
+  - [`use`](#npx-microfeedcli-manage-use)
 - [Built-in help](#built-in-help)
 - [Environment variables](#environment-variables)
 - [Maintaining this reference](#maintaining-this-reference)
 
 ## Before running commands
 
-Run `yarn manage` from a local clone of microfeed. The command is part of this
-repository and is not installed globally.
+The management engine remains part of the microfeed repository. Choose the
+invocation that matches how you are working.
+
+The recommended invocation works from any folder and does not require you to
+Git-clone or open the microfeed source repository:
 
 ```console
-git clone https://github.com/microfeed/microfeed.git
-cd microfeed
-corepack enable
-yarn install --immutable
-yarn manage help
+npx @microfeed/cli manage
 ```
 
-Cloudflare operations use Wrangler browser authorization. Credentials are
-managed by Wrangler; do not paste Cloudflare tokens into command arguments or
-agent conversations.
+The launcher carries the exact release matching the installed CLI and a pinned
+Yarn runtime. It verifies and copies that source into a private operating-system
+cache, installs its locked dependencies, and prints the deployment skill and
+reference paths for the agent. It stores saved deployment state separately
+under the microfeed configuration directory. The first setup may use about
+1.3 GB and take several minutes; later commands reuse it.
 
-Cloudflare repository imports, Workers Builds, deploy buttons, GitHub Actions,
-and API-token deployment are not supported. Both people and local coding agents
-use this `yarn manage` interface.
+Coding agents do not generally discover skills inside npm or cache directories
+automatically. The launcher therefore prints both cached file paths explicitly
+and tells the agent to read them completely. See the official
+[Codex skill discovery behavior](https://learn.chatgpt.com/docs/build-skills).
+
+The replaceable workspace lives under `~/Library/Caches/microfeed/manage` on
+macOS, `${XDG_CACHE_HOME:-~/.cache}/microfeed/manage` on Linux, or
+`%LOCALAPPDATA%\microfeed\manage` on Windows. Saved deployment state instead
+lives under `${XDG_CONFIG_HOME:-~/.config}/microfeed/manage` on macOS and
+Linux, or `%APPDATA%\microfeed\manage` on Windows. `MICROFEED_CACHE_DIR` and
+`MICROFEED_CONFIG_DIR` override the respective base directories; the launcher
+still appends its `manage` child directory.
+
+Deployment and administration examples in this reference use the published
+launcher:
+
+```console
+npx @microfeed/cli manage accounts --json
+npx @microfeed/cli manage deploy --instance <instance-name>
+npx @microfeed/cli manage status --instance <instance-name>
+```
+
+If you already have a Git-cloned microfeed source repository and have run
+`yarn install`, you may replace the `npx @microfeed/cli manage` prefix with
+`yarn manage`. For example, `yarn manage help` uses that source repository's
+local version of the same management engine.
+
+The `dev` section instead prioritizes `yarn manage dev` from a Git-cloned
+microfeed source repository because local source development requires that
+repository and its installed dependencies.
+
+Both local paths require Node.js 22.12 or newer and an interactive session.
+Windows ARM computers are supported through Windows' x64 application
+emulation: install the x64 build of Node.js because Cloudflare's local runtime
+does not provide a native Windows ARM64 executable. Run
+`node -p "process.arch"` and confirm that it prints `x64` before continuing.
+The published `npx` path also requires npm, but it does not require Git or
+Corepack. A Git-cloned source repository uses its normal Corepack and Yarn
+development setup. Cloudflare operations use Wrangler browser authorization.
+Credentials are managed by Wrangler; do not paste Cloudflare tokens into
+command arguments or agent conversations.
+
+Cloudflare repository imports, Workers Builds, deploy buttons, and API-token
+deployment are not supported. The repository's manual GitHub Actions workflow
+is a narrow exception for creating or updating a site: it runs `yarn manage`
+in an ephemeral Ubuntu runner and requires fresh Cloudflare device
+authorization for every run. It does not save a Cloudflare credential in
+GitHub. See [Update with GitHub Actions](/manage/update/github-actions/).
 
 ## Safety model
 
-- `yarn manage` is the only supported CLI interface for microfeed Cloudflare
-  mutations. Do not replace it with improvised Wrangler or REST commands.
+- The repository-owned management engine is the only supported interface for
+  microfeed Cloudflare mutations. Use it through `npx @microfeed/cli manage`,
+  or through `yarn manage` when working in a Git-cloned microfeed source
+  repository; do not replace it with improvised Wrangler or REST commands.
 - Initialization validates the selected account and checks Worker, Pages, D1,
   and, unless `--no-r2` is used, R2 name collisions before creating resources.
 - Existing D1 or R2 resources require explicit reuse approval. Resources
@@ -72,7 +122,9 @@ use this `yarn manage` interface.
 - Built-in login passwords should be created through the private browser link.
   `--admin-password` is an intentionally unsafe automation escape hatch because
   process arguments may appear in shell history, process lists, transcripts,
-  and logs.
+  and logs. The manual GitHub Actions workflow uses it only with GitHub's
+  masking and an operator-created Actions secret; the selected ref must be
+  trusted because its code executes while that secret is available.
 - `destroy` requires a read-only plan and an exact site-name confirmation. It
   rejects `--yes`, verifies resource identity, and records progress so the same
   command can resume safely.
@@ -87,9 +139,9 @@ use this `yarn manage` interface.
 
 | Command | Purpose | External effect |
 | --- | --- | --- |
-| `accounts` | Authorize and list Cloudflare accounts | Read-only discovery; may update local Wrangler login profiles and the repository binding |
+| `accounts` | Authorize and list Cloudflare accounts | Read-only discovery; may update local Wrangler login profiles and the management-workspace binding |
 | `init` | Initialize production, preview, or local installation | Creates or updates Cloudflare resources, or local-only state |
-| `connect` | Save an existing compatible Worker in this clone | Reads Cloudflare; writes local state only |
+| `connect` | Save an existing compatible Worker in local management state | Reads Cloudflare; writes local state only |
 | `deploy` | Check, migrate, deploy, verify, or prepare a local release | Updates Worker code and D1 migrations, or only local state with `--local` |
 | `dev` | Run a selected site locally | Starts a local server and changes local simulation data |
 | `theme` | Initialize, install, and manage immutable theme versions | Creates local authoring repositories, writes theme rows to D1 and optional assets to R2, or changes active state through the Worker |
@@ -110,19 +162,21 @@ use this `yarn manage` interface.
 
 Use `--instance <name>` whenever the target is not already the active saved
 site. `MICROFEED_INSTANCE` supplies the same selection for commands that accept
-an instance. Use `yarn manage instances` to review choices and `yarn manage use
-<name>` to change the default.
+an instance. Use `npx @microfeed/cli manage instances` to review choices and
+`npx @microfeed/cli manage use <name>` to change the default.
 
 ### Selecting a Cloudflare account
 
-Use `yarn manage accounts` first. Commands that operate on a saved deployment
-automatically require its recorded account. Supplying `--account-id <id>` is an
-additional exact-account assertion; it cannot override saved ownership.
+Use `npx @microfeed/cli manage accounts` first. Commands that operate on a
+saved deployment automatically require its recorded account. Supplying
+`--account-id <id>` is an additional exact-account assertion; it cannot
+override saved ownership.
 
 To keep separate Cloudflare logins on the same computer, use
-`yarn manage accounts --profile <name>`. The named Wrangler profile is local to
-your computer and does not need to be globally unique. It is separate from the
-microfeed site/Worker name, which should be globally distinctive.
+`npx @microfeed/cli manage accounts --profile <name>`. The named Wrangler
+profile is local to your computer and does not need to be globally unique. It
+is separate from the microfeed site/Worker name, which should be globally
+distinctive.
 
 ### Production, preview, and local data
 
@@ -144,14 +198,29 @@ When R2 becomes available for an automatic pending installation, interactive
 durable disabled choice. A non-interactive terminal continues content-only,
 keeps the automatic state, and prints the exact `deploy --enable-r2` command.
 
+### Browser and device authorization
+
+Cloudflare authorization normally opens a browser and waits for a localhost
+callback. `--device` instead prints a URL and one-time code, so an interactive
+person can authorize a command running in a headless environment. It is
+supported by `accounts`, `init`, `connect`, `deploy`, and `status`; it cannot be
+combined with a named `--profile`.
+
+Device authorization does not create an API token. In this mode, Wrangler saves
+its OAuth credential in configuration storage without using an operating-system
+keyring; it remains there until `wrangler logout` removes it. The repository
+GitHub Actions workflow places that storage in the hosted runner's temporary
+directory, isolates it from caches, and logs out afterward to revoke the refresh
+token and remove the local credential.
+
 ## Command reference
 
-## `yarn manage accounts`
+## `npx @microfeed/cli manage accounts`
 
 **Purpose:** Authorize Cloudflare and list available accounts.
 
-**Changes:** Read-only Cloudflare discovery; may update local Wrangler login profiles
-and the repository binding.
+**Changes:** Read-only Cloudflare discovery; may update local Wrangler login
+profiles and their binding to the management workspace.
 
 Authorize Cloudflare and list every account available to the active Wrangler
 login. This command never creates or changes a Worker, D1 database, R2 bucket,
@@ -163,35 +232,37 @@ and other Cloudflare resources. One login profile may have access to one or
 more Cloudflare accounts.
 
 The output lists every locally stored profile, marks the one active for this
-local repository, and prints an exact `yarn manage accounts --profile <name>`
-command for each other named profile. The displayed email and Cloudflare
-accounts belong only to the active profile; inactive profiles remain stored
-but are not queried. Wrangler's `default` profile is a fallback login rather
-than a named profile selected by this option.
+management workspace, and prints an exact
+`npx @microfeed/cli manage accounts --profile <name>` command for each other
+named profile. The displayed email and Cloudflare accounts belong only to the
+active profile; inactive profiles remain stored but are not queried. Wrangler's
+`default` profile is a fallback login rather than a named profile selected by
+this option.
 
 Use `--profile <name>` to create or select a named Wrangler browser login and
-bind it to this local Git copy of the repository. If the profile does not yet
-exist, the command opens Cloudflare authorization to create it. If it already
-exists, the command selects it without changing its credentials. Add
-`--reauthorize` to replace that named profile's authorization deliberately.
+bind it to the local management workspace. If the profile does not yet exist,
+the command opens Cloudflare authorization to create it. If it already exists,
+the command selects it without changing its credentials. Add `--reauthorize`
+to replace that named profile's authorization deliberately.
 Wrangler profile names accept ASCII letters, numbers, hyphens, and underscores;
 `default` and `staging` are reserved. Wrangler currently labels named profiles
 as a beta feature.
 
 ```console
-yarn manage accounts [--json] [--profile <name>] [--reauthorize]
+npx @microfeed/cli manage accounts [--json] [--device] [--profile <name>] [--reauthorize]
 ```
 
 | Option | Meaning |
 | --- | --- |
 | `--json` | Print the login, active profile, all profiles with active markers, and `{name, id}` accounts as JSON. |
-| `--profile <name>` | Create or select a named Wrangler browser login and bind it to this local repository. |
+| `--device` | Use a URL and one-time code instead of a localhost browser callback. Cannot be combined with `--profile`. |
+| `--profile <name>` | Create or select a named Wrangler browser login and bind it to the local management workspace. |
 | `--reauthorize` | Force fresh browser authorization, for example when the desired account is missing. |
 
-Browser authorization rejection, missing permissions, zero accounts, or an unavailable browser
-callback fail before resource creation.
+Browser or device authorization rejection, missing permissions, zero accounts,
+or an unavailable callback fail before resource creation.
 
-## `yarn manage init`
+## `npx @microfeed/cli manage init`
 
 **Purpose:** Initialize or resume a production, preview, or local installation.
 
@@ -210,21 +281,25 @@ D1 or R2 resources are created. If initialization is interrupted later, retrying
 preserves whether each recorded resource was created for this site or explicitly
 reused. The fresh-target snapshot fingerprint is recorded after initialization,
 including optional custom-domain and login setup, has finished.
+Fresh initialization installs every current Built-in theme release and
+activates only the Default fallback. A resumed run installs any missing
+packages without changing an already selected theme.
 
 ```console
-yarn manage init [--instance <name>] [--preview|--local] [options]
+npx @microfeed/cli manage init [--device] [--instance <name>] [--preview|--local] [options]
 ```
 
 | Option | Meaning |
 | --- | --- |
 | `--instance <name>` | Select the saved site name. |
 | `--account-id <id>` | Use one exact Cloudflare account. |
+| `--device` | Use a URL and one-time code instead of a localhost browser callback. |
 | `--project-name <name>` | Set the production or preview Worker name: 1–63 ASCII letters, numbers, or hyphens; no leading or trailing hyphen. |
 | `--d1-name <name>` | Set the production or preview D1 name. |
 | `--r2-name <name>` | Set the production R2 name; preview always shares production media. |
 | `--admin-path <path>` | Set the remote dashboard path, defaulting to `admin`. |
 | `--admin-auth <built-in\|none>` | Enable built-in protection or deliberately skip it. |
-| `--owner-email <email>` | Set the administrator sign-in email. |
+| `--owner-email <email>` | Set the administrator sign-in email. With `--yes`, the authenticated Cloudflare login email is used when available. |
 | `--admin-password <value>` | Unsafe remote-only automation password. Never use from an agent. |
 | `--no-open` | Print the private password page without opening a browser. |
 | `--reuse-d1` | Explicitly reuse a same-named existing D1 database. |
@@ -237,16 +312,16 @@ yarn manage init [--instance <name>] [--preview|--local] [options]
 Examples:
 
 ```console
-yarn manage init
-yarn manage init --preview
-yarn manage init --local
-yarn manage init --no-r2 --r2-name future-media
+npx @microfeed/cli manage init
+npx @microfeed/cli manage init --preview
+npx @microfeed/cli manage init --local
+npx @microfeed/cli manage init --no-r2 --r2-name future-media
 ```
 
 `--no-r2` works for both Cloudflare and local-only initialization. It creates a
 content-only instance where D1 publishing and external URLs continue to work.
 It never detaches an already configured bucket. Enable the saved bucket later
-with `yarn manage deploy --enable-r2`.
+with `npx @microfeed/cli manage deploy --enable-r2`.
 
 Without `--no-r2`, only Cloudflare's documented R2 subscription-required
 response (`10042`, `NotEntitled`) is safely deferrable. The Worker is deployed
@@ -266,8 +341,9 @@ duplicate creation and unrelated-resource overwrite.
 
 On a newly created Cloudflare account, its first Worker deployment may report
 that `workers.dev` is not ready while Cloudflare finishes preparing the
-account. Wait a few minutes, then rerun the same `yarn manage init` command.
-The saved initialization resumes without duplicating completed work.
+account. Wait a few minutes, then rerun the same
+`npx @microfeed/cli manage init` command. The saved initialization resumes
+without duplicating completed work.
 
 microfeed enables the free `workers.dev` address, so Worker names are checked
 against its Cloudflare naming rules: 1–63 ASCII letters, numbers, or hyphens,
@@ -278,10 +354,11 @@ project with the same name. Explicit invalid names are rejected before
 Cloudflare authorization. D1 database and R2 bucket names are validated
 separately before resource creation.
 
-If a same-named Worker exists but this clone has no saved state for it, `init`
-stops without overwriting it. Use the exact `yarn manage connect --worker
-<name> --instance <name>` command printed by the error when that Worker is an
-existing microfeed installation. Otherwise, choose a different project name.
+If a same-named Worker exists but the current local management state has no
+saved connection for it, `init` stops without overwriting it. Use the exact
+`npx @microfeed/cli manage connect --worker <name> --instance <name>` command
+printed by the error when that Worker is an existing microfeed installation.
+Otherwise, choose a different project name.
 
 If resource provisioning or the first-password handoff is incomplete, `init`
 resumes only the unfinished work and preserves every recorded resource. When
@@ -289,30 +366,39 @@ the installation and dashboard login are already ready, it stops without
 changing anything and points to `deploy`, `status`, `domain`, and `auth` for
 later management.
 
-## `yarn manage connect`
+## `npx @microfeed/cli manage connect`
 
-**Purpose:** Connect an existing Cloudflare microfeed to this clone.
+**Purpose:** Connect local management state to an existing Cloudflare
+microfeed.
 
 **Changes:** Reads Cloudflare and writes local connection state; does not change
 Cloudflare.
 
 Discover an existing compatible microfeed Worker, including a content-only
 Worker identified by its D1 binding and saved R2 variables, verify its public
-identity, and save it in this clone. Cloudflare is not changed. Connected D1
+identity, and save it in local management state. Cloudflare is not changed. Connected D1
 and any ready R2 resource are marked reused and preserved by later destruction.
+Use `--preview` only after production is connected; it recovers the preview's
+independent Worker and webhook Queue identity under the same saved instance.
+
+If the existing dashboard uses `/tags/`, connection stops with a route-collision
+error. Choose another dashboard path before connecting or upgrading; the CLI
+does not silently fall back to `/admin/` or change the existing Worker.
 
 ```console
-yarn manage connect [--account-id <id>] [--worker <name>] [--instance <name>]
+npx @microfeed/cli manage connect [--device] [--preview] [--account-id <id>] [--worker <name>] [--instance <name>]
 ```
 
 | Option | Meaning |
 | --- | --- |
 | `--account-id <id>` | Search one exact account. |
+| `--device` | Use a URL and one-time code instead of a localhost browser callback. |
 | `--worker <name>` | Select an exact compatible Worker. |
 | `--instance <name>` | Choose the local saved name. |
+| `--preview` | Connect the preview Worker after its production instance is connected under the same local name. |
 | `--yes` | Run without selection prompts; requires `--worker` when several matches exist. |
 
-## `yarn manage deploy`
+## `npx @microfeed/cli manage deploy`
 
 **Purpose:** Check, migrate, deploy, and verify a saved installation.
 
@@ -322,11 +408,26 @@ release with `--local`.
 Regenerate configuration, apply D1 migrations, run type checks and focused
 deployment smoke tests, and build. The smoke tests cover migration compatibility,
 core item and feed operations, installation identity, and administrator setup.
-When a release introduces or repairs item search, deployment strips saved item
-HTML into D1's stored plain-text column in resumable batches and validates the
-search index before it becomes available. A second pass after the Worker switch
-captures any item write completed by the previous Worker version. An incomplete
+When a release introduces or repairs search, deployment strips saved item HTML
+into D1's stored plain-text column in resumable batches and validates the
+unified item-and-Page search index before it becomes available. This includes
+rebuilding multilingual character indexes from saved titles and plain text.
+A second pass after the Worker switch captures item and Page edits completed
+by the previous Worker version. Backfills detect concurrent edits and retry
+the changed content. Snapshots omit these derived indexes and rebuild them
+after restoration. An incomplete
 pass stops deployment instead of serving partially normalized search data.
+Every deployment synchronizes the registered Built-in catalog from the current
+checkout. Missing and newer Built-in releases are installed inactive, and the
+active and previous selections are never changed. Preview and activation remain
+explicit actions in **Settings → Themes**. Synchronization is idempotent and can
+resume after a partial run. After a current Built-in release is available,
+deployment soft-deletes older releases of the same package when they are not
+active, previous, referenced by a draft or another version, or needed for theme
+assets. Current, newer, referenced, user-installed, and invalid-version records
+are preserved. A matching previously deleted Built-in release can be restored
+only when its package, version, source kind, and checksum still match the
+catalog.
 The complete repository test suite remains part of `yarn check` and continuous
 integration. Cloudflare mode then tags the Worker version with the current Git
 commit, deploys it, and verifies the Worker. The protected dashboard uses that
@@ -335,23 +436,35 @@ local data, performs the same preparation against local D1, and does not deploy
 or start a server.
 
 ```console
-yarn manage deploy [--instance <name>] [--preview|--local] [--enable-r2]
+npx @microfeed/cli manage deploy [--device] [--instance <name>] [--preview|--local] [--enable-r2] [--enable-webhooks|--disable-webhooks]
 ```
 
 | Option | Meaning |
 | --- | --- |
 | `--instance <name>` | Select the saved site. |
 | `--account-id <id>` | Confirm the exact saved account. |
+| `--device` | Use a URL and one-time code instead of a localhost browser callback. |
 | `--preview` | Deploy preview instead of production. |
 | `--local` | Prepare an instance created with `init --local`; cannot target a Cloudflare-managed instance or be combined with `--preview`. |
 | `--enable-r2` | Require R2 entitlement and permanently prepare/bind the saved bucket, or add the simulated binding with `--local`. Idempotent when already ready. |
+| `--enable-webhooks` | Provision one dedicated production or preview Queue and endpoint-secret encryption key when needed, then bind its producer and consumer and install one hourly Cron. Re-enabling verifies and reuses the exact saved Queue ID and secret. With `--local`, prepares the simulated binding explicitly, although plain `dev` already does this temporarily. |
+| `--disable-webhooks` | For Cloudflare production or preview, pause and purge the dedicated Queue, cancel pending deliveries, and deploy empty producer, consumer, and Cron configuration. Retains the Queue, endpoint data, delivery history, and encryption secret. Cannot be combined with `--enable-webhooks` or `--local`. |
 | `--reuse-r2` | Explicitly approve reuse if the saved bucket name already exists during Cloudflare enablement. `--enable-r2` alone never approves reuse. |
 | `--yes` | Run without optional prompts. Pending R2 remains automatic and content-only unless `--enable-r2` is supplied. |
 
-`deploy` only operates on instances with configuration saved in this clone. If
-the microfeed already exists on Cloudflare, run `yarn manage connect --instance
-<name>` first and select its Worker. If it does not exist yet, run `yarn manage
-init --instance <name>` instead.
+`deploy` only operates on instances with locally saved configuration. If the
+microfeed already exists on Cloudflare, run
+`npx @microfeed/cli manage connect --instance <name>` first and select its
+Worker. For a new installation with no saved configuration, run
+`npx @microfeed/cli manage init --instance <name>` instead. When initialization
+has saved the instance but its first Worker deployment is not yet complete,
+`deploy` resumes that deployment and supplies the missing initial
+upload-signing secret automatically.
+
+Before applying migrations, the manager checks for an existing Page, historical
+Page alias, or dashboard path using the reserved `/tags/` route. It reports the
+conflicting records and stops; resolve that conflict explicitly before retrying.
+Existing routes are never silently renamed or shadowed.
 
 An ordinary deployment does not probe or prompt when media storage is already
 ready or explicitly disabled. For automatic pending setup, `NotEntitled`
@@ -368,6 +481,45 @@ completing. A later failure remains resumable. The CLI records a fresh remote
 restore baseline only when D1 is still bootstrap-only and the new bucket is
 empty; failing that eligibility check does not undo working R2 setup.
 
+Webhook infrastructure has three saved states: `unprovisioned`, `enabled`, and
+`disabled`. Production and preview use separate, instance-specific Queue names
+and IDs. The first enable creates one Queue and one endpoint-secret encryption
+key. Later enablement, disabling, normal deployment, status, connection, and
+destruction verify that exact identity and fail closed if the Queue is missing
+or replaced. A same-named unknown Queue is never adopted automatically.
+
+Enabled configuration binds the Queue as producer and consumer and installs
+one hourly maintenance trigger. It reconciles delivery IDs saved in D1 but not
+handed to the Queue and performs 30-day retention cleanup on the 00:00 UTC run.
+When no active or auto-paused endpoint remains, the trigger exits after one D1
+check without reconciliation, cleanup, or Queue work.
+
+Before enabling or disabling, the CLI verifies the existing exact Queue
+identity when present and performs read-only Queue and D1 access checks through
+the same Wrangler profile used by the deployment. It retries each safe check
+once when Cloudflare returns authentication code `10000`. If the second check
+fails, the command stops
+before pausing, creating, purging, resuming, or detaching webhook resources and
+prints the exact deployment command to rerun in a fresh process. If Cloudflare
+rejects a later request, the saved transition remains resumable and the same
+recovery command is shown.
+
+Disabling is resumable. It records the transition, pauses delivery, and marks
+pending or retrying rows
+`canceled_webhooks_disabled`, deploys explicit empty Queue and Cron arrays,
+cancels again to close the deployment race, purges the dedicated Queue, and
+verifies that the Queue is retained, paused, empty, and detached. Endpoint
+settings, subscriptions, encrypted signing secrets, failure streaks, history,
+and the encryption key remain unchanged. Events during the disabled interval
+are not replayed. Re-enabling keeps the Queue paused while restoring the
+producer, consumer, and Cron, then resumes delivery after verification.
+
+An ordinary deployment preserves the saved lifecycle state. Repeating enable
+or disable verifies the state without creating another Queue or secret.
+Interrupted transitions resume on the next deployment. The reviewed destroy
+plan includes the Queue name, Queue ID, lifecycle state, backlog, and Cron
+schedules; confirmed destruction removes the exact Queue even when disabled.
+
 ## `yarn manage dev`
 
 **Purpose:** Run one site locally with isolated development data.
@@ -375,20 +527,30 @@ empty; failing that eligibility check does not undo working R2 setup.
 **Changes:** Starts a local server and changes only isolated local D1/R2
 simulation data.
 
-Run the selected site locally after applying local migrations. Even when the
-site is connected to Cloudflare, development uses isolated local D1 and R2
+Run this from a Git-cloned microfeed source repository after `yarn install`.
+The command starts the selected site after applying local migrations. Even when
+the site is connected to Cloudflare, development uses isolated local D1 and R2
 simulations.
 
 ```console
-yarn manage dev [--instance <name>] [--preview]
+yarn manage dev [--instance <name>] [--preview] [--enable-webhooks|--disable-webhooks]
 ```
 
 | Option | Meaning |
 | --- | --- |
 | `--instance <name>` | Select the local sandbox. |
 | `--preview` | Use preview configuration with isolated local data. |
+| `--enable-webhooks` | Optional explicit alias. Webhook simulation is already enabled for every local `dev` run. |
+| `--disable-webhooks` | Omit the simulated Queue producer, consumer, and Cron for this run only. Does not change saved production, preview, or later local behavior. |
 
-## `yarn manage theme`
+Plain `dev` always generates a temporary Wrangler configuration with the local
+Queue producer, consumer, hourly maintenance trigger, and local endpoint-secret
+encryption key. It creates no Cloudflare Queue or other resource, requests no
+Cloudflare permission, incurs no Cloudflare Queue or Worker charge, and does
+not change whether preview or production webhooks are enabled. The original
+generated configuration is restored when the development server exits.
+
+## `npx @microfeed/cli manage theme`
 
 **Purpose:** Initialize, install, and manage versioned themes.
 
@@ -400,30 +562,34 @@ Start a new authoring repository from the theme the selected instance is
 actually using:
 
 ```console
-yarn manage theme init ~/microfeed-themes/my-theme --instance <instance-name>
+npx @microfeed/cli manage theme init ~/microfeed-themes/my-theme --instance <instance-name>
 ```
 
 `init` resolves the same effective selection as the live site: a valid active
-D1 version, then the internal classic fallback. The command copies the six theme slots
+D1 version, then the bundled default fallback. The command copies the source
+theme's available slots
 and any declared packaged assets into an empty directory, adds the authoring
-kit, schemas, fixture, local package scripts, and instructions, and initializes a Git
-repository on `main`. It recursively creates the destination and any missing
-parent directories, so `~/microfeed-themes/` does not need to exist first. It
-refuses to write into a non-empty destination. Keeping the generated directory
-outside the microfeed checkout prevents the standalone theme repository from
-being committed to microfeed accidentally.
+kit, schemas, fixture, local package scripts, agent skill, and `CLAUDE.md`
+bridge, and initializes a Git repository on `main`. It recursively creates the
+destination and any missing parent directories, so `~/microfeed-themes/` does
+not need to exist first. It refuses to write into a non-empty destination.
+Keeping the generated directory outside the microfeed checkout prevents the
+standalone theme repository from being committed to microfeed accidentally.
 
 The derived package receives a separate `local.<directory-name>` package ID
 and starts at `0.1.0`, so edits cannot overwrite the source version. Its source
 license and microfeed compatibility range are preserved. Use `--package-id`,
 `--name`, `--version`, and `--author` to set publish-ready metadata during
-initialization, or edit the generated manifest before the first install. Pass
-`--no-git` when another tool will initialize version control.
+initialization, or edit the generated manifest before the first install.
+Package IDs beginning with `microfeed.` are reserved for bundled themes. Use a
+`local.*` identity for a site-specific version or a package ID you control for
+a distributable theme. Pass `--no-git` when another tool will initialize
+version control.
 
 The generated repository also contains the `develop-microfeed-theme` coding
-agent skill. It exports the rendered six-slot package, not the build sources of
+agent skill. It exports the rendered theme package, not the build sources of
 the original project. To use microfeed's complete Tailwind/Vite starter, copy
-or clone `themes/default` from the microfeed repository instead.
+`themes/default` from a Git-cloned microfeed source repository instead.
 
 Use `init` to derive a new `local.<name>@0.1.0` identity from the site's
 effective active, imported, or fallback appearance. Use `export` when you want
@@ -431,34 +597,78 @@ an exact installed immutable version and need to preserve its current package
 ID and version:
 
 ```console
-yarn manage theme list --instance personal --json
-yarn manage theme export <theme-id> --instance personal \
-  --output ~/microfeed-themes/exported-theme
+npx @microfeed/cli manage theme export --active --instance personal --git --json
+
+# Or export one explicit immutable version.
+npx @microfeed/cli manage theme export <theme-id> --instance personal \
+  --output .microfeed/themes/example-theme-1.0.0 --git
 ```
 
 Export writes the templates, inherited assets, README, local package scripts,
-fixture, schemas, and `develop-microfeed-theme` skill into an empty directory.
-It does not initialize Git, install or activate a theme, or otherwise change
-the public site. Keep the directory outside the microfeed checkout, validate
-the untouched baseline, and initialize Git only after those checks pass. See
-[Export an installed theme with an AI coding agent](/dashboard/themes/#export-an-installed-theme-with-an-ai-coding-agent)
+fixture, schemas, agent skill, `CLAUDE.md` bridge, an independent `yarn.lock`,
+a pinned Yarn version, and a project-local `.yarnrc.yml` into an empty
+directory. The local Yarn
+configuration preapproves only `@microfeed/theme-kit`, so a newly published
+official toolkit can pass Yarn's package-age gate without weakening the gate
+for other packages. The generated dependency uses the compatible major range
+rather than requiring the application checkout's exact patch version.
+
+Choose exactly one immutable theme ID or `--active`. When `--output` is
+omitted, export uses
+`.microfeed/themes/<package-id>-<version>/`. The scaffold also includes the
+`develop-microfeed-theme` skill. With `--git`, it also
+initializes a local Git repository on `main`; without that flag, Git behavior
+is unchanged. It never stages, commits, creates a remote, pushes, installs,
+activates, or otherwise changes the public site.
+
+Export preserves an installed identity for inspection, archival, or continued
+development by that package's owner. Do not modify and republish an exported
+`microfeed.*` package. Use `theme init` to fork its appearance under `local.*`.
+
+With `--json`, a successful export returns `packageId`, `version`, `themeId`,
+`selection`, `output`, and `gitInitialized`. If Git initialization fails, the
+command exits unsuccessfully but retains the completed scaffold for inspection;
+do not rerun export into that now-non-empty directory.
+
+The ignored `.microfeed/themes/` directory keeps the standalone repository in
+the same checkout and coding-agent workspace without exposing it to the parent
+repository. Do not use `dist/themes/`: `dist/` is disposable application build
+output and a normal build may replace it. The ignored repository remains local
+until you commit and push it from inside its own directory, and cleanup that
+removes ignored files can still delete it. Validate the untouched baseline
+before making the first commit. See
+[Export an installed version](/themes/#export-an-installed-version)
 for a copy-paste prompt that stops before commit or publication.
 
 Use this command to install a theme package from a local directory or a public
 GitHub repository, directory, or `microfeed-theme.json` URL. GitHub branches
 and tags are resolved to an exact commit before the manifest and declared files
-are downloaded. V1 does not store GitHub credentials and does not support
-private repositories.
+are downloaded. The CLI uses an anonymous temporary Git fetch for commit and
+tree metadata, then downloads only the declared files; it does not depend on
+GitHub's unauthenticated REST API quota. Git must be available. V1 does not
+store GitHub credentials and does not support private repositories.
 
-The reserved bundled source installs the rendered modern default from the
-current microfeed checkout:
+Canonical `bundled:<key>` sources install registered rendered packages from the
+current microfeed checkout. The compatibility alias `default` continues to
+resolve to `bundled:default`:
 
 ```console
-yarn manage theme install default --instance <instance-name>
+npx @microfeed/cli manage theme install bundled:default --instance <instance-name>
+npx @microfeed/cli manage theme install bundled:podcast --instance <instance-name>
+npx @microfeed/cli manage theme install bundled:blog --instance <instance-name>
+npx @microfeed/cli manage theme install bundled:photo --instance <instance-name>
+npx @microfeed/cli manage theme install bundled:video --instance <instance-name>
+npx @microfeed/cli manage theme install bundled:curation --instance <instance-name>
+npx @microfeed/cli manage theme install bundled:changelog --instance <instance-name>
 ```
 
+The registered keys are `default`, `podcast`, `blog`, `photo`, `video`,
+`curation`, and `changelog`. Each source maps to its independent `microfeed.*`
+package and immutable release ledger.
+
 Like every manual install, it remains inactive until explicitly activated.
-`theme update` reloads a bundled default version from the current checkout.
+`theme update` reloads the matching canonical Built-in package when the selected
+version came from the catalog.
 
 Install and update always create an inactive version. Preview it in
 **Settings → Themes**, then activate it separately. Templates and manifests are
@@ -473,7 +683,7 @@ Worker consumes the grant atomically, updates theme state, and purges the
 `THEME_CURRENT` cache tag. The CLI never needs an Admin password.
 
 ```console
-yarn manage theme <init|install|list|update|activate|deactivate|rollback|export|delete> \
+npx @microfeed/cli manage theme <init|install|list|update|activate|deactivate|rollback|export|delete> \
   [directory|source|theme-id] [options]
 ```
 
@@ -482,11 +692,13 @@ yarn manage theme <init|install|list|update|activate|deactivate|rollback|export|
 | `--instance <name>` | Select the saved site. |
 | `--ref <ref>` | Select a Git branch, tag, or commit for install or update. |
 | `--path <directory>` | Select the theme directory inside a GitHub repository. |
-| `--output <directory>` | Choose the empty directory used by init or export. |
-| `--package-id <id>` | Set the new package ID created by init. |
+| `--output <directory>` | Choose the empty directory used by init or export; export defaults under `.microfeed/themes/`. |
+| `--package-id <id>` | Set the new package ID created by init; `microfeed.*` is reserved for bundled themes. |
 | `--name <name>` | Set the new theme name created by init. |
 | `--version <semver>` | Set the initial semantic version created by init. |
 | `--author <name>` | Set the new theme author created by init. |
+| `--active` | Export the active installed immutable theme version. |
+| `--git` | Initialize an exported theme as a local Git repository on `main`. |
 | `--no-git` | Create init files without initializing a Git repository. |
 | `--local` | Use the selected instance's isolated local D1/R2 simulation. |
 | `--preview` | Use the deployed preview environment. |
@@ -497,34 +709,40 @@ Common examples:
 
 ```console
 # Start a new repository from this instance's effective active theme.
-yarn manage theme init ~/microfeed-themes/my-theme --instance personal
+npx @microfeed/cli manage theme init ~/microfeed-themes/my-theme --instance personal
 
 # Set public package metadata immediately.
-yarn manage theme init ~/microfeed-themes/my-theme --instance personal \
+npx @microfeed/cli manage theme init ~/microfeed-themes/my-theme --instance personal \
   --package-id example.my-theme --name "My theme" --author "Your name"
 
 # Install an inactive GitHub version.
-yarn manage theme install https://github.com/example/microfeed-theme \
+npx @microfeed/cli manage theme install https://github.com/example/microfeed-theme \
   --instance personal
 
-# Reinstall the modern bundled default as an inactive version.
-yarn manage theme install default --instance personal
+# Reinstall the current Default Built-in release as an inactive version.
+npx @microfeed/cli manage theme install bundled:default --instance personal
+
+# Install the current Podcast showcase release as an inactive version.
+npx @microfeed/cli manage theme install bundled:podcast --instance personal
+
+# Install the Link Digest release, whose search results open original links.
+npx @microfeed/cli manage theme install bundled:curation --instance personal
 
 # Exercise a local checkout without changing the deployed site.
-yarn manage theme install ~/microfeed-themes/my-theme --local --instance personal
+npx @microfeed/cli manage theme install ~/microfeed-themes/my-theme --local --instance personal
 
 # Inspect and activate an installed version.
-yarn manage theme list --instance personal
-yarn manage theme activate <theme-id> --instance personal
+npx @microfeed/cli manage theme list --instance personal
+npx @microfeed/cli manage theme activate <theme-id> --instance personal
 
-# Return to the previous theme, or deactivate to the internal classic fallback.
-yarn manage theme rollback --instance personal
-yarn manage theme deactivate --instance personal
+# Return to the previous theme, or deactivate to the bundled default fallback.
+npx @microfeed/cli manage theme rollback --instance personal
+npx @microfeed/cli manage theme deactivate --instance personal
 
 # Export one exact installed version as a Git-ready standalone repository, or delete it.
-yarn manage theme export <theme-id> --instance personal \
-  --output ~/microfeed-themes/theme-export
-yarn manage theme delete <theme-id> --instance personal --confirm <theme-id>
+npx @microfeed/cli manage theme export --active --instance personal --git --json
+npx @microfeed/cli manage theme export <theme-id> --instance personal --git
+npx @microfeed/cli manage theme delete <theme-id> --instance personal --confirm <theme-id>
 ```
 
 The unique key is `(packageId, version)`. Reinstalling the same checksum is a
@@ -536,13 +754,22 @@ metadata first, and retains an asset owner while any published version or draft
 still references it. Failed asset cleanup remains retryable by repeating the
 same confirmed delete command.
 
-Each environment is limited to 50 non-deleted installed versions and 20
-drafts. An idempotent reinstall of identical content still succeeds at the
-installed-version limit. Delete an inactive version to free a slot; if Admin
-installation reaches the limit, its draft remains available. `theme list`
-selects only package and source metadata, not the six-slot bundles.
+The `microfeed.*` namespace is reserved for Built-in themes and cannot be used
+by local-directory or GitHub installations. Canonical `bundled:<key>` sources
+are trusted catalog installs; `default` remains a compatibility alias for
+`bundled:default`. Admin-created versions and ordinary site-specific forks use
+`local.*` package IDs and count as Custom versions even when derived from a
+Built-in package.
 
-## `yarn manage snapshot`
+Each environment is limited to 100 non-deleted Custom versions and 20 drafts.
+Built-in versions do not consume the Custom quota and cannot be manually
+deleted; deployment synchronization prunes safe superseded releases. An
+idempotent reinstall of identical Custom content still succeeds at the limit.
+Delete an inactive Custom version to free a slot; if Admin installation reaches
+the limit, its draft remains available. `theme list` selects only package and
+source metadata, not the full theme bundles.
+
+## `npx @microfeed/cli manage snapshot`
 
 **Purpose:** Create, download, validate, and restore migration-safe portable snapshots.
 
@@ -555,19 +782,19 @@ manifest records SHA-256 checksums, object metadata, table classifications, row
 counts, and the exact ordered D1 migration filenames and hashes.
 
 D1 cannot export FTS5 virtual tables. Snapshot creation therefore removes only
-the rebuildable item-search indexes and triggers while the D1 schema and data
+the rebuildable unified-search indexes and triggers while the D1 schema and data
 are exported, then recreates and validates them in a `finally` recovery step.
-Item content remains durable and unchanged; item search can briefly return an
+Item, Page, and tag content remains durable and unchanged; search can briefly return an
 unavailable response during that D1 export window. Restores likewise recreate
-the derived indexes from the restored `items` table rather than archiving FTS
-shadow data.
+the derived indexes from the restored items, Pages, and tags rather than archiving
+FTS shadow data.
 
 Long-running snapshot creation and restore steps keep an animated elapsed-time
 indicator visible. Its brief status message changes as D1, migrations, R2, and
 verification work advances, then ends with a green success or red failure mark.
 
 ```console
-yarn manage snapshot <create|pull|restore> [options]
+npx @microfeed/cli manage snapshot <create|pull|restore> [options]
 ```
 
 | Option | Meaning |
@@ -586,7 +813,7 @@ yarn manage snapshot <create|pull|restore> [options]
 #### 1. Back up a production instance into one `.tar.gz` file
 
 ```console
-yarn manage snapshot create \
+npx @microfeed/cli manage snapshot create \
   --instance my-podcast-domain-com \
   --output my-podcast-domain-com-backup.tar.gz
 ```
@@ -596,7 +823,7 @@ yarn manage snapshot create \
 ```console
 # No separate .tar.gz download is required first. This command creates a
 # temporary snapshot, restores it into the new local instance, then removes it.
-yarn manage snapshot pull \
+npx @microfeed/cli manage snapshot pull \
   --instance my-podcast-domain-com \
   --local-instance my-podcast-production-copy
 ```
@@ -608,7 +835,7 @@ downloaded snapshot.
 
 ```console
 # The local instance name must be new.
-yarn manage snapshot restore \
+npx @microfeed/cli manage snapshot restore \
   --file my-podcast-domain-com-backup.tar.gz \
   --local \
   --instance my-podcast-archive-copy
@@ -618,7 +845,7 @@ If the snapshot has no administrator account, the completed restore prints the
 exact next step for creating the local dashboard login:
 
 ```console
-yarn manage auth setup \
+npx @microfeed/cli manage auth setup \
   --instance my-podcast-archive-copy
 ```
 
@@ -626,16 +853,16 @@ yarn manage auth setup \
 
 ```console
 # First initialize a fresh remote target with new, nonreused D1 and R2 resources.
-yarn manage init --instance restored-podcast-domain-com
+npx @microfeed/cli manage init --instance restored-podcast-domain-com
 
 # Validate the archive and target without changing Cloudflare data.
-yarn manage snapshot restore \
+npx @microfeed/cli manage snapshot restore \
   --file my-podcast-domain-com-backup.tar.gz \
   --instance restored-podcast-domain-com \
   --dry-run
 
 # Then restore by confirming the exact target instance name.
-yarn manage snapshot restore \
+npx @microfeed/cli manage snapshot restore \
   --file my-podcast-domain-com-backup.tar.gz \
   --instance restored-podcast-domain-com \
   --confirm restored-podcast-domain-com
@@ -645,20 +872,20 @@ yarn manage snapshot restore \
 
 ```console
 # A local .tar.gz handoff is currently required. Download the source first.
-yarn manage snapshot create \
+npx @microfeed/cli manage snapshot create \
   --instance my-podcast-domain-com \
   --output my-podcast-domain-com-backup.tar.gz
 
 # Initialize a fresh target with new, nonreused D1 and R2 resources.
-yarn manage init --instance new-podcast-domain-com
+npx @microfeed/cli manage init --instance new-podcast-domain-com
 
 # Validate the archive and target, then perform the confirmed restore.
-yarn manage snapshot restore \
+npx @microfeed/cli manage snapshot restore \
   --file my-podcast-domain-com-backup.tar.gz \
   --instance new-podcast-domain-com \
   --dry-run
 
-yarn manage snapshot restore \
+npx @microfeed/cli manage snapshot restore \
   --file my-podcast-domain-com-backup.tar.gz \
   --instance new-podcast-domain-com \
   --confirm new-podcast-domain-com
@@ -678,16 +905,33 @@ list must be an exact filename-and-hash prefix of the current checkout:
 - An older snapshot restores its original schema and durable data, recreates
   its `d1_migrations` ledger, and then applies only newer migrations.
 - A snapshot at the current head needs no forward migrations.
-- Derived item-search virtual tables are recreated and repopulated after the
-  durable data is imported.
+- Derived unified-search virtual tables are recreated and repopulated after the
+  durable item, Page, and tag data is imported.
+- Tags, item-tag memberships, and historical tag slug aliases are durable.
+  Older snapshots restore without tags. Upgrading stops if a Page, historical
+  Page alias, or dashboard path already occupies the reserved `/tags/` route.
+- Item URL paths and redirect history are durable, including reservations for
+  deleted items. Restore imports those rows before enabling database triggers.
+  Older snapshots receive legacy URL preparation after migration. Deployment
+  prepares missing legacy paths before and after the Worker update; interrupted
+  preparation can be resumed by retrying the command.
 - A newer, missing, reordered, edited, or divergent migration history is
   rejected before mutation.
 
-Durable tables currently include channels, items, settings, users, and login
-accounts. Sessions, verification records, rate-limit state, and password
+Durable tables currently include channels, items, Pages, tags and memberships, Site Files, settings,
+users, and login accounts. Sessions, verification records, rate-limit state, and password
 setup/reset records are recreated empty. The target installation identity is
 rewritten, while the administrator email and password hash are preserved.
+Webhook endpoints, encrypted signing secrets, delivery history, budgets, and
+alerts are deployment-specific and are recreated empty; after a restore,
+create new endpoints and distribute their new signing secrets.
 `publicBucketUrl` is reset to `/media/`.
+
+Approved public API app configuration is preserved without OAuth tokens or
+consents; dynamically registered MCP clients reconnect. Sync state is rebuilt
+with a new history identifier so cached clients receive a reset instead of
+resuming an old cursor. Fresh-target checks accept only the unchanged disabled
+app defaults; custom registrations and edited defaults still block repair.
 
 ### Restore safety and recovery
 
@@ -726,9 +970,9 @@ migration, index, or R2 difference is rejected.
 A successful repair or refresh saves the fingerprint in the local instance
 configuration; the later restore refuses to start if the target changes again.
 It changes no Cloudflare data or D1/R2 ownership flags, and resources already
-marked reused remain protected from `yarn manage destroy`. The dry run never
-imports the snapshot. An incomplete initialization still must be finished
-before restore, while a nonempty or mismatched target is rejected.
+marked reused remain protected from `npx @microfeed/cli manage destroy`. The
+dry run never imports the snapshot. An incomplete initialization still must be
+finished before restore, while a nonempty or mismatched target is rejected.
 
 After an interrupted restore has finished uploading media, rerunning
 `--dry-run` also compares the current R2 inventory with the archive and reports
@@ -754,20 +998,21 @@ normal deployment disables that address again after a successful restore. This
 keeps restore control independent of custom-domain DNS and Access settings.
 
 If the snapshot contains no administrator account, successful local and remote
-restore completion prints the exact `yarn manage auth setup --instance <name>`
-command. Running it asks for the administrator email when needed and creates a
-private one-time browser link for choosing the first password.
+restore completion prints the exact
+`npx @microfeed/cli manage auth setup --instance <name>` command. Running it
+asks for the administrator email when needed and creates a private one-time
+browser link for choosing the first password.
 
 Snapshots include password hashes and possibly private media. They are
 unencrypted and created with owner-only (`0600`) permissions. Store and encrypt
 them according to your backup policy.
 
 Cloudflare snapshot create, pull, and remote restore require a ready production
-R2 bucket and binding. Run `yarn manage deploy --enable-r2` first for a
-content-only installation. Preview initialization is blocked by the same
+R2 bucket and binding. Run `npx @microfeed/cli manage deploy --enable-r2` first
+for a content-only installation. Preview initialization is blocked by the same
 production-R2 requirement.
 
-## `yarn manage status`
+## `npx @microfeed/cli manage status`
 
 **Purpose:** Verify Cloudflare resources, the public site, and dashboard protection.
 
@@ -779,20 +1024,32 @@ ready, also verify both the exact bucket and the Worker's `MEDIA_BUCKET`
 binding. A verified content-only Worker is healthy and reports media as either
 subscription-pending or user-disabled.
 
+When webhooks are enabled, status also verifies the exact Queue ID, producer
+binding, Worker consumer, resumed delivery, and one hourly Cron. When disabled,
+it verifies that the same Queue is retained, paused, empty, and has no producer,
+consumer, or Cron. An unprovisioned environment expects none of those resources.
+For enabled infrastructure it prints realtime backlog and oldest-message data;
+Cloudflare-observed writes, reads, deletes, total billable operations, and
+average retries for that Queue since UTC midnight; account-wide Queue totals
+for the same window; microfeed-side delivery accounting; and the observation
+time. Cloudflare Analytics is operational telemetry rather than a billing
+invoice, so reconcile cost alerts with the account's Queues dashboard.
+
 ```console
-yarn manage status [--instance <name>] [--preview]
+npx @microfeed/cli manage status [--device] [--instance <name>] [--preview]
 ```
 
 | Option | Meaning |
 | --- | --- |
 | `--instance <name>` | Select the saved site. |
 | `--account-id <id>` | Confirm the exact saved account. |
+| `--device` | Use a URL and one-time code instead of a localhost browser callback. |
 | `--preview` | Check preview instead of production. |
 
 This command is read-only. Missing resources or unsafe protection produce a
 non-zero result with recovery guidance.
 
-## `yarn manage destroy`
+## `npx @microfeed/cli manage destroy`
 
 **Purpose:** Inspect and safely remove a saved Cloudflare deployment.
 
@@ -801,11 +1058,13 @@ data unless explicitly preserved.
 
 Inventory and safely remove one saved Cloudflare deployment. Always begin with
 `--dry-run`; it prints the exact site, account, Worker, D1 ID/name, R2 bucket,
-custom address, local folder, actions, and inspection links.
+webhook Queue name and ID, lifecycle state, backlog, Cron schedules, custom
+address, local folder, actions, and inspection links. If a Queue consumer is
+attached, the plan includes its Worker name and consumer ID.
 
 ```console
-yarn manage destroy --instance <name> --dry-run
-yarn manage destroy --instance <name> --confirm <name>
+npx @microfeed/cli manage destroy --instance <name> --dry-run
+npx @microfeed/cli manage destroy --instance <name> --confirm <name>
 ```
 
 | Option | Meaning |
@@ -819,11 +1078,17 @@ yarn manage destroy --instance <name> --confirm <name>
 
 `--yes` and `--local` are rejected. Reused data is always preserved. The
 command verifies installation identity, refuses unexpected or replacement
-resources, deletes the Worker before owned data, records completed steps, and
-removes local state last. Rerun the same confirmed command to resume a partial
+resources, pauses a dedicated webhook Queue, explicitly removes Cron schedules,
+cancels pending webhook deliveries when D1 is preserved, detaches only the
+single Queue consumer whose Worker name exactly matches the saved deployment,
+and verifies that no consumer remains. It then deletes the Worker and exact
+verified Queue before owned data. An unexpected, ambiguous, or replacement
+consumer fails closed without deleting it. `--keep-data` preserves D1 and R2,
+not the environment-specific Queue. Completed steps are recorded and local
+state is removed last. Rerun the same confirmed command to resume a partial
 removal.
 
-## `yarn manage migrate-pages`
+## `npx @microfeed/cli manage migrate-pages`
 
 **Purpose:** Create a side-by-side Worker migration from Cloudflare Pages.
 
@@ -835,7 +1100,7 @@ reusing the existing D1 database and R2 bucket. The command does not modify or
 delete Pages; traffic cutover remains manual.
 
 ```console
-yarn manage migrate-pages [--pages-name <name>] [--project-name <name>] [options]
+npx @microfeed/cli manage migrate-pages [--pages-name <name>] [--project-name <name>] [options]
 ```
 
 | Option | Meaning |
@@ -855,7 +1120,7 @@ yarn manage migrate-pages [--pages-name <name>] [--project-name <name>] [options
 `--preview` is rejected because the new migration Worker is already deployed
 side by side.
 
-## `yarn manage domain`
+## `npx @microfeed/cli manage domain`
 
 **Purpose:** Configure and verify a production custom domain.
 
@@ -867,7 +1132,7 @@ its workers.dev URL. If the hostname remains attached to a recorded Pages
 project, the command stops and links to the manual Pages detachment screen.
 
 ```console
-yarn manage domain [--instance <name>] [--hostname <hostname>]
+npx @microfeed/cli manage domain [--instance <name>] [--hostname <hostname>]
 ```
 
 | Option | Meaning |
@@ -879,7 +1144,7 @@ yarn manage domain [--instance <name>] [--hostname <hostname>]
 
 A pending browser password link is replaced with one using the final hostname.
 
-## `yarn manage access`
+## `npx @microfeed/cli manage access`
 
 **Purpose:** Guide and verify optional Cloudflare Access protection.
 
@@ -892,7 +1157,7 @@ CLI can then verify that the dashboard is intercepted while public routes stay
 available.
 
 ```console
-yarn manage access [--instance <name>] [--preview] [--open]
+npx @microfeed/cli manage access [--instance <name>] [--preview] [--open]
 ```
 
 | Option | Meaning |
@@ -903,7 +1168,7 @@ yarn manage access [--instance <name>] [--preview] [--open]
 | `--open` | Open the Cloudflare Access application page immediately. |
 | `--yes` | Print instructions without interactive opening or verification prompts. |
 
-## `yarn manage auth`
+## `npx @microfeed/cli manage auth`
 
 **Purpose:** Set up or change the built-in dashboard login and path.
 
@@ -917,10 +1182,10 @@ When you are already signed in and know the current password, use the
 dashboard's [**Account settings**](/manage/domains-and-access/#change-your-built-in-login)
 for a routine email or password change. Use this command for setup,
 forgotten-password recovery, dashboard-path changes, disabling login, or
-administration from the connected clone.
+administration of the selected saved site.
 
 ```console
-yarn manage auth <setup|reset-password|change-email|change-path|disable> [options]
+npx @microfeed/cli manage auth <setup|reset-password|change-email|change-path|disable> [options]
 ```
 
 | Action | Effect |
@@ -931,9 +1196,9 @@ yarn manage auth <setup|reset-password|change-email|change-path|disable> [option
 | `change-path` | Redeploy at a new dashboard path; the old path returns 404. |
 | `disable` | Disable built-in protection after a high-visibility warning and immediately revoke the owner's app authorizations and credentials. Locally, the development dashboard opens without login; remotely, the dashboard may become public. |
 
-Without an action, `yarn manage auth` prints its subcommand usage, options, and
-examples. It does not select an instance, inspect authentication state, or
-change anything. Choose `setup`, `reset-password`, `change-email`,
+Without an action, `npx @microfeed/cli manage auth` prints its subcommand usage,
+options, and examples. It does not select an instance, inspect authentication
+state, or change anything. Choose `setup`, `reset-password`, `change-email`,
 `change-path`, or `disable` explicitly.
 
 After an action is selected, the CLI shows a **Dashboard login target** summary
@@ -978,14 +1243,14 @@ instance whose type cannot be inferred yet.
 Local examples:
 
 ```console
-yarn manage auth change-email \
+npx @microfeed/cli manage auth change-email \
   --instance microfeed-org-local \
   --owner-email new-owner@example.com
 
-yarn manage auth reset-password \
+npx @microfeed/cli manage auth reset-password \
   --instance microfeed-org-local
 
-yarn manage auth disable \
+npx @microfeed/cli manage auth disable \
   --instance microfeed-org-local
 ```
 
@@ -994,7 +1259,7 @@ Local disable shows a warning unless `--yes` is supplied and does not query or
 modify feed content or R2 data. Both actions revoke app authorizations and credentials in
 the selected D1 database.
 
-## `yarn manage config`
+## `npx @microfeed/cli manage config`
 
 **Purpose:** Validate saved state and generate a local Wrangler configuration.
 
@@ -1006,7 +1271,7 @@ without deployment or a development server. With `--local`, missing local-only
 state and development secrets may be initialized.
 
 ```console
-yarn manage config [--instance <name>] [--preview|--local]
+npx @microfeed/cli manage config [--instance <name>] [--preview|--local]
 ```
 
 | Option | Meaning |
@@ -1015,37 +1280,38 @@ yarn manage config [--instance <name>] [--preview|--local]
 | `--preview` | Generate preview configuration. |
 | `--local` | Generate the local view and ensure local development values exist. |
 
-## `yarn manage instances`
+## `npx @microfeed/cli manage instances`
 
 **Purpose:** List local, managed, and connectable microfeed installations.
 
 **Changes:** Reads local saved state and available Cloudflare Workers; does not
 change Cloudflare.
 
-List local-only sites, Cloudflare sites managed by this clone, and compatible
-Cloudflare Workers available to connect. Output is grouped by account and
+List local-only sites, Cloudflare sites in local management state, and
+compatible Cloudflare Workers available to connect. Output is grouped by account and
 includes each media-storage state and ready-to-run `connect` commands. No
 Cloudflare resources are changed.
 
 ```console
-yarn manage instances [--account-id <id>]
+npx @microfeed/cli manage instances [--account-id <id>] [--json]
 ```
 
 | Option | Meaning |
 | --- | --- |
 | `--account-id <id>` | Limit Cloudflare discovery to one available account. |
+| `--json` | Print machine-readable `local`, `accounts`, and discovery `messages` groups. |
 
-## `yarn manage use`
+## `npx @microfeed/cli manage use`
 
 **Purpose:** Select the default saved site.
 
-**Changes:** Changes only the active-instance pointer in local repository state.
+**Changes:** Changes only the active-instance pointer in local management state.
 
 Set the active saved site used when later commands omit `--instance`. This
-changes only local repository state.
+changes only local management state.
 
 ```console
-yarn manage use <name>
+npx @microfeed/cli manage use <name>
 ```
 
 | Option | Meaning |
@@ -1055,10 +1321,10 @@ yarn manage use <name>
 ## Built-in help
 
 ```console
-yarn manage
-yarn manage help
-yarn manage help destroy
-yarn manage destroy --help
+npx @microfeed/cli manage
+npx @microfeed/cli manage help
+npx @microfeed/cli manage help destroy
+npx @microfeed/cli manage destroy --help
 ```
 
 Top-level help lists every command. Command help is generated from the same

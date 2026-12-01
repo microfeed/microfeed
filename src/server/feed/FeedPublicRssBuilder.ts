@@ -1,5 +1,6 @@
 import XMLBuilder from "fast-xml-builder";
-import {PUBLIC_URLS, secondsToHHMMSS} from "@/shared/StringUtils";
+import {podcastRssNodes} from "./podcast";
+import {escapeHtml, PUBLIC_URLS, secondsToHHMMSS} from "@/shared/StringUtils";
 import {msToUtcString} from "@/shared/TimeUtils";
 import {OUR_BRAND} from "@/shared/Constants";
 import {buildItemPaginationUrl} from "@/shared/ItemPagination";
@@ -26,8 +27,10 @@ export default class FeedPublicRssBuilder {
    this.jsonData.items.forEach((item: any) => {
      const _microfeed = item._microfeed || {};
      const itemJson = {
+       ...podcastRssNodes(_microfeed.podcast, item.id, this.baseUrl),
        'title': item.title || 'untitled',
        'guid': item.id,
+       'category': item.tags ?? [],
        'pubDate': msToUtcString(item._microfeed.date_published_ms),
        'itunes:explicit': _microfeed['itunes:explicit'] ? 'true' : 'false',
      };
@@ -98,6 +101,7 @@ export default class FeedPublicRssBuilder {
   _buildChannelRss() {
     const _microfeed = this.jsonData._microfeed || {};
     const channelRss = {
+      ...podcastRssNodes(_microfeed.podcast),
       'title': this.jsonData.title,
       'language': this.jsonData.language,
       'generator': OUR_BRAND.domain,
@@ -106,23 +110,23 @@ export default class FeedPublicRssBuilder {
     };
     (channelRss as any)['atom:link'] = {
       '@_rel': 'self',
-      '@_href': PUBLIC_URLS.rssFeed(this.baseUrl),
+      '@_href': _microfeed.tag?.rss_url ?? PUBLIC_URLS.rssFeed(this.baseUrl),
       '@_type': 'application/rss+xml',
     };
     const linksTags = [];
     if (this.jsonData.home_page_url) {
       linksTags.push(this.jsonData.home_page_url);
     }
-    if (this.jsonData._microfeed.items_next_cursor !== undefined) {
+    if (_microfeed.items_next_cursor !== undefined) {
       const {
         items_next_cursor,
         items_order,
         items_sort,
         items_sort_order,
-      } = this.jsonData._microfeed;
+      } = _microfeed;
       linksTags.push({
         '@_rel': 'next',
-        '@_href': buildItemPaginationUrl(PUBLIC_URLS.rssFeed(this.baseUrl), {
+        '@_href': buildItemPaginationUrl(_microfeed.tag?.rss_url ?? PUBLIC_URLS.rssFeed(this.baseUrl), {
           legacySort: items_sort_order,
           nextCursor: items_next_cursor,
           order: items_order,
@@ -131,16 +135,16 @@ export default class FeedPublicRssBuilder {
         '@_type': 'application/rss+xml',
       });
     }
-    if (this.jsonData._microfeed.items_prev_cursor !== undefined) {
+    if (_microfeed.items_prev_cursor !== undefined) {
       const {
         items_order,
         items_prev_cursor,
         items_sort,
         items_sort_order,
-      } = this.jsonData._microfeed;
+      } = _microfeed;
       linksTags.push({
         '@_rel': 'prev',
-        '@_href': buildItemPaginationUrl(PUBLIC_URLS.rssFeed(this.baseUrl), {
+        '@_href': buildItemPaginationUrl(_microfeed.tag?.rss_url ?? PUBLIC_URLS.rssFeed(this.baseUrl), {
           legacySort: items_sort_order,
           order: items_order,
           prevCursor: items_prev_cursor,
@@ -152,11 +156,13 @@ export default class FeedPublicRssBuilder {
     (channelRss as any)['link'] = linksTags;
     if (this.jsonData.description) {
       (channelRss as any)['description'] = {
-        '@cdata': this.jsonData.description,
+        '@cdata': _microfeed.tag ? escapeHtml(this.jsonData.description) : this.jsonData.description,
       };
     }
-    if (this.jsonData.authors && this.jsonData.authors.length > 0 && this.jsonData.authors[0].name) {
-      (channelRss as any)['itunes:author'] = this.jsonData.authors[0].name;
+    const publisher = this.jsonData._microfeed?.publisher
+      ? this.jsonData._microfeed.publisher.name : this.jsonData.authors?.[0]?.name;
+    if (publisher) {
+      (channelRss as any)['itunes:author'] = publisher;
     }
     if (this.jsonData.icon) {
       (channelRss as any)['itunes:image'] = {
@@ -235,7 +241,7 @@ export default class FeedPublicRssBuilder {
 
     return "<?xml version='1.0' encoding='UTF-8'?>\n" +
       `<?xml-stylesheet href="${PUBLIC_URLS.rssFeedStylesheet()}" type="text/xsl"?>\n` +
-      "<rss xmlns:content='http://purl.org/rss/1.0/modules/content/' xmlns:taxo='http://purl.org/rss/1.0/modules/taxonomy/' xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#' xmlns:itunes='http://www.itunes.com/dtds/podcast-1.0.dtd' xmlns:googleplay=\"http://www.google.com/schemas/play-podcasts/1.0\" xmlns:dc='http://purl.org/dc/elements/1.1/' xmlns:atom='http://www.w3.org/2005/Atom' xmlns:podbridge='http://www.podbridge.com/podbridge-ad.dtd' version='2.0'>\n" +
+      "<rss xmlns:podcast='https://podcastindex.org/namespace/1.0' xmlns:content='http://purl.org/rss/1.0/modules/content/' xmlns:taxo='http://purl.org/rss/1.0/modules/taxonomy/' xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#' xmlns:itunes='http://www.itunes.com/dtds/podcast-1.0.dtd' xmlns:googleplay=\"http://www.google.com/schemas/play-podcasts/1.0\" xmlns:dc='http://purl.org/dc/elements/1.1/' xmlns:atom='http://www.w3.org/2005/Atom' xmlns:podbridge='http://www.podbridge.com/podbridge-ad.dtd' version='2.0'>\n" +
       xmlOutput + '</rss>';
   }
 }

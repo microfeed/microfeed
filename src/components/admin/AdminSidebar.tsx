@@ -3,9 +3,13 @@ import {
   Globe2Icon,
   HomeIcon,
   ListIcon,
+  FileTextIcon,
+  FileCode2Icon,
   PencilIcon,
   PlusIcon,
   SettingsIcon,
+  TagsIcon,
+  WebhookIcon,
 } from "lucide-react";
 
 import {
@@ -20,6 +24,7 @@ import {cn} from "@/lib/utils";
 import {NAV_ITEMS} from "@/shared/Constants";
 import type {AdminNavItemId} from "@/shared/AdminNavigation";
 import AdminAboutDialog from "./AdminAboutDialog";
+import McpIcon from "./mcp/McpIcon";
 import AdminPublicAccess from "./shared/AdminPublicAccess";
 import type {AdminSidebarData} from "./admin-shell-types";
 
@@ -32,7 +37,12 @@ const navigationIcons: Record<AdminNavItemId, typeof HomeIcon> = {
   [NAV_ITEMS.ADMIN_HOME]: HomeIcon,
   [NAV_ITEMS.EDIT_CHANNEL]: PencilIcon,
   [NAV_ITEMS.ALL_ITEMS]: ListIcon,
+  [NAV_ITEMS.PAGES]: FileTextIcon,
+  [NAV_ITEMS.TAGS]: TagsIcon,
+  [NAV_ITEMS.SITE_FILES]: FileCode2Icon,
   [NAV_ITEMS.API]: Code2Icon,
+  [NAV_ITEMS.MCP]: McpIcon,
+  [NAV_ITEMS.WEBHOOKS]: WebhookIcon,
   [NAV_ITEMS.SETTINGS]: SettingsIcon,
 };
 

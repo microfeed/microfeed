@@ -9,13 +9,18 @@ import {
   normalizeAdminPath,
 } from "@/shared/AdminPath";
 import {STATUSES} from "@/shared/Constants";
+import {apiWebhookContextHeadersSchema} from "@/shared/ApiSchemas";
 import {itemQueryForStatusFilter} from "@/shared/ItemList";
 import {ITEM_ORDERS, ITEM_SORTS} from "@/shared/ItemPagination";
 import {
   canonicalPathname,
   resolvePublicBucketUrl,
 } from "@/shared/StringUtils";
-import {isExistingItemEditorPath} from "./server/admin-routes";
+import {
+  isAdminCollectionListPath,
+  isExistingItemEditorPath,
+  isPublicPageCandidateForDynamicAdminRoute,
+} from "./server/admin-routes";
 import {adminProtectionStatus} from "@/server/auth/admin-protection";
 import {
   createMicrofeedAuth,
@@ -26,12 +31,20 @@ import {
   hasAdminOwner,
 } from "@/server/auth/admin-owner";
 import {isAdminPasswordSetupPath} from "@/server/auth/password-setup";
+import {isForbiddenFormRequest} from "@/server/auth/request-origin";
+import {publicClientCors, publicClientCorsPath} from "@/server/auth/cors";
+import {apiDiscoveryResponse} from "@/server/api/discovery";
 import {
   addLegacyApiDeprecationHeaders,
   decideApiRequest,
 } from "@/server/api/access";
 import {createFeedCrud, loadFeed} from "@/server/feed/feed";
 import {applyWorkerCachePolicy} from "@/server/cache/public-cache";
+import {publicSiteFileResponse} from "@/server/site-files/public";
+
+import {isMcpPath, isMcpMetadataPath} from "@/shared/Mcp";
+import {mcpAvailable} from "@/server/mcp/settings";
+import {mcpResponse, mcpMetadataResponse} from "@/server/mcp/server";
 
 const AUTH_BASE_PATH = "/api/auth";
 function apiNotFoundResponse(): Response {
@@ -69,6 +82,15 @@ function isBetterAuthPath(pathname: string): boolean {
     pathname.startsWith(`${AUTH_BASE_PATH}/`);
 }
 
+function rootSiteFilename(pathname: string): string | undefined {
+  const match = /^\/([a-z0-9][a-z0-9._-]*\.(?:atom|css|csv|json|md|rss|txt|webmanifest|xml|ya?ml))$/u
+    .exec(pathname);
+  const filename = match?.[1];
+  return filename && filename !== "search.json" && filename !== "favicon.ico"
+    ? filename
+    : undefined;
+}
+
 function isAdminAjax(pathname: string, adminPath: string): boolean {
   return pathname.startsWith(adminUrl("ajax", adminPath));
 }
@@ -94,6 +116,16 @@ const handleRequest = defineMiddleware(async (context, next) => {
   const builtInAuthEnabled = builtInAdminAuthEnabled(
     env.MICROFEED_ADMIN_AUTH_MODE,
   );
+  if (["/.well-known/microfeed", "/.well-known/oauth-protected-resource/api"].includes(pathname.replace(/\/$/u, ""))) return apiDiscoveryResponse(env, context.request);
+  if (isMcpMetadataPath(pathname)) return mcpMetadataResponse(env, context.request);
+  if (isMcpPath(pathname)) {
+    if (await mcpAvailable(env)) return mcpResponse(env, context.request);
+    // Preserve a pre-existing administrator path or Page while MCP is disabled.
+    const existing = adminPath === "mcp" || await env.FEED_DB.prepare(
+      "SELECT slug FROM page_paths WHERE slug = 'mcp' LIMIT 1",
+    ).first();
+    if (!existing) return apiNotFoundResponse();
+  }
   const canonicalPath = isBetterAuthPath(pathname)
     ? pathname
     : canonicalPathname(pathname);
@@ -103,9 +135,19 @@ const handleRequest = defineMiddleware(async (context, next) => {
     return Response.redirect(canonicalUrl, 308);
   }
 
+  const siteFilename = rootSiteFilename(pathname);
+  if (siteFilename) {
+    return publicSiteFileResponse(env, context.request, siteFilename);
+  }
+
   if (
     context.params.adminPath !== undefined &&
-    context.params.adminPath !== adminPath
+    context.params.adminPath !== adminPath &&
+    !isPublicPageCandidateForDynamicAdminRoute(
+      pathname,
+      context.params.adminPath,
+      adminPath,
+    )
   ) {
     return new Response("404", {
       headers: {"content-type": "text/plain; charset=utf-8"},
@@ -154,6 +196,23 @@ const handleRequest = defineMiddleware(async (context, next) => {
       );
     }
 
+    if (isUnsafeMethod(context.request.method)) {
+      const automationContext = apiWebhookContextHeadersSchema.safeParse({
+        "Microfeed-Causation-Id":
+          context.request.headers.get("Microfeed-Causation-Id") ?? undefined,
+        "Microfeed-Correlation-Id":
+          context.request.headers.get("Microfeed-Correlation-Id") ?? undefined,
+      });
+      if (!automationContext.success) {
+        return Response.json(
+          {error: "Invalid microfeed automation context header."},
+          {status: 400},
+        );
+      }
+    }
+
+    // Sync owns bounded indexed reads and must not load the default feed list.
+    if (pathname === "/api/v1/sync/") return next();
     const loaded = await loadFeed(env, context.request, undefined, cache);
     const webGlobalSettings = loaded.content.settings?.webGlobalSettings ?? {};
     context.locals.feedDb = loaded.database;
@@ -263,10 +322,17 @@ const handleRequest = defineMiddleware(async (context, next) => {
     // precise 404 without fetching the default list first.
     const editingExistingItem = isExistingItemEditorPath(pathname, adminPath);
     if (!editingExistingItem) {
+      const collectionLoadsWithAjax = isAdminCollectionListPath(
+        pathname,
+        adminPath,
+      );
       let query;
       let itemsOrder;
       let itemsSort;
-      if (pathname.startsWith(adminUrl("items/list", adminPath))) {
+      if (
+        !collectionLoadsWithAjax &&
+        pathname.startsWith(adminUrl("items/list", adminPath))
+      ) {
         query = itemQueryForStatusFilter(
           context.url.searchParams.get("status"),
         );
@@ -286,6 +352,7 @@ const handleRequest = defineMiddleware(async (context, next) => {
         context.request,
         {
           adminProtection: protection,
+          includeItems: !collectionLoadsWithAjax,
           itemsOrder,
           itemsSort,
           ...(query
@@ -314,11 +381,15 @@ const handleRequest = defineMiddleware(async (context, next) => {
 });
 
 export const onRequest = defineMiddleware(async (context, next) => {
-  const response = await handleRequest(context, next);
+  const cors = publicClientCorsPath(context.url.pathname);
+  if (cors && context.request.method === "OPTIONS") return publicClientCors(new Response(null, {status: 204}));
+  const response = isForbiddenFormRequest(context.request, context.isPrerendered)
+    ? new Response(`Cross-site ${context.request.method} form submissions are forbidden`, {status: 403})
+    : await handleRequest(context, next);
   if (!(response instanceof Response)) {
     throw new TypeError("microfeed middleware did not return a response");
   }
-  return applyWorkerCachePolicy(context.request, response, {
+  return applyWorkerCachePolicy(context.request, cors ? publicClientCors(response) : response, {
     adminPath: normalizeAdminPath(env.MICROFEED_ADMIN_PATH),
     deploymentEnvironment: env.DEPLOYMENT_ENVIRONMENT,
   });

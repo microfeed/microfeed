@@ -22,6 +22,7 @@ export default defineConfig({
             path.join(root, "migrations"),
           ),
           UPLOAD_SIGNING_KEY: "worker-test-signing-key",
+          WEBHOOK_SECRET_KEY: "worker-test-webhook-encryption-key-32-bytes",
         },
       },
       wrangler: {
@@ -32,10 +33,14 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.join(root, "src"),
+      "astro:middleware": path.join(root, "node_modules/astro/dist/core/middleware/defineMiddleware.js"),
     },
   },
   test: {
     include: ["tests/worker/**/*.test.ts"],
     setupFiles: ["./tests/worker/setup.ts"],
+    // D1/workerd integration tests need the same allowance when invoked by
+    // `test`, deployment checks, or CI (including slower Windows runners).
+    testTimeout: 15_000,
   },
 });

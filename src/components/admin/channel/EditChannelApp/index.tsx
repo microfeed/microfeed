@@ -1,3 +1,7 @@
+import AdminLanguageSelect from "@/components/admin/shared/AdminLanguageSelect";
+import SeoEditor from "@/components/admin/shared/SeoEditor";
+import PodcastEditor from "@/components/admin/shared/PodcastEditor";
+import {scrollExpandedAdminSectionIntoView} from "@/client/AdminSectionScroll";
 import React from 'react';
 import Requests from '@/client/requests';
 import AdminPageApp from '@/components/admin/shared/AdminPageApp';
@@ -14,11 +18,10 @@ import AdminRichEditor from "@/components/admin/shared/AdminRichEditor";
 import AdminSelect from "@/components/admin/shared/AdminSelect";
 import {
   ITUNES_CATEGORIES_DICT,
-  LANGUAGE_CODES_LIST,
   ONBOARDING_TYPES,
 } from "@/shared/Constants";
-import ExplainText from "@/components/admin/shared/ExplainText";
-import {CHANNEL_CONTROLS, CONTROLS_TEXTS_DICT} from "./FormExplainTexts";
+import AdminHelpLabel from "@/components/admin/shared/AdminHelpLabel";
+import {CHANNEL_CONTROLS, CONTROLS_TEXTS_DICT} from "./AdminHelpContent";
 import {
   preventCloseWhenChanged,
 } from "@/client/BrowserUtils";
@@ -33,21 +36,6 @@ interface ChannelSnapshot {
   channel: Record<string, unknown>;
   deleteImageUrls: string[];
 }
-
-const LANGUAGE_CODES_DICT = {};
-const LANGUAGE_CODES_SELECT_OPTIONS: any[] = [];
-LANGUAGE_CODES_LIST.forEach((lc: any) => {
-  (LANGUAGE_CODES_DICT as any)[lc.code] = {
-    code: lc.code,
-    value: `${lc.name} ${lc.code}`,
-    textValue: `${lc.name} ${lc.code}`,
-    label: <div>
-      <div>{lc.name}</div>
-      <div className="text-muted-color text-sm">{lc.code}</div>
-    </div>,
-  };
-  LANGUAGE_CODES_SELECT_OPTIONS.push((LANGUAGE_CODES_DICT as any)[lc.code]);
-});
 
 const CATEGORIES_SELECT_OPTIONS: any[] = [];
 const CATEGORIES_DICT = {};
@@ -152,10 +140,14 @@ export default class EditChannelApp extends React.Component<Props, any> {
         ),
       }), resolve);
     });
+    this.setState({seoError: undefined, podcastError: undefined});
     showToast('Channel saved.', 'success');
   }
 
   showSaveError(error: any) {
+    if (error?.response?.data?.error) this.setState({
+      [String(error.response.data.error).startsWith("podcast.") ? "podcastError" : "seoError"]: error.response.data.error,
+    });
     if (!error?.response) {
       showToast('Network error. Your changes are still on this page.', 'error');
     } else {
@@ -182,7 +174,7 @@ export default class EditChannelApp extends React.Component<Props, any> {
           <div className="rounded-[14px] border bg-card p-5 text-card-foreground shadow-xs">
             <div className="flex flex-col gap-5 md:flex-row">
               <div className="flex-none">
-                <ExplainText bundle={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.IMAGE]}/>
+                <AdminHelpLabel help={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.IMAGE]}/>
                 <AdminImageUploaderApp
                   mediaType="channel"
                   feed={feed}
@@ -215,18 +207,19 @@ export default class EditChannelApp extends React.Component<Props, any> {
               </div>
               <div className="grid flex-1 grid-cols-1 gap-3">
                 <AdminInput
-                  labelComponent={<ExplainText bundle={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.TITLE]}/>}
+                  labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.TITLE]}/>}
                   value={channel.title}
                   onChange={(e: any) => this.onUpdateChannelMeta('title', e.target.value)}
                 />
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <AdminInput
-                    labelComponent={<ExplainText bundle={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.PUBLISHER]}/>}
+                    labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.PUBLISHER]}/>}
                     value={channel.publisher}
                     onChange={(e: any) => this.onUpdateChannelMeta('publisher', e.target.value)}
                   />
                   <AdminInput
-                    labelComponent={<ExplainText bundle={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.WEBSITE]}/>}
+                    labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.WEBSITE]}/>}
+                    extraParams={{inputMode: "url"}}
                     value={channel.link}
                     onChange={(e: any) => this.onUpdateChannelMeta('link', e.target.value)}
                   />
@@ -235,7 +228,7 @@ export default class EditChannelApp extends React.Component<Props, any> {
                   <AdminSelect
                     value={categories.map((c: any) => ((CATEGORIES_DICT as any)[c]))}
                     ariaLabel="Categories"
-                    labelComponent={<ExplainText bundle={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.CATEGORIES]}/>}
+                    labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.CATEGORIES]}/>}
                     options={CATEGORIES_SELECT_OPTIONS}
                     onChange={(selectedOptions: any) => {
                       this.onUpdateChannelMeta(
@@ -246,13 +239,12 @@ export default class EditChannelApp extends React.Component<Props, any> {
                     multiple
                     isOptionDisabled={() => categories.length >= 3}
                   />
-                  <AdminSelect
-                    value={(LANGUAGE_CODES_DICT as any)[channel.language]}
+                  <AdminLanguageSelect
+                    value={channel.language}
                     ariaLabel="Language"
-                    labelComponent={<ExplainText bundle={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.LANGUAGE]}/>}
-                    options={LANGUAGE_CODES_SELECT_OPTIONS}
-                    onChange={(selected: any) => {
-                      this.onUpdateChannelMeta('language', selected.code);
+                    labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.LANGUAGE]}/>}
+                    onChange={(language) => {
+                      this.onUpdateChannelMeta('language', language);
                     }}
                   />
                 </div>
@@ -260,7 +252,7 @@ export default class EditChannelApp extends React.Component<Props, any> {
             </div>
             <div className="mt-8 pt-8 border-t">
               <AdminRichEditor
-                labelComponent={<ExplainText bundle={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.DESCRIPTION]}/>}
+                labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.DESCRIPTION]}/>}
                 value={channel.description}
                 onChange={(value: any) => {
                   this.onUpdateChannelMeta('description', value);
@@ -273,14 +265,15 @@ export default class EditChannelApp extends React.Component<Props, any> {
               />
             </div>
           </div>
-          <details className="rounded-[14px] border bg-card p-5 text-card-foreground shadow-xs">
+          <details className="rounded-[14px] border bg-card p-5 text-card-foreground shadow-xs"
+            onToggle={scrollExpandedAdminSectionIntoView}>
             <summary className="m-page-summary">
               Podcast-specific fields
             </summary>
             <div className="mt-8 grid grid-cols-1 gap-8">
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <AdminRadioGroup
-                  labelComponent={<ExplainText bundle={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.ITUNES_EXPLICIT]}/>}
+                  labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.ITUNES_EXPLICIT]}/>}
                   name="lh-explicit"
                   value={channel['itunes:explicit'] ? 'yes' : 'no'}
                   options={[{
@@ -293,19 +286,19 @@ export default class EditChannelApp extends React.Component<Props, any> {
                   onValueChange={(value) => this.onUpdateChannelMeta('itunes:explicit', value === 'yes')}
                 />
                 <AdminInput
-                  labelComponent={<ExplainText bundle={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.COPYRIGHT]}/>}
+                  labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.COPYRIGHT]}/>}
                   value={channel.copyright}
                   onChange={(e: any) => this.onUpdateChannelMeta('copyright', e.target.value)}
                 />
                 <AdminInput
-                  labelComponent={<ExplainText bundle={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.ITUNES_TITLE]}/>}
+                  labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.ITUNES_TITLE]}/>}
                   value={channel['itunes:title']}
                   onChange={(e: any) => this.onUpdateChannelMeta('itunes:title', e.target.value)}
                 />
               </div>
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <AdminRadioGroup
-                  labelComponent={<ExplainText bundle={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.ITUNES_TYPE]}/>}
+                  labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.ITUNES_TYPE]}/>}
                   name="feed-itunes-type"
                   value={channel['itunes:type']}
                   options={[{
@@ -318,13 +311,13 @@ export default class EditChannelApp extends React.Component<Props, any> {
                   onValueChange={(value) => this.onUpdateChannelMeta('itunes:type', value)}
                 />
                 <AdminInput
-                  labelComponent={<ExplainText bundle={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.ITUNES_EMAIL]}/>}
+                  labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.ITUNES_EMAIL]}/>}
                   type="email"
                   value={channel['itunes:email']}
                   onChange={(e: any) => this.onUpdateChannelMeta('itunes:email', e.target.value)}
                 />
                 <AdminInput
-                  labelComponent={<ExplainText bundle={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.ITUNES_NEW_RSS_URL]}/>}
+                  labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.ITUNES_NEW_RSS_URL]}/>}
                   type="url"
                   value={channel['itunes:new-feed-url']}
                   onChange={(e: any) => this.onUpdateChannelMeta('itunes:new-feed-url', e.target.value)}
@@ -332,7 +325,7 @@ export default class EditChannelApp extends React.Component<Props, any> {
               </div>
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <AdminRadioGroup
-                  labelComponent={<ExplainText bundle={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.ITUNES_BLOCK]}/>}
+                  labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.ITUNES_BLOCK]}/>}
                   name="feed-itunes-block"
                   value={channel['itunes:block'] ? 'yes' : 'no'}
                   options={[{
@@ -345,7 +338,7 @@ export default class EditChannelApp extends React.Component<Props, any> {
                   onValueChange={(value) => this.onUpdateChannelMeta('itunes:block', value === 'yes')}
                 />
                 <AdminRadioGroup
-                  labelComponent={<ExplainText bundle={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.ITUNES_COMPLETE]}/>}
+                  labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[CHANNEL_CONTROLS.ITUNES_COMPLETE]}/>}
                   name="feed-itunes-complete"
                   value={channel['itunes:complete'] ? 'yes' : 'no'}
                   options={[{
@@ -359,7 +352,16 @@ export default class EditChannelApp extends React.Component<Props, any> {
                 />
               </div>
             </div>
+            <PodcastEditor value={channel.podcast} language={channel.language} publicBucketUrl={publicBucketUrl}
+              mediaStorageReady={mediaStorageReady} error={this.state.podcastError}
+              onChange={(podcast) => this.onUpdateChannelMeta("podcast", podcast)} />
           </details>
+          <SeoEditor value={channel} feed={feed} publicBucketUrl={publicBucketUrl} mediaStorage={mediaStorage}
+            error={this.state.seoError}
+            onChange={(patch, previousImage) => this.setState((previous: any) => ({
+              channel: {...previous.channel, ...patch},
+              replacedImageUrls: queueReplacedImageUrl(previous.replacedImageUrls, previousImage),
+            }), () => this.autosave.markChanged())} />
         </div>
         <div className="xl:col-span-3">
           <div className="grid gap-4 xl:sticky xl:top-4">

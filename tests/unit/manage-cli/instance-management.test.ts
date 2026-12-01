@@ -82,11 +82,12 @@ async function freshModules(
     vi.doUnmock("@clack/prompts");
   }
   vi.doMock("../../../manage-cli/theme", () => ({
-    installDefaultThemeForInitialization: vi.fn(async () => ({
+    installBundledThemesForInitialization: vi.fn(async () => ({
       id: "bundled-default-test",
       packageId: "microfeed.default",
       version: "1.2.3",
     })),
+    synchronizeBundledThemes: vi.fn(async () => []),
   }));
   vi.resetModules();
   // Import commands first so its config and prompt dependencies populate
@@ -96,7 +97,8 @@ async function freshModules(
   const commands = await import("../../../manage-cli/commands");
   const config = await import("../../../manage-cli/lib/config");
   const promptModule = await import("../../../manage-cli/lib/prompts");
-  return {commands, config, directory, prompts: promptModule.prompts};
+  const theme = await import("../../../manage-cli/theme");
+  return {commands, config, directory, prompts: promptModule.prompts, theme};
 }
 
 function commandResult(
@@ -109,6 +111,7 @@ function commandResult(
 
 function itemSearchCommandResult(args: readonly string[]) {
   const command = args.join(" ");
+  if (command.startsWith("d1 execute") && command.includes("sqlite_master")) return commandResult("[]");
   if (
     command.startsWith("d1 execute FEED_DB --local --file ") &&
     command.includes("microfeed-item-search-")
@@ -120,11 +123,11 @@ function itemSearchCommandResult(args: readonly string[]) {
   }
   const commandIndex = args.indexOf("--command");
   const sql = args[commandIndex + 1] ?? "";
-  if (!sql.includes("item_search") && !sql.includes("content_text_updated_at")) {
+  if (!sql.includes("site_search") && !sql.includes("content_text_updated_at") && !sql.includes("public_path IS NULL")) {
     return undefined;
   }
   const results = sql.includes("sqlite_schema")
-    ? [{name: "item_search_exact"}, {name: "item_search_title_trigram"}]
+    ? [{name: "site_search_exact"}, {name: "site_search_title_trigram"}, {name: "site_search_bigram"}]
     : sql.includes("COUNT(*)")
     ? [{count: 0}]
     : [];
@@ -241,6 +244,7 @@ function completedRemoteConfig(): MicrofeedConfig {
 function completedRemoteRunner(input: {
   ownerExists: boolean;
   pendingEmail?: string;
+  sqlStatements?: string[];
 }): CommandRunner {
   return vi.fn<CommandRunner>(async (_executable, args) => {
     const command = args.join(" ");
@@ -281,6 +285,10 @@ function completedRemoteRunner(input: {
     if (
       command.includes("d1 execute feed-db --remote --file")
     ) {
+      const fileIndex = args.indexOf("--file");
+      if (input.sqlStatements && fileIndex >= 0) {
+        input.sqlStatements.push(await readFile(args[fileIndex + 1]!, "utf8"));
+      }
       return commandResult("Executed");
     }
     if (command.startsWith("d1 migrations apply feed-db --remote ")) {
@@ -410,10 +418,10 @@ describe("first-class local instances", () => {
       .map(([, args]) => args.join(" "))
       .filter((command) => command.includes("--persist-to"));
     expect(persistPaths.some((command) =>
-      command.includes("instances/personal/local-state")
+      command.includes(path.join("instances", "personal", "local-state"))
     )).toBe(true);
     expect(persistPaths.some((command) =>
-      command.includes("instances/company/local-state")
+      command.includes(path.join("instances", "company", "local-state"))
     )).toBe(true);
     expect(persistPaths.every((command) => !command.includes("--remote")))
       .toBe(true);
@@ -453,6 +461,21 @@ describe("first-class local instances", () => {
       "Production D1 and R2 data will not be accessed or changed.",
     );
     expect(text).toContain("Instance type: Local only");
+    const devCall = (runner as ReturnType<typeof vi.fn>).mock.calls.find(
+      ([, args]) => args[0] === "dev:astro",
+    );
+    expect(devCall?.[2]).toMatchObject({
+      env: expect.objectContaining({
+        ASTRO_DEV_BACKGROUND: "1",
+        MICROFEED_WRANGLER_CONFIG: expect.any(String),
+      }),
+      interactive: true,
+    });
+    expect(path.isAbsolute(
+      devCall?.[2]?.env?.MICROFEED_WRANGLER_CONFIG ?? "",
+    )).toBe(false);
+    expect(devCall?.[2]?.env?.MICROFEED_WRANGLER_CONFIG)
+      .not.toMatch(/^file:/u);
   });
 
   it("changes the local login email and resets its password safely", async () => {
@@ -486,7 +509,7 @@ describe("first-class local instances", () => {
       .filter((command) => command.includes("--file"));
     expect(fileCommands).toHaveLength(2);
     expect(fileCommands.every((command) =>
-      command.includes("instances/restored-local/local-state") &&
+      command.includes(path.join("instances", "restored-local", "local-state")) &&
       command.includes("--local") &&
       !command.includes("--remote")
     )).toBe(true);
@@ -632,6 +655,23 @@ describe("first-class local instances", () => {
     expect(text).toContain("personal (active)");
     expect(text).toContain("Type: Local only");
     expect(text).toContain("Cloudflare discovery skipped");
+
+    output.mockClear();
+    await commands.instancesCommand({json: true}, signedOutRunner);
+    const result = JSON.parse(
+      output.mock.calls.map(([value]) => String(value)).join(""),
+    ) as {
+      accounts: unknown[];
+      local: Array<{active: boolean; name: string}>;
+      messages: string[];
+    };
+    expect(result.accounts).toEqual([]);
+    expect(result.local).toEqual([
+      expect.objectContaining({active: true, name: "personal"}),
+    ]);
+    expect(result.messages).toEqual([
+      expect.stringContaining("Cloudflare discovery skipped"),
+    ]);
   });
 
   it("rejects Cloudflare operations for a local-only instance", async () => {
@@ -661,12 +701,87 @@ describe("first-class local instances", () => {
     expect(runner).not.toHaveBeenCalled();
   });
 
-  it("creates a content-only local instance and enables simulated R2 later", async () => {
+  it("resumes an incomplete first deployment with its upload-signing secret", async () => {
     const {commands, config} = await freshModules();
+    await config.writeConfig({
+      ...completedRemoteConfig(),
+      adminAuthMode: "none",
+      completedSteps: ["d1-ready", "r2-ready"],
+      deploymentUrl: null,
+    });
+    let deployedSecrets: Record<string, string> | undefined;
+    const runner = vi.fn<CommandRunner>(async (_executable, args) => {
+      const command = args.join(" ");
+      if (command === "whoami --json") {
+        return commandResult(JSON.stringify({
+          accounts: [{id: "account-id", name: "Personal"}],
+          authType: "OAuth Token",
+          email: "cloudflare@example.com",
+          tokenPermissions: requiredScopes,
+        }));
+      }
+      if (command === "pages project list --json") {
+        return commandResult("[]");
+      }
+      if (command === "rev-parse --verify HEAD") {
+        return commandResult("a".repeat(40));
+      }
+      if (command.startsWith("d1 migrations apply feed-db --remote ")) {
+        return commandResult("Migrations applied");
+      }
+      if (command.startsWith("d1 execute feed-db --remote --file ")) {
+        return commandResult("Executed");
+      }
+      if (command.startsWith("d1 execute feed-db --remote --command ")) {
+        const sql = args[args.indexOf("--command") + 1] ?? "";
+        const results = sql.includes("sqlite_schema")
+          ? [{name: "site_search_exact"}, {name: "site_search_title_trigram"}, {name: "site_search_bigram"}]
+          : sql.includes("COUNT(*)") ? [{count: 0}] : [];
+        return commandResult(JSON.stringify([{results}]));
+      }
+      if (["types", "typecheck", "test:deploy", "build"].includes(args[0]!)) {
+        return commandResult();
+      }
+      if (args[0] === "deploy") {
+        const secretIndex = args.indexOf("--secrets-file");
+        expect(secretIndex).toBeGreaterThan(-1);
+        deployedSecrets = JSON.parse(
+          await readFile(args[secretIndex + 1]!, "utf8"),
+        ) as Record<string, string>;
+        return commandResult("https://feed.example.workers.dev");
+      }
+      throw new Error(`Unexpected command: ${command}`);
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      instanceId: "installation-id",
+      product: "microfeed",
+    })));
+
+    await commands.deployCommand({instance: "feed"}, runner);
+
+    expect(deployedSecrets).toEqual({
+      UPLOAD_SIGNING_KEY: expect.any(String),
+    });
+    expect(deployedSecrets?.UPLOAD_SIGNING_KEY).toHaveLength(43);
+    await expect(config.readConfig(false, "feed")).resolves.toEqual(
+      expect.objectContaining({
+        completedSteps: expect.arrayContaining([
+          "upload-signing-secret-created",
+          "worker-deployed",
+          "deployment-verified",
+        ]),
+        deploymentUrl: "https://feed.example.workers.dev",
+      }),
+    );
+  });
+
+  it("creates a content-only local instance and enables simulated R2 later", async () => {
+    const {commands, config, theme} = await freshModules();
     const runner = vi.fn<CommandRunner>(async (_executable, args) => {
       const command = args.join(" ");
       const itemSearch = itemSearchCommandResult(args);
       if (itemSearch) return itemSearch;
+      if (args[0] === "d1" && args[1] === "execute" && command.includes("sqlite_master")) return commandResult("[]");
       if (command.startsWith("d1 migrations apply FEED_DB --local ")) {
         return commandResult("Migrations applied");
       }
@@ -718,6 +833,12 @@ describe("first-class local instances", () => {
       local: true,
     }, runner);
 
+    expect(theme.synchronizeBundledThemes).toHaveBeenCalledWith(
+      expect.objectContaining({instanceName: "content-only"}),
+      runner,
+      true,
+    );
+
     const enabled = await config.readConfig(false, "content-only");
     expect(enabled?.r2.setupMode).toBe("automatic");
     expect(enabled?.completedSteps).toContain("r2-ready");
@@ -726,7 +847,9 @@ describe("first-class local instances", () => {
       readFile(config.wranglerConfigPath(enabled!), "utf8"),
     ).resolves.toContain('"binding": "MEDIA_BUCKET"');
     const yarnScripts = runner.mock.calls
-      .filter(([executable]) => /(?:^|\/)yarn(?:\.cmd)?$/u.test(executable))
+      .filter(([executable]) =>
+        /^yarn(?:\.cmd|\.js)?$/u.test(path.basename(executable))
+      )
       .map(([, args]) => args[0]);
     expect(yarnScripts).toEqual([
       "types",
@@ -735,6 +858,94 @@ describe("first-class local instances", () => {
       "build",
     ]);
     expect(yarnScripts).not.toContain("test");
+    expect(runner.mock.calls
+      .filter(([executable]) =>
+        /^yarn(?:\.cmd|\.js)?$/u.test(path.basename(executable))
+      )
+      .every(([, , options]) =>
+        !path.isAbsolute(options?.env?.MICROFEED_WRANGLER_CONFIG ?? "") &&
+        !options?.env?.MICROFEED_WRANGLER_CONFIG?.startsWith("file:")
+      )).toBe(true);
+  });
+
+  it("simulates webhooks automatically in dev without changing deployment opt-in", async () => {
+    const {commands, config, prompts} = await freshModules();
+    const info = vi.spyOn(prompts.log, "info").mockImplementation(
+      () => undefined,
+    );
+    const generatedDuringDev: string[] = [];
+    const runner = vi.fn<CommandRunner>(async (_executable, args) => {
+      const command = args.join(" ");
+      const itemSearch = itemSearchCommandResult(args);
+      if (itemSearch) return itemSearch;
+      if (command.startsWith("d1 migrations apply FEED_DB --local ")) {
+        return commandResult("Migrations applied");
+      }
+      if (command.startsWith("d1 execute FEED_DB --local --command ")) {
+        return commandResult(JSON.stringify([{results: []}]));
+      }
+      if (args[0] === "dev:astro") {
+        const current = await config.readConfig(false, "webhook-local");
+        generatedDuringDev.push(await readFile(
+          config.wranglerConfigPath(current!),
+          "utf8",
+        ));
+        return commandResult();
+      }
+      if (["types", "typecheck", "test:deploy", "build"].includes(args[0]!)) {
+        return commandResult();
+      }
+      throw new Error(`Unexpected command: ${command}`);
+    });
+    await config.ensureLocalOnlyConfig("webhook-local");
+
+    await commands.deployCommand({instance: "webhook-local", local: true}, runner);
+    let saved = await config.readConfig(false, "webhook-local");
+    let generated = await readFile(config.wranglerConfigPath(saved!), "utf8");
+    expect(saved?.webhooks).toMatchObject({state: "unprovisioned"});
+    expect(generated).not.toContain('"WEBHOOK_QUEUE"');
+    expect(generated).toContain('"queues": {"consumers": [], "producers": []}');
+    expect(generated).toContain('"crons": []');
+    expect(generated).not.toContain('"WEBHOOK_SECRET_KEY"');
+
+    await commands.devCommand({instance: "webhook-local"}, runner);
+    saved = await config.readConfig(false, "webhook-local");
+    generated = await readFile(config.wranglerConfigPath(saved!), "utf8");
+    expect(generatedDuringDev[0]).toContain('"binding": "WEBHOOK_QUEUE"');
+    expect(generatedDuringDev[0]).toContain('"WEBHOOK_SECRET_KEY"');
+    expect(saved?.webhooks).toMatchObject({state: "unprovisioned"});
+    expect(generated).not.toContain('"WEBHOOK_QUEUE"');
+
+    await commands.devCommand({
+      "disable-webhooks": true,
+      instance: "webhook-local",
+    }, runner);
+    expect(generatedDuringDev[1]).not.toContain('"WEBHOOK_QUEUE"');
+    expect(generatedDuringDev[1]).toContain('"crons": []');
+    expect((await config.readConfig(false, "webhook-local"))?.webhooks)
+      .toMatchObject({state: "unprovisioned"});
+
+    await commands.devCommand({
+      "enable-webhooks": true,
+      instance: "webhook-local",
+    }, runner);
+    expect(info).toHaveBeenCalledWith(expect.stringContaining(
+      "already enabled for every local development session",
+    ));
+
+    await commands.deployCommand({
+      "enable-webhooks": true,
+      instance: "webhook-local",
+      local: true,
+    }, runner);
+    saved = await config.readConfig(false, "webhook-local");
+    generated = await readFile(config.wranglerConfigPath(saved!), "utf8");
+    expect(saved?.webhooks).toMatchObject({state: "enabled"});
+    expect(saved?.webhooks?.queueName).toBe("microfeed-webhook-local-webhooks");
+    expect(generated).toContain('"binding": "WEBHOOK_QUEUE"');
+    expect(generated).toContain('"max_retries": 5');
+    expect(generated).toContain('"0 * * * *"');
+    expect(generated).toContain('"WEBHOOK_SECRET_KEY"');
   });
 
   it("stops local deployment preparation when smoke tests fail", async () => {
@@ -761,7 +972,9 @@ describe("first-class local instances", () => {
       local: true,
     }, runner)).rejects.toThrow("deployment smoke tests failed");
     const yarnScripts = runner.mock.calls
-      .filter(([executable]) => /(?:^|\/)yarn(?:\.cmd)?$/u.test(executable))
+      .filter(([executable]) =>
+        /^yarn(?:\.cmd|\.js)?$/u.test(path.basename(executable))
+      )
       .map(([, args]) => args[0]);
     expect(yarnScripts).toEqual(["types", "typecheck", "test:deploy"]);
     expect(yarnScripts).not.toContain("build");
@@ -1159,7 +1372,7 @@ describe("initialization lifecycle", () => {
     }, runner);
 
     const text = output.mock.calls.map(([value]) => String(value)).join("")
-      .replaceAll(/[\s│]+/gu, "");
+      .replaceAll(/[\s│|]+/gu, "");
     expect(text).toMatch(
       /https:\/\/feed\.example\.workers\.dev\/admin\/login\/[a-f0-9]{64}\/set_password\//u,
     );
@@ -1171,6 +1384,25 @@ describe("initialization lifecycle", () => {
     expect(commandsRun.some((command) =>
       /(?:deploy|d1 create|r2 bucket create)/u.test(command)
     )).toBe(false);
+  });
+
+  it("uses the Cloudflare login email for non-interactive admin setup", async () => {
+    const {commands, config} = await freshModules();
+    await config.writeConfig(completedRemoteConfig());
+    const sqlStatements: string[] = [];
+    const runner = completedRemoteRunner({
+      ownerExists: false,
+      sqlStatements,
+    });
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    await commands.initCommand({
+      instance: "feed",
+      "no-open": true,
+      yes: true,
+    }, runner);
+
+    expect(sqlStatements.join("\n")).toContain("cloudflare@example.com");
   });
 
   it("prints auth subcommand usage without selecting or changing an instance", async () => {
@@ -1250,6 +1482,54 @@ describe("saved configuration migration", () => {
     expect(persisted.completedSteps).toContain("r2-ready");
     expect(persisted).not.toHaveProperty("localInstance");
   });
+
+  it("maps legacy webhook booleans to lifecycle state", async () => {
+    const directory = await mkdtemp(
+      path.join(tmpdir(), "microfeed-instance-test-"),
+    );
+    temporaryDirectories.push(directory);
+    const instanceDirectory = path.join(directory, "instances", "legacy");
+    await mkdir(instanceDirectory, {recursive: true});
+    const filename = path.join(instanceDirectory, "config.json");
+    const legacy = {
+      ...completedRemoteConfig(),
+      completedSteps: ["d1-ready", "webhook-queue-ready"],
+      webhooks: {
+        enabled: true,
+        queueName: "feed-webhooks",
+        reuse: false,
+      },
+    };
+    await writeFile(filename, JSON.stringify(legacy), "utf8");
+    process.env.MICROFEED_STATE_DIRECTORY = directory;
+    vi.resetModules();
+    const config = await import("../../../manage-cli/lib/config");
+
+    await expect(config.readConfig(false, "legacy")).resolves.toEqual(
+      expect.objectContaining({
+        webhooks: expect.objectContaining({state: "enabled"}),
+      }),
+    );
+    await writeFile(filename, JSON.stringify({
+      ...legacy,
+      webhooks: {...legacy.webhooks, enabled: false},
+    }), "utf8");
+    await expect(config.readConfig(false, "legacy")).resolves.toEqual(
+      expect.objectContaining({
+        webhooks: expect.objectContaining({state: "disabled"}),
+      }),
+    );
+    await writeFile(filename, JSON.stringify({
+      ...legacy,
+      completedSteps: ["d1-ready"],
+      webhooks: {...legacy.webhooks, enabled: false},
+    }), "utf8");
+    await expect(config.readConfig(false, "legacy")).resolves.toEqual(
+      expect.objectContaining({
+        webhooks: expect.objectContaining({state: "unprovisioned"}),
+      }),
+    );
+  });
 });
 
 describe("connecting an existing Cloudflare instance", () => {
@@ -1263,6 +1543,7 @@ describe("connecting an existing Cloudflare instance", () => {
       "d1:write",
       "pages:write",
       "zone:read",
+      "queues:write",
     ];
     const runner = vi.fn<CommandRunner>(async (_executable, args) => {
       const command = args.join(" ");
@@ -1301,6 +1582,7 @@ describe("connecting an existing Cloudflare instance", () => {
         return commandResult(JSON.stringify([
           {name: "BETTER_AUTH_SECRET", type: "secret_text"},
           {name: "UPLOAD_SIGNING_KEY", type: "secret_text"},
+          {name: "WEBHOOK_SECRET_KEY", type: "secret_text"},
         ]));
       }
       throw new Error(`Unexpected command: ${command}`);
@@ -1351,10 +1633,22 @@ describe("connecting an existing Cloudflare instance", () => {
             text: "instance-id",
             type: "plain_text",
           },
+          {
+            name: "WEBHOOK_QUEUE",
+            queue_name: "feed-worker-webhooks",
+            type: "queue",
+          },
         ]});
       }
       if (url.pathname.endsWith("/feed-worker/subdomain")) {
         return apiResult({enabled: true});
+      }
+      if (url.pathname.endsWith("/queues")) {
+        return apiResult([{
+          queue_id: "queue-id",
+          queue_name: "feed-worker-webhooks",
+          settings: {delivery_paused: false},
+        }]);
       }
       throw new Error(`Unexpected request: ${url.href}`);
     });
@@ -1389,12 +1683,19 @@ describe("connecting an existing Cloudflare instance", () => {
         completedSteps: expect.arrayContaining([
           "better-auth-secret-created",
           "upload-signing-secret-created",
+          "webhook-queue-ready",
+          "webhook-secret-created",
         ]),
         customDomain: "feed.example.com",
         hosting: "cloudflare",
         instanceId: "instance-id",
         instanceName: "feed",
         workerName: "feed-worker",
+        webhooks: {
+          queueId: "queue-id",
+          queueName: "feed-worker-webhooks",
+          state: "enabled",
+        },
       }),
     );
     expect(await config.readActiveInstance()).toBe("feed");

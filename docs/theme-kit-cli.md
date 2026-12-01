@@ -1,5 +1,5 @@
 ---
-title: theme-kit cli reference
+title: "@microfeed/theme-kit reference"
 description: Complete command and option reference for the @microfeed/theme-kit authoring CLI.
 ---
 
@@ -9,11 +9,12 @@ It creates, validates, tests, and previews a theme package on your computer. It
 does not deploy microfeed, install a theme into an instance, or activate a live
 theme.
 
-Use [`yarn manage theme`](/manage-cli/#yarn-manage-theme) from a microfeed
-checkout for instance operations such as export, install, update, activation,
-rollback, and deletion. See [Themes and website code](/dashboard/themes/) for
-the authoring workflow, storage model, and Vite, Webpack, Tailwind, D1, and R2
-examples.
+Use [`npx @microfeed/cli manage theme`](/manage-cli/#npx-microfeedcli-manage-theme) from any
+folder for instance operations such as export, install, update, activation,
+rollback, and deletion. See [Build and release a theme](/themes/) for the
+authoring workflow, [Theme contract and rendering](/themes/contract/) for the
+package contract, and [Bundle CSS, JavaScript, and assets](/themes/assets/) for
+Vite, Webpack, Tailwind, D1, and R2 examples.
 
 ## Run the CLI
 
@@ -72,7 +73,7 @@ alias, but new repositories and documentation use `theme-kit`.
 | Command | Purpose | Changes the live site? |
 | --- | --- | --- |
 | `init <directory>` | Create a standalone generic theme package | No |
-| `validate <directory>` | Validate the manifest, six theme files, and assets | No |
+| `validate <directory>` | Validate the manifest, required theme files, and assets | No |
 | `test <directory>` | Render and check every built-in and package fixture | No |
 | `preview <directory>` | Start an isolated local preview server | No |
 | `fixture pull <url>` | Save a public JSON Feed as a local fixture | No |
@@ -110,8 +111,13 @@ theme-kit init <directory>
 ```
 
 Creates a generic theme repository scaffold containing `README.md`, the
-manifest, six required theme files, schemas, fixtures, local package scripts,
-`THEME.md`, and the `develop-microfeed-theme` agent skill.
+manifest, eight required theme files plus optional `web-tag.mustache` and
+`web-tags.mustache` templates, schemas, fixtures, local package scripts,
+`THEME.md`, an independent empty `yarn.lock`, project-local Yarn settings, and
+the `develop-microfeed-theme` agent skill plus a `CLAUDE.md` bridge to that
+canonical workflow. The settings preapprove only the official
+`@microfeed/theme-kit` package while retaining Yarn package gates for every
+other dependency.
 
 - Missing parent directories are created.
 - The destination must be empty; existing files are never overwritten.
@@ -121,7 +127,7 @@ manifest, six required theme files, schemas, fixtures, local package scripts,
   creating and publishing a standalone repository.
 
 To initialize from a specific microfeed instance's active theme instead, use
-`yarn manage theme init` from a microfeed checkout.
+`npx @microfeed/cli manage theme init` from any folder.
 
 ## `validate`
 
@@ -132,8 +138,10 @@ theme-kit validate <directory> [--json]
 Loads the complete installable package and validates:
 
 - Manifest format, semantic version, and microfeed compatibility.
-- The six declared text-file paths and their size limits.
+- The six required format-v1 or eight required format-v2 text files, plus any
+  declared optional `webTag` and `webTags` files, and their size limits.
 - Mustache templates and the complete RSS XSL stylesheet.
+- The optional declared `previewFixture` path, JSON object, and 128 KiB limit.
 - Declared asset paths, symlinks, file types, per-file limits, and total limits.
 - Missing, undeclared, absolute, or traversing paths.
 
@@ -163,12 +171,17 @@ Validates the package, then renders these built-in fixtures:
 - `missing_optional`
 - `authors_and_subscriptions`
 - `hostile_html`
+- `public_tags`
+- `tags_empty`
+- `tags_directory`
 
 It then renders every `.json` file under the package's `fixtures/` directory.
 Each case is rendered twice to detect nondeterministic output. The command
-parses feed and item HTML and verifies that the rendered RSS stylesheet is
-valid XML. Themes are trusted code, so this command checks output structure and
-determinism rather than sanitizing intentional HTML or JavaScript.
+parses feed, item, tag page, and All tags page HTML, parses Page and Search
+HTML for format-v2 packages, and verifies that the rendered RSS stylesheet is
+valid XML. Omitted tag slots exercise their normal fallbacks. Themes are trusted
+code, so this command checks output structure and determinism rather than
+sanitizing intentional HTML or JavaScript.
 
 `<directory>` defaults to the current directory. With `--json`, success output
 contains `ok: true` and one `{fixture, ok}` entry for every completed case.
@@ -180,8 +193,9 @@ theme-kit preview <directory> [options]
 ```
 
 Starts an isolated server on a random local address and prints the URL to open
-in a browser. The preview provides feed, item, and rendered RSS views plus a
-mobile/desktop viewport switch. It uses the production theme renderer, serves
+in a browser. The preview provides feed, item, tag page, All tags page, and
+rendered RSS views, adds Page and Search views for format-v2 packages, and includes a mobile/desktop
+viewport switch. It uses the production theme renderer, serves
 declared assets from a local `/assets/` route, disables caching, and applies a
 sandboxed content security policy.
 
@@ -190,8 +204,14 @@ sandboxed content security policy.
 | `--fixture <name-or-file>` | Use one built-in fixture name or the path to a JSON fixture file. |
 | `--feed-url <url>` | Download a public microfeed JSON Feed and use it as preview data. |
 
-When neither option is supplied, preview uses the `minimal` fixture. Use only
-one data option at a time. `<directory>` defaults to the current directory.
+When neither option is supplied, preview uses the theme's declared
+`previewFixture`. Packages without one fall back to the built-in `minimal`
+fixture. Use only one data option at a time. `<directory>` defaults to the
+current directory.
+
+Tag views use the fixture's `_microfeed.tag` and `tags` contexts when supplied.
+Otherwise they show representative tag data around the selected items. Preview
+does not query or change an instance's tag assignments.
 
 The server continues running until you stop it with <kbd>Ctrl</kbd>+<kbd>C</kbd>.
 Previewing never installs or activates the package.
@@ -213,8 +233,10 @@ and writes formatted JSON to `<file>`.
 - Review copied titles, descriptions, media URLs, and other content before
   committing the fixture to a public repository.
 
-Use the saved path with `preview --fixture <file>`, or keep it under
-`fixtures/` so `test` includes it automatically.
+Use the saved path with `preview --fixture <file>`, keep it under `fixtures/`
+so `test` includes it automatically, or declare that relative path as the
+manifest's `previewFixture` to make it the package's default local and Admin
+demo dataset.
 
 ## Typical local sequence
 
@@ -226,4 +248,5 @@ theme-kit preview . --fixture media
 
 After the local checks pass, increment the theme's semantic version and commit
 both source files and generated runtime files. Installation and activation are
-separate `yarn manage theme` operations performed from a microfeed checkout.
+separate `npx @microfeed/cli manage theme` operations that can run from any
+folder.

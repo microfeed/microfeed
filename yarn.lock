@@ -1212,9 +1212,23 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@cloudflare/workerd-darwin-64@npm:1.20260831.1":
+  version: 1.20260831.1
+  resolution: "@cloudflare/workerd-darwin-64@npm:1.20260831.1"
+  conditions: os=darwin & cpu=x64
+  languageName: node
+  linkType: hard
+
 "@cloudflare/workerd-darwin-arm64@npm:1.20260722.1":
   version: 1.20260722.1
   resolution: "@cloudflare/workerd-darwin-arm64@npm:1.20260722.1"
+  conditions: os=darwin & cpu=arm64
+  languageName: node
+  linkType: hard
+
+"@cloudflare/workerd-darwin-arm64@npm:1.20260831.1":
+  version: 1.20260831.1
+  resolution: "@cloudflare/workerd-darwin-arm64@npm:1.20260831.1"
   conditions: os=darwin & cpu=arm64
   languageName: node
   linkType: hard
@@ -1226,6 +1240,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@cloudflare/workerd-linux-64@npm:1.20260831.1":
+  version: 1.20260831.1
+  resolution: "@cloudflare/workerd-linux-64@npm:1.20260831.1"
+  conditions: os=linux & cpu=x64
+  languageName: node
+  linkType: hard
+
 "@cloudflare/workerd-linux-arm64@npm:1.20260722.1":
   version: 1.20260722.1
   resolution: "@cloudflare/workerd-linux-arm64@npm:1.20260722.1"
@@ -1233,9 +1254,23 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@cloudflare/workerd-linux-arm64@npm:1.20260831.1":
+  version: 1.20260831.1
+  resolution: "@cloudflare/workerd-linux-arm64@npm:1.20260831.1"
+  conditions: os=linux & cpu=arm64
+  languageName: node
+  linkType: hard
+
 "@cloudflare/workerd-windows-64@npm:1.20260722.1":
   version: 1.20260722.1
   resolution: "@cloudflare/workerd-windows-64@npm:1.20260722.1"
+  conditions: os=win32 & cpu=x64
+  languageName: node
+  linkType: hard
+
+"@cloudflare/workerd-windows-64@npm:1.20260831.1":
+  version: 1.20260831.1
+  resolution: "@cloudflare/workerd-windows-64@npm:1.20260831.1"
   conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
@@ -2855,12 +2890,37 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@microfeed/blog-theme-source@workspace:themes/blog":
+  version: 0.0.0-use.local
+  resolution: "@microfeed/blog-theme-source@workspace:themes/blog"
+  dependencies:
+    "@microfeed/theme-kit": "workspace:^"
+    "@tailwindcss/vite": "npm:^4.1.14"
+    tailwindcss: "npm:^4.0.14"
+    typescript: "npm:^6.0.3"
+    vite: "npm:^8.0.13"
+  languageName: unknown
+  linkType: soft
+
+"@microfeed/changelog-theme-source@workspace:themes/changelog":
+  version: 0.0.0-use.local
+  resolution: "@microfeed/changelog-theme-source@workspace:themes/changelog"
+  dependencies:
+    "@microfeed/theme-kit": "workspace:^"
+    "@tailwindcss/vite": "npm:^4.1.14"
+    tailwindcss: "npm:^4.0.14"
+    typescript: "npm:^6.0.3"
+    vite: "npm:^8.0.13"
+  languageName: unknown
+  linkType: soft
+
 "@microfeed/cli@workspace:packages/cli":
   version: 0.0.0-use.local
   resolution: "@microfeed/cli@workspace:packages/cli"
   dependencies:
     "@napi-rs/keyring": "npm:1.3.0"
     "@types/node": "npm:^24.0.0"
+    "@yarnpkg/cli-dist": "npm:4.18.0"
     tsx: "npm:^4.20.0"
     typescript: "npm:^6.0.3"
   dependenciesMeta:
@@ -2871,9 +2931,45 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@microfeed/curation-theme-source@workspace:themes/curation":
+  version: 0.0.0-use.local
+  resolution: "@microfeed/curation-theme-source@workspace:themes/curation"
+  dependencies:
+    "@microfeed/theme-kit": "workspace:^"
+    "@tailwindcss/vite": "npm:^4.1.14"
+    tailwindcss: "npm:^4.0.14"
+    typescript: "npm:^6.0.3"
+    vite: "npm:^8.0.13"
+  languageName: unknown
+  linkType: soft
+
 "@microfeed/default-theme-source@workspace:themes/default":
   version: 0.0.0-use.local
   resolution: "@microfeed/default-theme-source@workspace:themes/default"
+  dependencies:
+    "@microfeed/theme-kit": "workspace:^"
+    "@tailwindcss/vite": "npm:^4.1.14"
+    tailwindcss: "npm:^4.0.14"
+    typescript: "npm:^6.0.3"
+    vite: "npm:^8.0.13"
+  languageName: unknown
+  linkType: soft
+
+"@microfeed/photo-theme-source@workspace:themes/photo":
+  version: 0.0.0-use.local
+  resolution: "@microfeed/photo-theme-source@workspace:themes/photo"
+  dependencies:
+    "@microfeed/theme-kit": "workspace:^"
+    "@tailwindcss/vite": "npm:^4.1.14"
+    tailwindcss: "npm:^4.0.14"
+    typescript: "npm:^6.0.3"
+    vite: "npm:^8.0.13"
+  languageName: unknown
+  linkType: soft
+
+"@microfeed/podcast-theme-source@workspace:themes/podcast":
+  version: 0.0.0-use.local
+  resolution: "@microfeed/podcast-theme-source@workspace:themes/podcast"
   dependencies:
     "@microfeed/theme-kit": "workspace:^"
     "@tailwindcss/vite": "npm:^4.1.14"
@@ -2902,6 +2998,42 @@ __metadata:
     theme-kit: ./dist/cli.js
   languageName: unknown
   linkType: soft
+
+"@microfeed/video-theme-source@workspace:themes/video":
+  version: 0.0.0-use.local
+  resolution: "@microfeed/video-theme-source@workspace:themes/video"
+  dependencies:
+    "@microfeed/theme-kit": "workspace:^"
+    "@tailwindcss/vite": "npm:^4.1.14"
+    tailwindcss: "npm:^4.0.14"
+    typescript: "npm:^6.0.3"
+    vite: "npm:^8.0.13"
+  languageName: unknown
+  linkType: soft
+
+"@modelcontextprotocol/client@npm:^2.4.0":
+  version: 2.4.0
+  resolution: "@modelcontextprotocol/client@npm:2.4.0"
+  dependencies:
+    "@modelcontextprotocol/core": "npm:2.4.0"
+    cross-spawn: "npm:^7.0.5"
+    eventsource: "npm:^3.0.2"
+    eventsource-parser: "npm:^3.0.8"
+    jose: "npm:^6.1.3"
+    pkce-challenge: "npm:^5.0.0"
+    zod: "npm:^4.2.0"
+  checksum: 10/04a5189679d6def5d4b1b996b861cee817e77a1cf71a496d3707d8598d0d949599fd0ae62e5af1ccf7d763be3fe2d2b7c001ddb2a79e8da09b555601e9fd6528
+  languageName: node
+  linkType: hard
+
+"@modelcontextprotocol/core@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@modelcontextprotocol/core@npm:2.4.0"
+  dependencies:
+    zod: "npm:^4.2.0"
+  checksum: 10/686f8653992aaf4feb4ff24c96befb2057348419e8044938c87c0ebcaf914a8e5c0fd6925d682d638a82907ff04af90dbaf14f39bfb7d0ebf350b7ca811b68cf
+  languageName: node
+  linkType: hard
 
 "@modelcontextprotocol/sdk@npm:^1.26.0":
   version: 1.30.0
@@ -2933,6 +3065,16 @@ __metadata:
     zod:
       optional: false
   checksum: 10/369723a62ce230e55d4fc98549fb080a51916a2004f3907bfca899f5602de8791d9b252038abc6cf120a9d1c75845d2459a471b678c9b9cfc7bae5febf112b63
+  languageName: node
+  linkType: hard
+
+"@modelcontextprotocol/server@npm:^2.4.0":
+  version: 2.4.0
+  resolution: "@modelcontextprotocol/server@npm:2.4.0"
+  dependencies:
+    "@modelcontextprotocol/core": "npm:2.4.0"
+    zod: "npm:^4.2.0"
+  checksum: 10/342054436e346353b7bd95469b2d55113dc9f6a9a91f58191438f3c1885950f9f59a1358510009362037d1e6d489f588bf7b6d6e507614f52f9ef5488321f424
   languageName: node
   linkType: hard
 
@@ -5312,6 +5454,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@yarnpkg/cli-dist@npm:4.18.0":
+  version: 4.18.0
+  resolution: "@yarnpkg/cli-dist@npm:4.18.0"
+  bin:
+    yarn: bin/yarn.js
+    yarnpkg: bin/yarn.js
+  checksum: 10/1f027fd419dc5d436764667a57417891c552886fff9f6342c0466cfb71e82f28e78b99ac7ea94fe698a01bdee3a51ccf66d1a91a47570a347e5048d7a0c240b5
+  languageName: node
+  linkType: hard
+
 "abbrev@npm:^3.0.0":
   version: 3.0.1
   resolution: "abbrev@npm:3.0.1"
@@ -7254,6 +7406,13 @@ __metadata:
   version: 3.1.0
   resolution: "eventsource-parser@npm:3.1.0"
   checksum: 10/6aa03b4d6e3450935690fd9cca6e47b9877287c9419dba9705b85a73e741c7dfbc22b4ebeca25adf05c9549e33c4491e3ca71f80ddfac585e469b7da91f76e20
+  languageName: node
+  linkType: hard
+
+"eventsource-parser@npm:^3.0.8":
+  version: 3.1.1
+  resolution: "eventsource-parser@npm:3.1.1"
+  checksum: 10/4ed3fbd0ea5b7041c3d14e6ab686077bc1b93ce230839d50ca735a39754ee17be2402c02be9e6608b325aa7a1e151bfd341ce4c985cb0d0ac2898a0712ab4826
   languageName: node
   linkType: hard
 
@@ -9865,6 +10024,8 @@ __metadata:
     "@clack/prompts": "npm:^1.7.0"
     "@cloudflare/vitest-pool-workers": "npm:^0.19.0"
     "@fontsource-variable/geist": "npm:^5.3.0"
+    "@modelcontextprotocol/client": "npm:^2.4.0"
+    "@modelcontextprotocol/server": "npm:^2.4.0"
     "@redocly/cli": "npm:^2.44.1"
     "@scalar/api-reference-react": "npm:^0.9.60"
     "@tailwindcss/forms": "npm:^0.5.3"
@@ -9914,7 +10075,7 @@ __metadata:
     typescript: "npm:^6.0.3"
     vite: "npm:^8.0.13"
     vitest: "npm:^4.1.10"
-    wrangler: "npm:^4.114.0"
+    wrangler: "npm:^4.128.0"
     yaml: "npm:^2.9.0"
     zod: "npm:^4.4.3"
     zod-openapi: "npm:^6.0.0"
@@ -10458,6 +10619,20 @@ __metadata:
   bin:
     miniflare: bootstrap.js
   checksum: 10/6506e3e80b07d8b09258fee349aff7e65a4bb6b9bc31174174830927509543f886003628d438b446c6e00d4cc59b4eb06a9aedc971b07dff30a1380f15203ebf
+  languageName: node
+  linkType: hard
+
+"miniflare@npm:5.20260831.0-alpha":
+  version: 5.20260831.0-alpha
+  resolution: "miniflare@npm:5.20260831.0-alpha"
+  dependencies:
+    "@cspotcode/source-map-support": "npm:0.8.1"
+    sharp: "npm:0.35.2"
+    undici: "npm:7.29.0"
+    workerd: "npm:1.20260831.1"
+    ws: "npm:8.21.0"
+    youch: "npm:4.1.0-beta.10"
+  checksum: 10/47879d402e3d2553434136cddbee6ec26aaf23a07129b1838eb348728d78738a56f47409a2174a2fcece4eb64dbc00cea7221986b70d68b5b24829d507191bdc
   languageName: node
   linkType: hard
 
@@ -13168,8 +13343,8 @@ __metadata:
   linkType: hard
 
 "tsx@npm:^4.20.0":
-  version: 4.23.1
-  resolution: "tsx@npm:4.23.1"
+  version: 4.23.13
+  resolution: "tsx@npm:4.23.13"
   dependencies:
     esbuild: "npm:~0.28.0"
     fsevents: "npm:~2.3.3"
@@ -13178,7 +13353,7 @@ __metadata:
       optional: true
   bin:
     tsx: dist/cli.mjs
-  checksum: 10/01123a290130314507630f1d1cf8fa71f5e93305d5d8aa57ed012f68e3c1aef2e73f537fa6064b022cb4c813fcd0e286abd6b59db5442ece3c5105e09e10b922
+  checksum: 10/064c7de2b3ad923fee8feeffc5698738a75f10d98d8a024c6c8efac5351a7825e84aa7a933778145c4f769405f8a95f8f49289a7bff698ba79fd92ff67e26289
   languageName: node
   linkType: hard
 
@@ -13310,7 +13485,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"undici@npm:^7.11.0, undici@npm:^7.27.2":
+"undici@npm:7.29.0, undici@npm:^7.11.0, undici@npm:^7.27.2":
   version: 7.29.0
   resolution: "undici@npm:7.29.0"
   checksum: 10/ca73639071bdcbc41e57be1800847fa18f86f8fbf7a5641ff9899f7bbb6f5cecdd593e225f5fd94e31703dcbfaea4a722a3b81cab90c5c4e2b406aec1ae55732
@@ -14291,7 +14466,33 @@ __metadata:
   languageName: node
   linkType: hard
 
-"wrangler@npm:4.115.0, wrangler@npm:^4.114.0":
+"workerd@npm:1.20260831.1":
+  version: 1.20260831.1
+  resolution: "workerd@npm:1.20260831.1"
+  dependencies:
+    "@cloudflare/workerd-darwin-64": "npm:1.20260831.1"
+    "@cloudflare/workerd-darwin-arm64": "npm:1.20260831.1"
+    "@cloudflare/workerd-linux-64": "npm:1.20260831.1"
+    "@cloudflare/workerd-linux-arm64": "npm:1.20260831.1"
+    "@cloudflare/workerd-windows-64": "npm:1.20260831.1"
+  dependenciesMeta:
+    "@cloudflare/workerd-darwin-64":
+      optional: true
+    "@cloudflare/workerd-darwin-arm64":
+      optional: true
+    "@cloudflare/workerd-linux-64":
+      optional: true
+    "@cloudflare/workerd-linux-arm64":
+      optional: true
+    "@cloudflare/workerd-windows-64":
+      optional: true
+  bin:
+    workerd: bin/workerd
+  checksum: 10/ffd88b44aa8947d1c9e69324406119f528753e6ef61f4656e1af31336abe0c84e4acf22423539ac084a0eb657c78c802bb9140f5572b8f91ce8c2e6574b8be48
+  languageName: node
+  linkType: hard
+
+"wrangler@npm:4.115.0":
   version: 4.115.0
   resolution: "wrangler@npm:4.115.0"
   dependencies:
@@ -14317,6 +14518,35 @@ __metadata:
     wrangler: bin/wrangler.js
     wrangler2: bin/wrangler.js
   checksum: 10/b16a88e353501e4c30e19d9cc48bd98a4dec0502e17558a0387f72eeee29416d90380331f0eebd6125ffe3e903c9ae33bc52b4c6573adf84a9a9a6f85cddf268
+  languageName: node
+  linkType: hard
+
+"wrangler@npm:^4.128.0":
+  version: 4.128.0
+  resolution: "wrangler@npm:4.128.0"
+  dependencies:
+    "@cloudflare/kv-asset-handler": "npm:0.5.0"
+    "@cloudflare/unenv-preset": "npm:2.16.1"
+    blake3-wasm: "npm:2.1.5"
+    esbuild: "npm:0.28.1"
+    fsevents: "npm:2.3.3"
+    miniflare: "npm:5.20260831.0-alpha"
+    path-to-regexp: "npm:6.3.0"
+    unenv: "npm:2.0.0-rc.24"
+    workerd: "npm:1.20260831.1"
+  peerDependencies:
+    "@cloudflare/workers-types": ^5.20260831.1
+  dependenciesMeta:
+    fsevents:
+      optional: true
+  peerDependenciesMeta:
+    "@cloudflare/workers-types":
+      optional: true
+  bin:
+    cf-wrangler: bin/cf-wrangler.js
+    wrangler: bin/wrangler.js
+    wrangler2: bin/wrangler.js
+  checksum: 10/ad0c93137e3313fdc2204b15d3a065777a7943572e1a98117bf2ef24e158b2d523655d84c313fc60ac0945bf29c882909b2350ebf1dc542bf1fa7a4add04f93d
   languageName: node
   linkType: hard
 
@@ -14563,6 +14793,13 @@ __metadata:
   version: 4.4.3
   resolution: "zod@npm:4.4.3"
   checksum: 10/804b9a42aa8f35f2b3c5a8dff906291cb749115f83ee2afe3576d70b5b5c53c965365c7f4967690647a9c54af9838ff232a85ff9577a0a36c44b68bc6cdefe36
+  languageName: node
+  linkType: hard
+
+"zod@npm:^4.2.0":
+  version: 4.6.7
+  resolution: "zod@npm:4.6.7"
+  checksum: 10/3ca8b8d6bb401538e59504c543db629ea7beaa775e504c3f22269b406fdffbf1431c856d59a597bf66d8487e4d2be12b03a55d76fc2c63d9f046eae1ca173bca
   languageName: node
   linkType: hard
 

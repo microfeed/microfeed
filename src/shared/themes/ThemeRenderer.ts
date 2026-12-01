@@ -5,6 +5,7 @@ import type {
   ThemeBundleV1,
   ThemeContext,
   ThemeManifestV1,
+  ThemePreviewFixture,
 } from "./ThemeContract";
 import {THEME_FILE_KEYS} from "./ThemeContract";
 
@@ -33,7 +34,7 @@ export function themeContext(
 
 export function parseThemeBundle(bundle: ThemeBundleV1): void {
   for (const key of THEME_FILE_KEYS) {
-    Mustache.parse(bundle[key]);
+    Mustache.parse(bundle[key] ?? "");
   }
 }
 
@@ -49,18 +50,23 @@ export function renderThemeSlot(
   slot: Exclude<keyof ThemeBundleV1, "assets">,
   context: Record<string, unknown>,
 ): string {
-  return renderThemeTemplate(bundle[slot], context);
+  return renderThemeTemplate(bundle[slot] ?? "", context);
 }
 
 export function canonicalThemePackage(
   manifest: ThemeManifestV1,
   bundle: ThemeBundleV1,
+  previewFixture?: ThemePreviewFixture | null,
 ): string {
   const orderedBundle = Object.fromEntries(Object.entries({
     ...bundle,
     assets: bundle.assets.map(({key: _key, ...asset}) => asset),
   }).sort(([left], [right]) => left.localeCompare(right)));
-  return JSON.stringify({manifest, bundle: orderedBundle});
+  return JSON.stringify({
+    manifest,
+    bundle: orderedBundle,
+    ...(previewFixture ? {previewFixture} : {}),
+  });
 }
 
 export async function sha256Hex(value: string | Uint8Array): Promise<string> {

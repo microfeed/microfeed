@@ -6,7 +6,9 @@ description: Learn where to publish content, edit channel details, configure set
 The Admin dashboard is the private control room for one microfeed channel. Its
 left navigation stays consistent while the main panel changes for each task.
 
-![The microfeed dashboard home page with public feed links and a completed setup checklist](/images/screenshots/2-dashboard-1-home.png)
+<img width="3400" height="2358" alt="Screenshot 2026-11-23 at 4 18 22 PM" src="https://github.com/user-attachments/assets/5e88430a-0da1-46c7-a5e3-996022311dea" />
+
+
 
 ## Main areas
 
@@ -22,6 +24,22 @@ categories, language, and description.
 **API** opens a dedicated area for availability, API keys, an interactive
 browser explorer, and public API documentation formats.
 
+**MCP Server** enables OAuth access for compatible AI apps and provides your
+site's `/mcp/` connection URL. It has its own switch and requires built-in
+administrator sign-in. Follow [Connect an AI app with MCP](/automation/mcp/)
+to approve read and write access and try an unpublished draft.
+
+**Webhooks** opens Overview, Endpoints, Event explorer, and Deliveries. It shows
+whether infrastructure was never provisioned, is enabled, or is disabled with
+its Queue preserved. It summarizes configured endpoints, daily
+delivery usage, Queue operations, and failures. Endpoints manages destination
+URLs, subscriptions, status, and signing secrets. Event explorer previews exact
+payloads and sends signed tests. Deliveries shows attempts, response
+diagnostics, suppression reasons, and redelivery controls. Start with
+[Webhooks and integrations](/webhooks/) before connecting an endpoint, and use
+[webhook operations](/webhooks/operations/) for retries, budgets, recovery, and
+cost accounting.
+
 **Settings** manages website themes and shared code, tracking URLs, subscribe
 methods, site access, media storage, feed ordering, and favicon. It does not
 contain the **Edit channel** form. See [Themes and website code](/dashboard/themes/)
@@ -35,8 +53,8 @@ Mac or <kbd>Ctrl</kbd>+<kbd>K</kbd> elsewhere. The dialog first shows the five
 most recently updated items; type at least two characters to search titles.
 [**Account settings**](/manage/domains-and-access/#change-your-built-in-login)
 in the user menu manages login identity, passkeys, dashboard sessions, and
-microfeed CLI computer connections. On small screens, the menu button opens
-the sidebar as a drawer.
+MCP app grants and microfeed CLI computer connections. On small screens, the
+menu button opens the sidebar as a drawer.
 
 ## Light and dark dashboard themes
 

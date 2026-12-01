@@ -187,6 +187,43 @@ describe("API access decisions", () => {
     }))).toBe("invalid");
   });
 
+  it("enforces least-privilege scopes for named API keys", async () => {
+    await updateApiAccessSettings(env.FEED_DB, {
+      enabled: true,
+      publicDocsEnabled: false,
+    });
+    const reader = await createApiKey(env.FEED_DB, {
+      name: "Read-only automation",
+      scopes: ["content:read"],
+    });
+    const writer = await createApiKey(env.FEED_DB, {
+      name: "Write-only automation",
+      scopes: ["content:write"],
+    });
+    expect(await decideApiRequest(
+      env.FEED_DB,
+      new Request(`${ORIGIN}${API_BASE_PATH}items/`, {
+        headers: {authorization: `Bearer ${reader.apiKey}`},
+        method: "POST",
+      }),
+      `${API_BASE_PATH}items/`,
+    )).toBe("insufficient-scope");
+    expect(await decideApiRequest(
+      env.FEED_DB,
+      request(`${API_BASE_PATH}feed/`, {
+        authorization: `Bearer ${writer.apiKey}`,
+      }),
+      `${API_BASE_PATH}feed/`,
+    )).toBe("insufficient-scope");
+    expect(await decideApiRequest(
+      env.FEED_DB,
+      request(`${API_BASE_PATH}feed/`, {
+        authorization: `Bearer ${reader.apiKey}`,
+      }),
+      `${API_BASE_PATH}feed/`,
+    )).toBe("allow-integration");
+  });
+
   it("never authenticates against the rollback JSON", async () => {
     await env.FEED_DB.prepare(
       "INSERT INTO settings (category, data) VALUES ('apiSettings', ?)",
@@ -272,6 +309,18 @@ describe("API access decisions", () => {
       kind: "integration",
       legacy: false,
     });
+    expect(apiPathDetails(`${API_BASE_PATH}pages/page-id/`)).toEqual({
+      canonicalPath: `${API_BASE_PATH}pages/page-id/`,
+      kind: "integration",
+      legacy: false,
+    });
+    expect(apiPathDetails(`${API_BASE_PATH}site-files/file-id/publish/`))
+      .toEqual({
+        canonicalPath: `${API_BASE_PATH}site-files/file-id/publish/`,
+        kind: "integration",
+        legacy: false,
+      });
+    expect(apiPathDetails("/api/pages/page-id/")).toBeNull();
     expect(apiPathDetails("/api/search/")).toBeNull();
     expect(apiPathDetails("/api/items/item-id/")).toEqual({
       canonicalPath: `${API_BASE_PATH}items/item-id/`,

@@ -2,12 +2,15 @@ import {afterEach, describe, expect, it, vi} from "vitest";
 
 import Theme from "@/server/themes/Theme";
 import {themeAssetBaseUrl} from "@/server/themes/ThemeAssets";
-import {CLASSIC_THEME_BUNDLE} from "@/server/themes/BundledThemes";
+import {
+  BUNDLED_DEFAULT_THEME_BUNDLE,
+} from "@/server/themes/BundledThemes";
 import type {
   StoredThemeVersion,
   ThemeBundleV1,
   ThemeManifestV1,
 } from "@/shared/themes/ThemeContract";
+import {tagDirectoryContext} from "@/shared/themes/ThemeTags";
 
 const manifest: ThemeManifestV1 = {
   assets: [],
@@ -56,6 +59,7 @@ function stored(overrides: Partial<StoredThemeVersion> = {}): StoredThemeVersion
     sourceUrl: null,
     version: manifest.version,
     ...overrides,
+    previewFixture: overrides.previewFixture ?? null,
   };
 }
 
@@ -79,6 +83,27 @@ afterEach(() => {
 });
 
 describe("production theme selection", () => {
+  it("uses the installed feed and safe default directory when optional slots are absent", () => {
+    const tags = tagDirectoryContext([], "https://example.test/tags/");
+    const theme = new Theme(feed, settings, null, stored(), "", {tags});
+    expect(theme.getWebTag().html).toBe("installed Feed title test.installed");
+    expect(theme.getWebTags().html).toContain("No tags yet.");
+    expect(theme.getWebTags().html).not.toContain("installed Feed title");
+  });
+
+  it("uses declared tag slots, preserves the common shell, and honors intentional empty templates", () => {
+    const custom = stored({
+      manifest: {...manifest, files: {...manifest.files, webTag: "tag.mustache", webTags: "tags.mustache"}},
+      bundle: {...bundle, webTag: "tag {{_microfeed.tag.name}}", webTags: "directory {{tags.title}}"},
+    });
+    const theme = new Theme({...feed, _microfeed: {tag: {name: "World"}}}, settings, null, custom, "", {tags: tagDirectoryContext([], "/tags/")});
+    expect(theme.getWebTag().html).toBe("tag World");
+    expect(theme.getWebTags().html).toBe("directory Tags");
+    expect(theme.getWebBodyStart().html).toBe("installed-start");
+    expect(new Theme(feed, settings, null, {...custom, bundle: {...custom.bundle, webTag: "", webTags: ""}}).getWebTag().html).toBe("");
+    expect(new Theme(feed, settings, null, {...custom, bundle: {...custom.bundle, webTag: "", webTags: ""}}).getWebTags().html).toBe("");
+  });
+
   it("renders current_year in every installed Mustache template", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2027-01-01T00:00:00.000Z"));
@@ -118,12 +143,49 @@ describe("production theme selection", () => {
     );
   });
 
+  it("uses the R2 custom domain for stored immutable theme asset keys", () => {
+    expect(themeAssetBaseUrl(
+      {DEPLOYMENT_ENVIRONMENT: "production"},
+      "https://www.example.test/",
+      "owner-id",
+      [{
+        contentType: "image/png",
+        key: "production/themes/owner-id/assets/images/logo.png",
+        path: "assets/images/logo.png",
+        sha256: "a".repeat(64),
+        size: 10,
+      }],
+      "https://media-cdn.example.test/",
+    )).toBe(
+      "https://media-cdn.example.test/production/themes/owner-id/assets/",
+    );
+  });
+
+  it("uses the R2 custom domain for the generated theme asset path", () => {
+    expect(themeAssetBaseUrl(
+      {DEPLOYMENT_ENVIRONMENT: "production"},
+      "https://www.example.test/",
+      "owner-id",
+      [],
+      "https://media-cdn.example.test/",
+    )).toBe(
+      "https://media-cdn.example.test/production/themes/owner-id/assets/",
+    );
+  });
+
   it("selects a valid active D1 theme", () => {
     const theme = new Theme(feed, settings, null, stored());
     expect(theme.getWebFeed().html).toBe("installed Feed title test.installed");
     expect(theme.getWebItem(feed.items[0]!).html).toBe(
       "installed Item one / Item one",
     );
+  });
+
+  it("keeps stored legacy descriptions up to 500 characters compatible", () => {
+    const theme = new Theme(feed, settings, null, stored({
+      manifest: {...manifest, description: "x".repeat(500)},
+    }));
+    expect(theme.getWebFeed().html).toBe("installed Feed title test.installed");
   });
 
   it("keeps shared custom code wrapped around installed themes", () => {
@@ -133,24 +195,25 @@ describe("production theme selection", () => {
 
   it("does not select retained legacy theme data after migration", () => {
     const theme = new Theme(feed, settings);
-    expect(theme.getWebFeedTmpl()).toBe(CLASSIC_THEME_BUNDLE.webFeed);
-    expect(theme.name()).toBe("classic");
+    expect(theme.getWebFeedTmpl()).toBe(BUNDLED_DEFAULT_THEME_BUNDLE.webFeed);
+    expect(theme.name()).toBe("default");
+    expect(theme.supportsPagesAndSearch()).toBe(true);
   });
 
   it("falls back safely when the active row is malformed or incompatible", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const malformed = stored({bundle: {...bundle, webFeed: "{{#broken}}"}});
     expect(new Theme(feed, settings, null, malformed).getWebFeedTmpl()).toBe(
-      CLASSIC_THEME_BUNDLE.webFeed,
+      BUNDLED_DEFAULT_THEME_BUNDLE.webFeed,
     );
     const incompatible = stored({
       manifest: {...manifest, microfeed: ">=99.0.0"},
     });
     expect(new Theme(feed, settings, null, incompatible).getWebFeedTmpl()).toBe(
-      CLASSIC_THEME_BUNDLE.webFeed,
+      BUNDLED_DEFAULT_THEME_BUNDLE.webFeed,
     );
     expect(new Theme(feed, settings, "shared", incompatible).getWebHeader().html)
-      .toBe("shared microfeed.classic");
+      .toBe("shared microfeed.default");
     expect(error).toHaveBeenCalledTimes(2);
     error.mockRestore();
   });

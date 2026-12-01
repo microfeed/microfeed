@@ -1,3 +1,5 @@
+import {itemUrl as resolvedItemUrl} from "@/shared/ItemUrls";
+import {tagUrls} from "@/shared/Tags";
 import {
   fuzzyTitleMatches,
   itemSearchFtsQuery,
@@ -5,16 +7,19 @@ import {
   normalizedSearchTokens,
   parseItemSearchQuery,
   type ItemSearchField,
+  type ItemSearchClause,
   type ItemSearchStatus,
 } from "@/shared/ItemSearch";
+import {CHARACTER_SEARCH_REVISION, characterSearchPhrase, characterSearchTokens, usesCharacterSearch} from "@/shared/CharacterSearch";
+import {characterHighlights} from "./character-highlights";
 import {
   ITEM_STATUSES_DICT,
   ITEM_STATUSES_STRINGS_DICT,
   STATUSES,
 } from "@/shared/Constants";
 import {API_BASE_PATH} from "@/shared/ApiVersion";
+import {DEFAULT_NOT_FOUND_PAGE_SLUG, publicPageUrl} from "@/shared/Pages";
 import {
-  PUBLIC_URLS,
   urlJoin,
   urlJoinWithRelative,
 } from "@/shared/StringUtils";
@@ -24,29 +29,58 @@ const HIGHLIGHT_START = "\u0001";
 const HIGHLIGHT_END = "\u0002";
 const FUZZY_CANDIDATE_LIMIT = 250;
 
+export type SearchContentType = "item" | "page" | "tag";
+
 export interface SearchHighlightSegment {
   matched: boolean;
   text: string;
 }
 
-export interface ItemSearchResult {
+interface BaseSearchResult {
   api_url: string;
   content_text: string;
   date_modified: string;
   date_modified_ms: number;
-  date_published: string;
-  date_published_ms: number;
+  date_published?: string;
+  date_published_ms?: number;
   highlights: {
     content_text: SearchHighlightSegment[];
     title: SearchHighlightSegment[];
   };
   id: string;
-  image?: string;
   match_type: "exact" | "fuzzy";
   relevance_score: number;
   status: ItemSearchStatus;
   title: string;
+  type: SearchContentType;
   web_url: string;
+}
+
+export interface ItemSearchResult extends BaseSearchResult {
+  attachment_url?: string;
+  date_published: string;
+  date_published_ms: number;
+  image?: string;
+  item_url?: string;
+  type: "item";
+}
+
+export interface PageSearchResult extends BaseSearchResult {
+  is_not_found_page: false;
+  meta_description?: string;
+  navigation_label: string;
+  navigation_order: number;
+  show_in_navigation: boolean;
+  slug: string;
+  type: "page";
+}
+
+export interface TagSearchResult extends BaseSearchResult { slug: string; type: "tag"; }
+export type ContentSearchResult = ItemSearchResult | PageSearchResult | TagSearchResult;
+
+export interface ContentSearchResponse {
+  items: ContentSearchResult[];
+  next_cursor?: string;
 }
 
 export interface ItemSearchResponse {
@@ -63,25 +97,36 @@ export interface ItemSearchOptions {
   publicBucketUrl?: string;
   query: string;
   statuses: ItemSearchStatus[];
+  types?: SearchContentType[];
 }
 
 interface SearchCursor {
   fingerprint: string;
   id: string;
   phase: "exact" | "fuzzy";
-  publishedAt: string;
   rank: number;
-  version: 1;
+  sortAt: string;
+  type: SearchContentType;
+  version: 3;
 }
 
 interface SearchRow extends Record<string, unknown> {
+  attachment_url: string | null;
   content_text: string;
+  content_type: SearchContentType;
   highlighted_content: string;
   highlighted_title: string;
   id: string;
   image: string | null;
+  item_url: string | null;
+  meta_description: string | null;
+  navigation_label: string;
+  navigation_order: number;
   pub_date: string;
   search_rank: number;
+  show_in_navigation: number;
+  slug: string;
+  sort_at: string;
   status: number;
   title: string;
   updated_at: string;
@@ -121,6 +166,7 @@ async function searchFingerprint(options: ItemSearchOptions): Promise<string> {
     fields: [...options.fields].sort(),
     query: options.query,
     statuses: [...options.statuses].sort(),
+    types: [...(options.types ?? ["item"])].sort(),
   });
   const digest = await crypto.subtle.digest(
     "SHA-256",
@@ -145,11 +191,12 @@ function decodeSearchCursor(
   try {
     const cursor = JSON.parse(decoded) as Partial<SearchCursor>;
     if (
-      cursor.version !== 1 || cursor.fingerprint !== fingerprint ||
+      cursor.version !== 3 || cursor.fingerprint !== fingerprint ||
       (cursor.phase !== "exact" && cursor.phase !== "fuzzy") ||
+      (cursor.type !== "item" && cursor.type !== "page" && cursor.type !== "tag") ||
       typeof cursor.rank !== "number" || !Number.isFinite(cursor.rank) ||
-      typeof cursor.publishedAt !== "string" ||
-      !Number.isFinite(Date.parse(cursor.publishedAt)) ||
+      typeof cursor.sortAt !== "string" ||
+      !Number.isFinite(Date.parse(cursor.sortAt)) ||
       typeof cursor.id !== "string" || !cursor.id
     ) {
       throw new Error("invalid");
@@ -206,26 +253,40 @@ function statusName(value: number): ItemSearchStatus {
     : "unpublished";
 }
 
+function optionalDate(value: string): {iso: string; milliseconds: number} | null {
+  const milliseconds = rfc3399ToMs(value);
+  return Number.isFinite(milliseconds)
+    ? {iso: msToRFC3339(milliseconds), milliseconds}
+    : null;
+}
+
 function resultFromRow(
   row: SearchRow,
   request: Request,
   publicBucketUrl: string | undefined,
   matchType: "exact" | "fuzzy",
   titleSegments?: SearchHighlightSegment[],
-): ItemSearchResult {
+): ContentSearchResult {
   const baseUrl = new URL(request.url).origin;
-  const image = row.image
-    ? urlJoinWithRelative(publicBucketUrl ?? "/media/", row.image, baseUrl)
-    : undefined;
-  const modifiedAtMs = rfc3399ToMs(row.updated_at);
-  const publishedAtMs = rfc3399ToMs(row.pub_date);
-  return {
-    api_url: urlJoin(baseUrl, `${API_BASE_PATH}items/${row.id}/`),
+  const modified = optionalDate(row.updated_at) ?? {
+    iso: new Date(0).toISOString(),
+    milliseconds: 0,
+  };
+  const published = optionalDate(row.pub_date);
+  const common: BaseSearchResult = {
+    api_url: urlJoin(
+      baseUrl,
+      `${API_BASE_PATH}${row.content_type === "tag" ? "tags/by-id" : row.content_type === "item" ? "items" : "pages"}/${row.id}/`,
+    ),
     content_text: row.content_text,
-    date_modified: msToRFC3339(modifiedAtMs),
-    date_modified_ms: modifiedAtMs,
-    date_published: msToRFC3339(publishedAtMs),
-    date_published_ms: publishedAtMs,
+    date_modified: modified.iso,
+    date_modified_ms: modified.milliseconds,
+    ...(published && row.content_type !== "tag"
+      ? {
+          date_published: published.iso,
+          date_published_ms: published.milliseconds,
+        }
+      : {}),
     highlights: {
       content_text: matchType === "exact"
         ? segmentsFromMarked(row.highlighted_content)
@@ -233,47 +294,116 @@ function resultFromRow(
       title: titleSegments ?? segmentsFromMarked(row.highlighted_title),
     },
     id: row.id,
-    ...(image ? {image} : {}),
     match_type: matchType,
     relevance_score: Number(Math.max(0, -row.search_rank).toPrecision(8)),
     status: statusName(row.status),
     title: row.title,
-    web_url: PUBLIC_URLS.webItem(row.id, row.title, baseUrl),
+    type: row.content_type,
+    web_url: row.content_type === "item"
+      ? resolvedItemUrl({id: row.id, title: row.title, publicPath: row.public_path as string | undefined}, baseUrl)
+      : row.content_type === "tag" ? tagUrls(row.slug, baseUrl).url : publicPageUrl(row.slug, baseUrl),
+  };
+  if (row.content_type === "tag") return {...common, slug: row.slug, type: "tag"};
+  if (row.content_type === "page") {
+    return {
+      ...common,
+      is_not_found_page: false,
+      ...(row.meta_description
+        ? {meta_description: row.meta_description}
+        : {}),
+      navigation_label: row.navigation_label,
+      navigation_order: row.navigation_order,
+      show_in_navigation: Boolean(row.show_in_navigation),
+      slug: row.slug,
+      type: "page",
+    };
+  }
+  const image = row.image
+    ? urlJoinWithRelative(publicBucketUrl ?? "/media/", row.image, baseUrl)
+    : undefined;
+  const itemUrl = row.item_url
+    ? urlJoinWithRelative(baseUrl, row.item_url, baseUrl)
+    : undefined;
+  const attachmentUrl = row.attachment_url
+    ? urlJoinWithRelative(
+        publicBucketUrl ?? "/media/",
+        row.attachment_url,
+        baseUrl,
+      )
+    : undefined;
+  const itemPublished = published ?? {
+    iso: new Date(0).toISOString(),
+    milliseconds: 0,
+  };
+  return {
+    ...common,
+    ...(attachmentUrl ? {attachment_url: attachmentUrl} : {}),
+    date_published: itemPublished.iso,
+    date_published_ms: itemPublished.milliseconds,
+    ...(image ? {image} : {}),
+    ...(itemUrl ? {item_url: itemUrl} : {}),
+    type: "item",
   };
 }
 
 function parsedRows(rows: Array<Record<string, unknown>>): SearchRow[] {
   return rows.map((row) => ({
+    attachment_url: typeof row.attachment_url === "string"
+      ? row.attachment_url
+      : null,
     content_text: String(row.content_text ?? ""),
+    content_type: row.content_type === "tag" ? "tag" : row.content_type === "page" ? "page" : "item",
     highlighted_content: String(row.highlighted_content ?? ""),
     highlighted_title: String(row.highlighted_title ?? row.title ?? ""),
     id: String(row.id ?? ""),
     image: typeof row.image === "string" ? row.image : null,
+    item_url: typeof row.item_url === "string" ? row.item_url : null,
+    meta_description: typeof row.meta_description === "string"
+      ? row.meta_description
+      : null,
+    navigation_label: String(row.navigation_label ?? ""),
+    navigation_order: Number(row.navigation_order ?? 0),
     pub_date: String(row.pub_date ?? ""),
     search_rank: Number(row.search_rank),
+    show_in_navigation: Number(row.show_in_navigation ?? 0),
+    slug: String(row.slug ?? ""),
+    sort_at: String(row.sort_at ?? row.updated_at ?? ""),
     status: Number(row.status),
     title: String(row.title ?? ""),
     updated_at: String(row.updated_at ?? ""),
   }));
 }
 
-function itemFilters(options: ItemSearchOptions): {
+function contentFilters(options: ItemSearchOptions): {
   bindings: unknown[];
   sql: string;
 } {
   const statusValues = options.statuses.map((status) =>
     ITEM_STATUSES_STRINGS_DICT[status]
   );
+  const types = [...new Set(options.types ?? ["item"])]
+    .filter((type): type is SearchContentType =>
+      type === "item" || type === "page" || type === "tag"
+    );
+  if (types.length === 0) {
+    throw new ItemSearchRequestError("Select at least one search type.");
+  }
   const clauses = [
-    `i.status IN (${statusValues.map(() => "?").join(", ")})`,
+    `(d.content_type = 'tag' OR d.status IN (${statusValues.map(() => "?").join(", ")}))`,
+    `d.content_type IN (${types.map(() => "?").join(", ")})`,
+    "NOT (d.content_type = 'page' AND p.slug = ? COLLATE NOCASE)",
   ];
-  const bindings: unknown[] = [...statusValues];
+  const bindings: unknown[] = [
+    ...statusValues,
+    ...types,
+    DEFAULT_NOT_FOUND_PAGE_SLUG,
+  ];
   if (options.datePublishedMsGt !== undefined) {
-    clauses.push("i.pub_date > ?");
+    clauses.push("(d.content_type = 'tag' OR d.published_at > ?)");
     bindings.push(msToRFC3339(options.datePublishedMsGt));
   }
   if (options.datePublishedMsLt !== undefined) {
-    clauses.push("i.pub_date < ?");
+    clauses.push("(d.content_type = 'tag' OR d.published_at < ?)");
     bindings.push(msToRFC3339(options.datePublishedMsLt));
   }
   return {bindings, sql: clauses.join(" AND ")};
@@ -284,19 +414,26 @@ function cursorFilter(
   rankExpression: string,
 ): {bindings: unknown[]; sql: string} {
   if (!cursor) return {bindings: [], sql: ""};
+  const sortAt = "COALESCE(d.published_at, d.updated_at)";
   return {
     bindings: [
       cursor.rank,
       cursor.rank,
-      cursor.publishedAt,
+      cursor.sortAt,
       cursor.rank,
-      cursor.publishedAt,
+      cursor.sortAt,
+      cursor.type,
+      cursor.rank,
+      cursor.sortAt,
+      cursor.type,
       cursor.id,
     ],
     sql: " AND (" +
       `${rankExpression} > ? OR (` +
-      `${rankExpression} = ? AND i.pub_date < ?) OR (` +
-      `${rankExpression} = ? AND i.pub_date = ? AND i.id > ?))`,
+      `${rankExpression} = ? AND ${sortAt} < ?) OR (` +
+      `${rankExpression} = ? AND ${sortAt} = ? AND d.content_type > ?) OR (` +
+      `${rankExpression} = ? AND ${sortAt} = ? AND d.content_type = ? ` +
+      "AND d.content_id > ?))",
   };
 }
 
@@ -309,18 +446,38 @@ function cursorForRow(
     fingerprint,
     id: row.id,
     phase,
-    publishedAt: row.pub_date,
     rank: row.search_rank,
-    version: 1,
+    sortAt: row.sort_at,
+    type: row.content_type,
+    version: 3,
   };
 }
 
 async function searchReady(database: D1Database): Promise<boolean> {
   const row = await database.prepare(
-    "SELECT ready FROM item_search_metadata WHERE id = 1",
+    "SELECT ready FROM site_search_metadata WHERE id = 1",
   ).first<{ready: number}>();
   return row?.ready === 1;
 }
+
+const SEARCH_SELECT = `
+  i.public_path,
+  d.content_id AS id,
+  d.content_type,
+  d.status,
+  d.title,
+  d.content_text,
+  COALESCE(d.published_at, '') AS pub_date,
+  d.updated_at,
+  COALESCE(d.published_at, d.updated_at) AS sort_at,
+  d.image,
+  json_extract(i.data, '$.link') AS item_url,
+  json_extract(i.data, '$.mediaFile.url') AS attachment_url,
+  COALESCE(p.slug, d.slug, '') AS slug,
+  p.meta_description,
+  COALESCE(p.show_in_navigation, 0) AS show_in_navigation,
+  COALESCE(p.navigation_label, '') AS navigation_label,
+  COALESCE(p.navigation_order, 0) AS navigation_order`;
 
 async function exactRows(
   database: D1Database,
@@ -329,26 +486,24 @@ async function exactRows(
   cursor: SearchCursor | undefined,
   limit: number,
 ): Promise<SearchRow[]> {
-  const filters = itemFilters(options);
-  const rank = "bm25(item_search_exact, 0.0, 5.0, 1.0)";
+  const filters = contentFilters(options);
+  const rank = "bm25(site_search_exact, 0.0, 0.0, 5.0, 1.0)";
   const after = cursorFilter(cursor, rank);
   const sql = `
     SELECT
-      i.id,
-      i.status,
-      COALESCE(json_extract(i.data, '$.title'), '') AS title,
-      i.content_text,
-      i.pub_date,
-      i.updated_at,
-      json_extract(i.data, '$.image') AS image,
+      ${SEARCH_SELECT},
       ${rank} AS search_rank,
-      highlight(item_search_exact, 1, char(1), char(2)) AS highlighted_title,
-      snippet(item_search_exact, 2, char(1), char(2), ' … ', 24)
+      highlight(site_search_exact, 2, char(1), char(2)) AS highlighted_title,
+      snippet(site_search_exact, 3, char(1), char(2), ' … ', 24)
         AS highlighted_content
-    FROM item_search_exact
-    JOIN items i ON i.rowid = item_search_exact.rowid
-    WHERE item_search_exact MATCH ? AND ${filters.sql}${after.sql}
-    ORDER BY search_rank ASC, i.pub_date DESC, i.id ASC
+    FROM site_search_exact
+    JOIN site_search_documents d ON d.id = site_search_exact.rowid
+    LEFT JOIN items i
+      ON d.content_type = 'item' AND i.id = d.content_id
+    LEFT JOIN pages p
+      ON d.content_type = 'page' AND p.id = d.content_id
+    WHERE site_search_exact MATCH ? AND ${filters.sql}${after.sql}
+    ORDER BY search_rank ASC, sort_at DESC, d.content_type ASC, d.content_id ASC
     LIMIT ?
   `;
   const response = await database.prepare(sql).bind(
@@ -367,29 +522,28 @@ async function fuzzyRows(
   exactQuery: string,
   cursor: SearchCursor | undefined,
 ): Promise<SearchRow[]> {
-  const filters = itemFilters(options);
-  const rank = "bm25(item_search_title_trigram)";
+  const filters = contentFilters(options);
+  const rank = "bm25(site_search_title_trigram, 0.0, 0.0, 1.0)";
   const after = cursorFilter(cursor, rank);
   const sql = `
     SELECT
-      i.id,
-      i.status,
-      COALESCE(json_extract(i.data, '$.title'), '') AS title,
-      i.content_text,
-      i.pub_date,
-      i.updated_at,
-      json_extract(i.data, '$.image') AS image,
+      ${SEARCH_SELECT},
       ${rank} AS search_rank,
-      COALESCE(json_extract(i.data, '$.title'), '') AS highlighted_title,
+      d.title AS highlighted_title,
       '' AS highlighted_content
-    FROM item_search_title_trigram
-    JOIN items i ON i.rowid = item_search_title_trigram.rowid
-    WHERE item_search_title_trigram MATCH ?
-      AND item_search_title_trigram.rowid NOT IN (
-        SELECT rowid FROM item_search_exact WHERE item_search_exact MATCH ?
+    FROM site_search_title_trigram
+    JOIN site_search_documents d
+      ON d.id = site_search_title_trigram.rowid
+    LEFT JOIN items i
+      ON d.content_type = 'item' AND i.id = d.content_id
+    LEFT JOIN pages p
+      ON d.content_type = 'page' AND p.id = d.content_id
+    WHERE site_search_title_trigram MATCH ?
+      AND site_search_title_trigram.rowid NOT IN (
+        SELECT rowid FROM site_search_exact WHERE site_search_exact MATCH ?
       )
       AND ${filters.sql}${after.sql}
-    ORDER BY search_rank ASC, i.pub_date DESC, i.id ASC
+    ORDER BY search_rank ASC, sort_at DESC, d.content_type ASC, d.content_id ASC
     LIMIT ?
   `;
   const response = await database.prepare(sql).bind(
@@ -402,14 +556,101 @@ async function fuzzyRows(
   return parsedRows(response.results);
 }
 
-export async function searchItems(
+async function characterRows(
+  database: D1Database,
+  options: ItemSearchOptions,
+  clauses: ItemSearchClause[],
+  cursor: SearchCursor | undefined,
+): Promise<SearchRow[]> {
+  const pending = await database.prepare(
+    "SELECT 1 FROM site_search_character_state WHERE revision != ? LIMIT 1",
+  ).bind(CHARACTER_SEARCH_REVISION).first();
+  if (pending) throw new ItemSearchUnavailableError(
+    "Search is being prepared. Retry after deployment finishes.",
+  );
+  const literals = clauses.filter(usesCharacterSearch);
+  const words = clauses.filter((clause) => !usesCharacterSearch(clause));
+  const column = options.fields.length === 1
+    ? options.fields[0] === "title" ? "title:" : "content_text:"
+    : "";
+  const bindings: unknown[] = [];
+  // Each clause can match a different field or chunk. Materialize scores
+  // before grouping: FTS auxiliary functions cannot run in aggregate context.
+  const ctes = literals.map((clause, index) => {
+    bindings.push(column + characterSearchPhrase(clause));
+    // Encoded tokens contain only [g0-9a-f ] (never SQL punctuation). Applying
+    // the field boost outside BM25 prevents term-frequency saturation in a
+    // repetitive body from cancelling the title preference.
+    const boost = options.fields.includes("title")
+      ? `CASE WHEN instr(c.title, '${characterSearchTokens(clause.text)}') > 0 THEN 5.0 ELSE 1.0 END`
+      : "1.0";
+    return `raw${index} AS MATERIALIZED (
+      SELECT c.content_type, c.content_id,
+        bm25(site_search_bigram, 1.0, 1.0) * (${boost}) AS score
+      FROM site_search_bigram
+      JOIN site_search_character_chunks c ON c.id = site_search_bigram.rowid
+      WHERE site_search_bigram MATCH ?
+    ), matches${index} AS (
+      SELECT content_type, content_id, MIN(score) AS score FROM raw${index}
+      GROUP BY content_type, content_id
+    )`;
+  });
+  // Batch unions to stay within D1's compound SELECT limit, and group rather
+  // than joining once per clause to avoid SQLite's 64-table join limit.
+  let batches = literals.map((_, index) => `matches${index}`);
+  let batchNumber = 0;
+  while (batches.length > 5) {
+    const next: string[] = [];
+    for (let start = 0; start < batches.length; start += 5) {
+      const name = `batch${batchNumber++}`;
+      next.push(name);
+      ctes.push(`${name} AS MATERIALIZED (
+        ${batches.slice(start, start + 5).map((batch) =>
+          `SELECT * FROM ${batch}`).join(" UNION ALL ")}
+      )`);
+    }
+    batches = next;
+  }
+  ctes.push(`matches AS (
+    SELECT content_type, content_id, SUM(score) AS score FROM (
+      ${batches.map((name) => `SELECT * FROM ${name}`).join(" UNION ALL ")}
+    ) GROUP BY content_type, content_id HAVING COUNT(*) = ${literals.length}
+  )`);
+  const rank = "matches.score";
+  const filters = contentFilters(options);
+  const after = cursorFilter(cursor, `(${rank})`);
+  const wordQuery = words.length ? itemSearchFtsQuery(words, options.fields) : "";
+  if (wordQuery) bindings.push(wordQuery);
+  const sql = `WITH ${ctes.join(",\n")}
+    SELECT ${SEARCH_SELECT}, (${rank}) AS search_rank,
+      ${wordQuery ? "highlight(site_search_exact, 2, char(1), char(2))" : "d.title"} AS highlighted_title,
+      ${wordQuery ? "highlight(site_search_exact, 3, char(1), char(2))" : "d.content_text"} AS highlighted_content
+    FROM site_search_documents d
+    JOIN matches ON matches.content_type = d.content_type
+      AND matches.content_id = d.content_id
+    ${wordQuery ? "JOIN site_search_exact ON site_search_exact.rowid = d.id" : ""}
+    LEFT JOIN items i ON d.content_type = 'item' AND i.id = d.content_id
+    LEFT JOIN pages p ON d.content_type = 'page' AND p.id = d.content_id
+    WHERE ${wordQuery ? "site_search_exact MATCH ? AND " : ""}${filters.sql}${after.sql}
+    ORDER BY search_rank ASC, sort_at DESC, d.content_type ASC, d.content_id ASC
+    LIMIT ?`;
+  const response = await database.prepare(sql).bind(
+    ...bindings, ...filters.bindings, ...after.bindings, options.limit + 1,
+  ).all();
+  return parsedRows(response.results);
+}
+
+export async function searchContent(
   database: D1Database,
   request: Request,
   options: ItemSearchOptions,
-): Promise<ItemSearchResponse> {
+): Promise<ContentSearchResponse> {
+  if (options.query.length > 200) {
+    throw new ItemSearchRequestError("Use a search query of at most 200 characters.");
+  }
   if (!await searchReady(database)) {
     throw new ItemSearchUnavailableError(
-      "Item search is being prepared. Retry after deployment finishes.",
+      "Search is being prepared. Retry after deployment finishes.",
     );
   }
   if (
@@ -425,13 +666,36 @@ export async function searchItems(
   if (clauses.length === 0) {
     throw new ItemSearchRequestError("Search query has no searchable terms.");
   }
+  if (clauses.some(usesCharacterSearch)) {
+    const fingerprint = await searchFingerprint(options);
+    const cursor = decodeSearchCursor(options.nextCursor, fingerprint);
+    if (cursor?.phase === "fuzzy") throw new ItemSearchRequestError("Invalid next_cursor.");
+    const rows = await characterRows(database, options, clauses, cursor);
+    const page = rows.slice(0, options.limit);
+    const terms = clauses.filter(usesCharacterSearch).map((clause) => clause.text);
+    return {
+      items: page.map((row) => {
+        const result = resultFromRow(row, request, options.publicBucketUrl, "exact");
+        result.highlights = {
+          title: characterHighlights(row.highlighted_title,
+            options.fields.includes("title") ? terms : []),
+          content_text: characterHighlights(row.highlighted_content,
+            options.fields.includes("content") ? terms : [], true),
+        };
+        return result;
+      }),
+      ...(rows.length > options.limit ? {next_cursor: encodeSearchCursor(
+        cursorForRow(page.at(-1)!, fingerprint, "exact"),
+      )} : {}),
+    };
+  }
   const exactQuery = itemSearchFtsQuery(clauses, options.fields);
   const trigramQuery = options.fields.includes("title")
     ? itemSearchTrigramQuery(clauses)
     : null;
   const fingerprint = await searchFingerprint(options);
   const cursor = decodeSearchCursor(options.nextCursor, fingerprint);
-  const results: ItemSearchResult[] = [];
+  const results: ContentSearchResult[] = [];
 
   if (!cursor || cursor.phase === "exact") {
     const rows = await exactRows(
@@ -489,13 +753,14 @@ export async function searchItems(
     ));
     if (results.length === options.limit) break;
   }
+  const lastIndex = lastScanned ? scannable.indexOf(lastScanned) : -1;
   const hasUnscannedCandidates = Boolean(lastScanned) && (
-    candidates.length > scannable.indexOf(lastScanned!) + 1 ||
-    scannable.at(-1) !== lastScanned
+    candidates.length > lastIndex + 1 || scannable.at(-1) !== lastScanned
   );
   return {
     items: results,
-    ...(lastScanned && (hasUnscannedCandidates || candidates.length > FUZZY_CANDIDATE_LIMIT)
+    ...(lastScanned &&
+        (hasUnscannedCandidates || candidates.length > FUZZY_CANDIDATE_LIMIT)
       ? {
           next_cursor: encodeSearchCursor(cursorForRow(
             lastScanned,
@@ -507,6 +772,23 @@ export async function searchItems(
   };
 }
 
+export async function searchItems(
+  database: D1Database,
+  request: Request,
+  options: ItemSearchOptions,
+): Promise<ItemSearchResponse> {
+  const response = await searchContent(database, request, {
+    ...options,
+    types: ["item"],
+  });
+  return {
+    items: response.items.filter(
+      (item): item is ItemSearchResult => item.type === "item",
+    ),
+    ...(response.next_cursor ? {next_cursor: response.next_cursor} : {}),
+  };
+}
+
 export async function latestItems(
   database: D1Database,
   request: Request,
@@ -514,18 +796,26 @@ export async function latestItems(
 ): Promise<ItemSearchResult[]> {
   if (!await searchReady(database)) {
     throw new ItemSearchUnavailableError(
-      "Item search is being prepared. Retry after deployment finishes.",
+      "Search is being prepared. Retry after deployment finishes.",
     );
   }
   const response = await database.prepare(`
     SELECT
       id,
+      public_path,
+      'item' AS content_type,
       status,
       COALESCE(json_extract(data, '$.title'), '') AS title,
       content_text,
       pub_date,
       updated_at,
+      COALESCE(pub_date, updated_at) AS sort_at,
       json_extract(data, '$.image') AS image,
+      '' AS slug,
+      NULL AS meta_description,
+      0 AS show_in_navigation,
+      '' AS navigation_label,
+      0 AS navigation_order,
       0 AS search_rank,
       COALESCE(json_extract(data, '$.title'), '') AS highlighted_title,
       '' AS highlighted_content
@@ -536,5 +826,5 @@ export async function latestItems(
   `).bind(STATUSES.DELETED, limit).all();
   return parsedRows(response.results).map((row) =>
     resultFromRow(row, request, undefined, "exact")
-  );
+  ).filter((item): item is ItemSearchResult => item.type === "item");
 }

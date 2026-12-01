@@ -17,7 +17,7 @@ microfeed site or change an active theme:
 | Tool | Purpose |
 | --- | --- |
 | `theme-kit` from `@microfeed/theme-kit` | Develop and preview a theme package locally |
-| `yarn manage theme …` from a microfeed checkout | Export an instance theme; install, update, activate, or delete versions |
+| `npx @microfeed/cli manage theme …` | Export an instance theme; install, update, activate, or delete versions |
 | `microfeed` from `@microfeed/cli` | Publish and manage feed content through the public API |
 
 ## Requirements
@@ -29,18 +29,22 @@ microfeed site or change an active theme:
 
 ## Start a standalone theme repository
 
-Keep theme repositories outside the microfeed checkout so generated files are
-not accidentally committed to the application repository.
+Keep initialized and generic theme repositories in their own folders by
+default. When an exact installed version should stay in the same coding-agent
+workspace, choose an explicit export directory with
+`npx @microfeed/cli manage theme export --active ... --output <directory> --git`.
+Do not use `dist/themes/`; application builds may replace that disposable
+output.
 
 ### Start from your site’s current theme
 
 This is the recommended path when you already have a microfeed instance. Run
-the command from a microfeed checkout. It exports the effective active theme,
-declared assets, schemas, fixtures, local scripts, and agent skill, then starts
-an independent Git repository:
+the command from any folder. It exports the effective active theme,
+declared assets, schemas, fixtures, local scripts, agent skill, and Claude Code
+bridge, then starts an independent Git repository:
 
 ```console
-yarn manage theme init ~/microfeed-themes/my-theme \
+npx @microfeed/cli manage theme init ~/microfeed-themes/my-theme \
   --instance <instance-name>
 cd ~/microfeed-themes/my-theme
 yarn install
@@ -51,6 +55,27 @@ yarn preview
 
 You do not need to create `~/microfeed-themes/` first. The command creates
 missing parents and refuses to overwrite a non-empty destination.
+
+To preserve the active installed package ID and version instead of creating a
+new identity, export it to another standalone folder:
+
+```console
+npx @microfeed/cli manage theme export --active \
+  --instance <instance-name> \
+  --output ~/microfeed-themes/exported-theme \
+  --git \
+  --json
+cd ~/microfeed-themes/exported-theme
+yarn install
+yarn validate
+yarn test
+yarn preview
+```
+
+The export starts an independent Yarn project. It requests the compatible
+theme-kit major range and preapproves only the official
+`@microfeed/theme-kit` package, so Yarn's package-age gate continues to apply
+to every other dependency.
 
 ### Start from the generic starter
 
@@ -73,14 +98,17 @@ workspace from the microfeed repository into its own repository.
 
 ## How a theme works
 
-A theme is a directory with `microfeed-theme.json` and six required text files:
+A format v2 theme is a directory with `microfeed-theme.json` and eight required text files. Format v1 themes with the original six slots remain compatible:
 
 ```text
+CLAUDE.md
 README.md
 microfeed-theme.json
 THEME.md
 web-feed.mustache
 web-item.mustache
+web-page.mustache
+web-search.mustache
 web-header.mustache
 web-body-start.mustache
 web-body-end.mustache
@@ -88,6 +116,7 @@ rss-stylesheet.xsl
 assets/
 fixtures/
 .microfeed/schemas/
+.agents/skills/develop-microfeed-theme/
 ```
 
 The slots have distinct jobs:
@@ -96,6 +125,8 @@ The slots have distinct jobs:
 | --- | --- |
 | Web feed | The public feed index and pagination |
 | Web item | A single item page |
+| Web Page | A standalone public Page such as `/about/` |
+| Web search | The dedicated public Search page; microfeed owns the modal and typeahead behavior |
 | Web header | Shared `<head>` markup, styles, metadata, and optional scripts |
 | Web body start | Shared markup immediately after `<body>` |
 | Web body end | Shared markup immediately before `</body>` |
@@ -112,14 +143,21 @@ for compatibility.
 `THEME.md` is the package-local contract for a person or coding agent. The
 generated `develop-microfeed-theme` skill teaches agents to read the manifest
 and schemas, preserve build sources, validate every change, bump SemVer, and
-avoid activation or screenshots without explicit permission.
+avoid activation or screenshots without explicit permission. Its bundled
+`references/public-site.md` explains how to migrate an exported format v1
+theme, compose all eight format v2 slots, render Page navigation, connect and
+style the platform-owned search popup and Search page, and preview those
+features without duplicating microfeed's runtime behavior.
+
+Claude Code reads the generated `CLAUDE.md`, which directs it to the same
+canonical skill without duplicating the workflow under `.claude/skills/`.
 
 ## Where code and assets are stored
 
 Installation never runs repository build scripts. Build and commit every
 runtime file before installing a version.
 
-- The normalized manifest and six text slots are stored together in one
+- The normalized manifest and declared text slots are stored together in one
   immutable D1 theme row.
 - Small compiled CSS can be placed in `<style>` in `web-header.mustache`, and
   small compiled JavaScript can be placed in `<script>` in
@@ -171,10 +209,10 @@ R2. Use declared assets for larger, independently cacheable bundles. See the
    can never identify different content.
 7. Commit the source and generated runtime files, then push the standalone
    repository to GitHub.
-8. From a microfeed checkout, install the exact repository version as inactive:
+8. From any folder, install the exact repository version as inactive:
 
    ```console
-   yarn manage theme install https://github.com/owner/my-theme \
+   npx @microfeed/cli manage theme install https://github.com/owner/my-theme \
      --instance <instance-name>
    ```
 

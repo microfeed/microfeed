@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import {realpathSync} from "node:fs";
 import {cp, mkdir, readFile, readdir, writeFile} from "node:fs/promises";
 import {createServer} from "node:http";
 import path from "node:path";
@@ -9,15 +10,30 @@ import {parse} from "parse5";
 
 import packageMetadata from "../package.json";
 import {
+  publicSearchHtml,
+  type PublicSearchResult,
+} from "../../../src/shared/PublicSearch";
+import {
   renderThemeTemplate,
   themeContext,
 } from "../../../src/shared/themes/ThemeRenderer";
-import {themeContextSchema} from "../../../src/shared/themes/ThemeContract";
+import {
+  themeContextSchema,
+  type ThemeManifestV1,
+} from "../../../src/shared/themes/ThemeContract";
 import {themeRssPreviewDocument} from "../../../src/shared/themes/RssPreview";
+import {
+  manifestSearchItemDestination,
+  resolveThemeSearchItemUrl,
+} from "../../../src/shared/themes/ThemeSearch";
 import {ThemeValidationError} from "../../../src/shared/themes/ThemeValidation";
+import {previewTagNavigation, tagPreviewContexts, tagTemplate, tagsTemplate} from "../../../src/shared/themes/ThemeTags";
 import {BUILT_IN_FIXTURES} from "./fixtures";
 import {renderThemeKitHelp} from "./help";
-import {loadThemePackage} from "./package";
+import {
+  loadThemePackage,
+  type LoadedThemePackage,
+} from "./package";
 
 interface Arguments {options: Record<string, string | boolean>; positionals: string[]}
 
@@ -45,25 +61,191 @@ function output(value: unknown, json: boolean): void {
   process.stdout.write(json ? `${JSON.stringify(value)}\n` : `${String(value)}\n`);
 }
 
+function resolveInvocationPath(value: string): string {
+  return path.resolve(process.cwd(), value);
+}
+
 async function init(args: Arguments): Promise<void> {
-  const directory = path.resolve(args.positionals[0] ?? "microfeed-theme");
+  const directory = resolveInvocationPath(
+    args.positionals[0] ?? "microfeed-theme",
+  );
   await mkdir(directory, {recursive: true});
   const entries = await readdir(directory);
   if (entries.length > 0) throw new Error(`Refusing to scaffold into non-empty directory ${directory}.`);
   const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   await cp(path.join(packageRoot, "assets", "starter"), directory, {recursive: true});
+  await writeFile(path.join(directory, "yarn.lock"), "");
   output(`Created theme in ${directory}`, false);
 }
 
 async function validate(args: Arguments): Promise<void> {
-  const source = args.positionals[0] ?? ".";
+  const source = resolveInvocationPath(args.positionals[0] ?? ".");
   const theme = await loadThemePackage(source);
   output({assets: theme.assetFiles.length, ok: true, packageId: theme.manifest.packageId, version: theme.manifest.version}, args.options.json === true);
 }
 
-function contexts(fixture: Record<string, unknown>, packageId: string, version: string) {
-  const context = themeContext(fixture, {assetBaseUrl: "/assets/", packageId, version});
-  return {context, itemContext: {...context, item: (fixture.items as Array<Record<string, unknown>> | undefined)?.[0]}};
+function contexts(
+  fixture: Record<string, unknown>,
+  manifest: ThemeManifestV1,
+) {
+  const context = themeContext(fixture, {
+    assetBaseUrl: "/assets/",
+    packageId: manifest.packageId,
+    version: manifest.version,
+  });
+  context.tag_navigation ??= previewTagNavigation(context);
+  const items = context.items;
+  const previewPublishedAt = items
+    .map((item) => stringValue(item.date_published))
+    .find((value): value is string => value !== undefined) ??
+    new Date().toISOString();
+  const page = context.page ?? {
+    content_html: "<p>Standalone Page content.</p>",
+    content_text: "Standalone Page content.",
+    date_created: previewPublishedAt,
+    date_modified: previewPublishedAt,
+    date_published: previewPublishedAt,
+    id: "page-about",
+    is_not_found_page: false,
+    meta_description: "Learn more about this site.",
+    navigation_label: "About",
+    navigation_order: 10,
+    show_in_navigation: true,
+    slug: "about",
+    status: "published",
+    title: "About",
+    url: "https://example.test/about/",
+  };
+  const navigation_pages = context.navigation_pages?.length
+    ? context.navigation_pages
+    : [
+      page,
+      {
+        id: "page-contact",
+        navigation_label: "Contact",
+        navigation_order: 20,
+        slug: "contact",
+        title: "Contact",
+        url: "https://example.test/contact/",
+      },
+      {
+        id: "page-projects",
+        navigation_label: "Projects",
+        navigation_order: 30,
+        slug: "projects",
+        title: "Projects",
+        url: "https://example.test/projects/",
+      },
+    ];
+  const baseUrl = absoluteUrl(
+    recordValue(fixture._microfeed)?.base_url ?? fixture.home_page_url,
+    "https://example.test/",
+  ) ?? "https://example.test/";
+  const searchItemDestination = manifestSearchItemDestination(manifest);
+  const suppliedSearchResults: PublicSearchResult[] =
+    (context.search?.results ?? [])
+    .map((result) => ({
+      content_text: result.content_text,
+      date_published: result.date_published,
+      highlights: result.highlights,
+      id: result.id,
+      title: result.title,
+      type: result.type,
+      url: result.url,
+    }));
+  const previewResults: PublicSearchResult[] = suppliedSearchResults.length > 0
+    ? suppliedSearchResults
+    : items.slice(0, 5).map((item, index) => {
+      const id = stringValue(item.id) ?? `preview-item-${index + 1}`;
+      const microfeed = recordValue(item._microfeed);
+      const attachment = Array.isArray(item.attachments)
+        ? recordValue(item.attachments[0])
+        : undefined;
+      const webUrl = absoluteUrl(microfeed?.web_url, baseUrl) ??
+        new URL(`/i/${encodeURIComponent(id)}/`, baseUrl).toString();
+      return {
+        content_text: stringValue(item.content_text) ?? "Published item preview",
+        date_published: stringValue(item.date_published) ?? previewPublishedAt,
+        id,
+        title: stringValue(item.title) ?? `Preview item ${index + 1}`,
+        type: "item" as const,
+        url: resolveThemeSearchItemUrl(searchItemDestination, {
+          attachmentUrl: absoluteUrl(attachment?.url, baseUrl),
+          itemUrl: absoluteUrl(item.url, baseUrl),
+          webUrl,
+        }),
+      };
+    });
+  if (previewResults.length === 0) {
+    previewResults.push({
+      content_text: "This representative item shows how a search result is styled.",
+      date_published: previewPublishedAt,
+      id: "preview-item",
+      title: "Preview item",
+      type: "item",
+      url: new URL("/i/preview-item/", baseUrl).toString(),
+    });
+  }
+  if (suppliedSearchResults.length === 0) {
+    for (const navigationPage of navigation_pages) {
+      previewResults.push({
+        content_text: navigationPage.id === page.id
+          ? page.content_text
+          : `Representative content for the ${navigationPage.title} Page.`,
+        date_published: previewPublishedAt,
+        id: navigationPage.id,
+        title: navigationPage.title,
+        type: "page",
+        url: navigationPage.url,
+      });
+    }
+  }
+  const commonContext = {...context, navigation_pages};
+  return {
+    ...tagPreviewContexts(commonContext),
+    context: commonContext,
+    itemContext: {...context, navigation_pages, item: items[0]},
+    pageContext: {...context, navigation_pages, page},
+    previewResults,
+    searchContext: {
+      ...context,
+      navigation_pages,
+      search: {query: context.search?.query ?? "hello", results: previewResults},
+    },
+  };
+}
+
+export function standaloneThemePreviewDocument(
+  theme: LoadedThemePackage,
+  fixture: Record<string, unknown>,
+  view: string,
+): string {
+  const {
+    context,
+    itemContext,
+    pageContext,
+    previewResults,
+    searchContext,
+    tagContext,
+    tagsContext,
+  } = contexts(fixture, theme.manifest);
+  const templates = {
+    feed: [theme.bundle.webFeed, context],
+    item: [theme.bundle.webItem, itemContext],
+    page: [theme.bundle.webPage ?? theme.bundle.webFeed, pageContext],
+    search: [theme.bundle.webSearch ?? theme.bundle.webFeed, searchContext],
+    tag: [tagTemplate(theme.bundle), tagContext],
+    tags: [tagsTemplate(theme.bundle), tagsContext],
+  } as const;
+  const selected = templates[view as keyof typeof templates] ?? templates.feed;
+  const body = renderThemeTemplate(selected[0], selected[1]);
+  const shellContext = view === "tag"
+    ? {...context, _microfeed: tagContext._microfeed, tag_navigation: tagContext.tag_navigation, tags_active: true}
+    : view === "tags" ? tagsContext : context;
+  const publicSearch = theme.manifest.formatVersion === 2
+    ? publicSearchHtml({previewResults})
+    : "";
+  return `<!doctype html><html><head>${renderThemeTemplate(theme.bundle.webHeader, shellContext)}</head><body>${renderThemeTemplate(theme.bundle.webBodyStart, shellContext)}${body}${renderThemeTemplate(theme.bundle.webBodyEnd, shellContext)}${publicSearch}</body></html>`;
 }
 
 async function fixtureEntries(directory: string): Promise<Array<[string, Record<string, unknown>]>> {
@@ -77,24 +259,37 @@ async function fixtureEntries(directory: string): Promise<Array<[string, Record<
 }
 
 async function test(args: Arguments): Promise<void> {
-  const theme = await loadThemePackage(args.positionals[0] ?? ".");
+  const theme = await loadThemePackage(
+    resolveInvocationPath(args.positionals[0] ?? "."),
+  );
   const tests: Array<{fixture: string; ok: boolean}> = [];
   for (const [name, fixture] of await fixtureEntries(theme.directory)) {
-    const {context, itemContext} = contexts(fixture, theme.manifest.packageId, theme.manifest.version);
+    const {context, itemContext, pageContext, searchContext, tagContext, tagsContext} = contexts(
+      fixture,
+      theme.manifest,
+    );
     const first = {
       feed: renderThemeTemplate(theme.bundle.webFeed, context),
       header: renderThemeTemplate(theme.bundle.webHeader, context),
       item: renderThemeTemplate(theme.bundle.webItem, itemContext),
+      tag: renderThemeTemplate(tagTemplate(theme.bundle), tagContext),
+      tags: renderThemeTemplate(tagsTemplate(theme.bundle), tagsContext),
+      ...(theme.bundle.webPage ? {page: renderThemeTemplate(theme.bundle.webPage, pageContext)} : {}),
+      ...(theme.bundle.webSearch ? {search: renderThemeTemplate(theme.bundle.webSearch, searchContext)} : {}),
       rss: renderThemeTemplate(theme.bundle.rssStylesheet, context),
     };
     const second = {
       feed: renderThemeTemplate(theme.bundle.webFeed, context),
       header: renderThemeTemplate(theme.bundle.webHeader, context),
       item: renderThemeTemplate(theme.bundle.webItem, itemContext),
+      tag: renderThemeTemplate(tagTemplate(theme.bundle), tagContext),
+      tags: renderThemeTemplate(tagsTemplate(theme.bundle), tagsContext),
+      ...(theme.bundle.webPage ? {page: renderThemeTemplate(theme.bundle.webPage, pageContext)} : {}),
+      ...(theme.bundle.webSearch ? {search: renderThemeTemplate(theme.bundle.webSearch, searchContext)} : {}),
       rss: renderThemeTemplate(theme.bundle.rssStylesheet, context),
     };
     if (JSON.stringify(first) !== JSON.stringify(second)) throw new Error(`${name}: rendering is not deterministic.`);
-    for (const [view, content] of [["feed", first.feed], ["item", first.item]] as const) {
+    for (const [view, content] of Object.entries(first).filter(([view]) => view !== "header" && view !== "rss")) {
       const parseErrors: Array<{code: string}> = [];
       parse(
         `<!doctype html><html><head>${first.header}</head><body>${renderThemeTemplate(theme.bundle.webBodyStart, context)}${content}${renderThemeTemplate(theme.bundle.webBodyEnd, context)}</body></html>`,
@@ -229,8 +424,11 @@ export function jsonFeedFixtureToRss(fixture: Record<string, unknown>): string {
 }
 
 async function preview(args: Arguments): Promise<void> {
-  const theme = await loadThemePackage(args.positionals[0] ?? ".");
-  let selectedFixture: Record<string, unknown> = BUILT_IN_FIXTURES.minimal!;
+  const theme = await loadThemePackage(
+    resolveInvocationPath(args.positionals[0] ?? "."),
+  );
+  let selectedFixture: Record<string, unknown> = theme.previewFixture ??
+    BUILT_IN_FIXTURES.minimal!;
   const fixture = optionString(args, "fixture");
   const feedUrl = optionString(args, "feed-url");
   if (feedUrl) {
@@ -238,7 +436,9 @@ async function preview(args: Arguments): Promise<void> {
     if (!response.ok) throw new Error(`Feed request failed with HTTP ${response.status}.`);
     selectedFixture = await response.json() as Record<string, unknown>;
   } else if (fixture) {
-    selectedFixture = BUILT_IN_FIXTURES[fixture] ?? JSON.parse(await readFile(path.resolve(fixture), "utf8"));
+    selectedFixture = BUILT_IN_FIXTURES[fixture] ?? JSON.parse(
+      await readFile(resolveInvocationPath(fixture), "utf8"),
+    );
   }
   themeContextSchema.parse(themeContext(selectedFixture, {
     assetBaseUrl: "/assets/",
@@ -274,11 +474,11 @@ async function preview(args: Arguments): Promise<void> {
     }
     if (url.pathname === "/") {
       response.setHeader("content-type", "text/html; charset=utf-8");
-      response.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>microfeed theme preview</title><style>body{font:14px system-ui;margin:0;background:#eee}header{display:flex;gap:.5rem;padding:.75rem;background:#111;color:#fff;position:sticky;top:0}button{cursor:pointer}iframe{display:block;width:100%;height:calc(100vh - 54px);border:0;margin:auto;background:#fff}</style></head><body><header><button data-view="feed">Feed</button><button data-view="item">Item</button><button data-view="rss">RSS</button><button id="viewport">Mobile</button></header><iframe sandbox="allow-scripts" src="/render?view=feed"></iframe><script>const frame=document.querySelector('iframe');document.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>frame.src='/render?view='+button.dataset.view);document.querySelector('#viewport').onclick=event=>{const mobile=frame.style.width!=='390px';frame.style.width=mobile?'390px':'100%';event.target.textContent=mobile?'Desktop':'Mobile'}</script></body></html>`);
+      response.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>microfeed theme preview</title><style>body{font:14px system-ui;margin:0;background:#eee}header{display:flex;gap:.5rem;padding:.75rem;background:#111;color:#fff;position:sticky;top:0}button{cursor:pointer}iframe{display:block;width:100%;height:calc(100vh - 54px);border:0;margin:auto;background:#fff}</style></head><body><header><button data-view="feed">Feed</button><button data-view="item">Item</button>${theme.bundle.webPage ? '<button data-view="page">Page</button><button data-view="search">Search</button>' : ''}<button data-view="tag">Tag page</button><button data-view="tags">All tags</button><button data-view="rss">RSS</button><button id="viewport">Mobile</button></header><iframe sandbox="allow-scripts" src="/render?view=feed"></iframe><script>const frame=document.querySelector('iframe');document.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>frame.src='/render?view='+button.dataset.view);document.querySelector('#viewport').onclick=event=>{const mobile=frame.style.width!=='390px';frame.style.width=mobile?'390px':'100%';event.target.textContent=mobile?'Desktop':'Mobile'}</script></body></html>`);
       return;
     }
     const view = url.searchParams.get("view") ?? "feed";
-    const {context, itemContext} = contexts(selectedFixture, theme.manifest.packageId, theme.manifest.version);
+    const {context} = contexts(selectedFixture, theme.manifest);
     response.setHeader("cache-control", "no-store");
     response.setHeader("content-security-policy", "sandbox allow-scripts; default-src 'self' https: data: blob:; img-src 'self' https: data: blob:; font-src 'self' https: data:; script-src 'self' https: 'unsafe-inline' 'unsafe-eval'; style-src 'self' https: data: 'unsafe-inline'; connect-src https:");
     response.setHeader("content-type", "text/html; charset=utf-8");
@@ -289,8 +489,7 @@ async function preview(args: Arguments): Promise<void> {
       ));
       return;
     }
-    const body = renderThemeTemplate(view === "item" ? theme.bundle.webItem : theme.bundle.webFeed, view === "item" ? itemContext : context);
-    response.end(`<!doctype html><html><head>${renderThemeTemplate(theme.bundle.webHeader, context)}</head><body>${renderThemeTemplate(theme.bundle.webBodyStart, context)}${body}${renderThemeTemplate(theme.bundle.webBodyEnd, context)}</body></html>`);
+    response.end(standaloneThemePreviewDocument(theme, selectedFixture, view));
   });
   await new Promise<void>((resolve, reject) => server.listen(0, "127.0.0.1", resolve).once("error", reject));
   const address = server.address();
@@ -310,7 +509,11 @@ async function pullFixture(args: Arguments): Promise<void> {
     packageId: "fixture",
     version: "0.0.0",
   }));
-  await writeFile(path.resolve(filename), `${JSON.stringify(feed, null, 2)}\n`, {flag: "wx"});
+  await writeFile(
+    resolveInvocationPath(filename),
+    `${JSON.stringify(feed, null, 2)}\n`,
+    {flag: "wx"},
+  );
   output(`Saved public feed fixture to ${filename}. Review it before committing copied content.`, false);
 }
 
@@ -341,7 +544,17 @@ async function main(): Promise<void> {
   throw new Error(`Unknown command: ${command}\n\n${renderThemeKitHelp()}`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+function isDirectInvocation(): boolean {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) ===
+      realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return import.meta.url === pathToFileURL(process.argv[1]).href;
+  }
+}
+
+if (isDirectInvocation()) {
   main().catch((error: unknown) => {
     const diagnostics = error instanceof ThemeValidationError ? error.diagnostics : [error instanceof Error ? error.message : String(error)];
     const json = process.argv.includes("--json");

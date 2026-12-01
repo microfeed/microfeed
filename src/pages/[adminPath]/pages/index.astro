@@ -1,0 +1,23 @@
+---
+import PagesApp from "@/components/admin/pages/PagesApp";
+import AdminPageFallback from "@/components/admin/AdminPageFallback.astro";
+import AdminShell from "@/layouts/AdminShell.astro";
+import {NAV_ITEMS} from "@/shared/Constants";
+
+const {feedContent, onboardingResult} = Astro.locals;
+if (!feedContent || !onboardingResult) {
+  throw new Error("Admin feed context was not initialized.");
+}
+---
+
+<AdminShell
+  activeNavItem={NAV_ITEMS.PAGES}
+  documentTitle="Pages | microfeed.org"
+  {feedContent}
+  {onboardingResult}
+  pageTitle="Pages"
+>
+  <PagesApp client:only="react">
+    <AdminPageFallback slot="fallback" kind="list" />
+  </PagesApp>
+</AdminShell>

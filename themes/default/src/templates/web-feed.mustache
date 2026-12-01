@@ -1,4 +1,17 @@
 <main>
+  {{#_microfeed.tag}}
+  <header class="mf-tag-header">
+    <section class="mf-back-link"><a href="/"><div class="icon-arrow-left">{{site_title}}{{^site_title}}Back to feed{{/site_title}}</div></a></section>
+    <h1>{{name}}</h1>
+    {{#_microfeed.subscribe_methods.length}}
+    <nav class="mf-tag-subscriptions" aria-label="Tag feeds">
+      {{#_microfeed.subscribe_methods}}<a href="{{url}}">{{name}}</a>{{/_microfeed.subscribe_methods}}
+    </nav>
+    {{/_microfeed.subscribe_methods.length}}
+    {{#description}}<p class="mf-tag-description">{{description}}</p>{{/description}}
+  </header>
+  {{/_microfeed.tag}}
+  {{^_microfeed.tag}}
   <section>
     <h1>{{title}}</h1>
     <div class="flex">
@@ -23,10 +36,12 @@
           {{/_microfeed.subscribe_methods.length}}
           <div class="flex flex-wrap">
             {{#_microfeed.subscribe_methods}}
-            <a href="{{url}}" class="mr-4 mb-2">
+            <a href="{{url}}" class="mr-4 mb-2" aria-label="{{name}}">
               <div class="flex items-center">
-                <img src="{{image}}" class="img-sm flex-none" alt="{{name}}" loading="lazy"/>
-                <div class="flex-1 ml-1 text-sm hide-mobile">{{name}}</div>
+                {{#image}}
+                <img src="{{image}}" class="img-sm flex-none" alt="" loading="lazy"/>
+                {{/image}}
+                <div class="flex-none text-sm{{#image}} ml-1 hide-mobile{{/image}}">{{name}}</div>
               </div>
             </a>
             {{/_microfeed.subscribe_methods}}
@@ -39,10 +54,11 @@
   {{#description}}
   <section>
     <h2 class="border-b">About</h2>
-    <div>{{{description}}}</div>
+    <div class="mf-rich-content">{{{description}}}</div>
   </section>
   {{/description}}
 
+  {{/_microfeed.tag}}
   <section>
     <h2 class="border-b">
       Latest
@@ -59,6 +75,7 @@
           {{title}}
           <span class="icon-arrow-right"></span>
         </a>
+
         <div class="text-sm">
           {{_microfeed.date_published_short}}
 

@@ -1,4 +1,10 @@
 import {htmlToPlainText, randomShortUUID} from "@/shared/StringUtils";
+import {itemTagMap, prepareItemTags} from "@/server/tags/service";
+import {TagRequestError} from "@/shared/Tags";
+import {prepareItemUrl, itemUrlWriteError} from "@/server/items/urls";
+import {validateCustomization} from "@/shared/Seo";
+import {validatePodcast} from "@/shared/Podcast";
+import {characterIndexStatements} from "@/server/items/character-index";
 import {ITEM_CONTENT_TEXT_REVISION} from "@/shared/ItemSearch";
 import {
   STATUSES, PREDEFINED_SUBSCRIBE_METHODS,
@@ -42,13 +48,14 @@ export function getFetchItemsParams(
   limit: number | null = null,
   defaultSort?: ItemSort,
   defaultOrder?: ItemOrder,
+  searchParams = new URL(request.url).searchParams,
 ) {
   return {
     defaultOrder,
     defaultSort,
     queryKwargs,
     limit,
-    searchParams: new URL(request.url).searchParams,
+    searchParams,
   };
 }
 
@@ -76,6 +83,9 @@ function getItemJson(itemObj: any) {
     updatedAtMs: rfc3399ToMs(itemObj.updated_at),
     ...JSON.parse(itemObj.data),
     contentText: String(itemObj.content_text ?? ""),
+    publicPath: itemObj.public_path ?? undefined,
+    urlMode: itemObj.url_mode ?? "legacy",
+    urlFrozen: Boolean(itemObj.url_frozen ?? true),
   };
 }
 
@@ -267,6 +277,11 @@ export default class FeedDb {
         Object.keys(thing.queryKwargs).forEach((kwargKey: any) => {
           const kwargKeyComponents = kwargKey.split('__');
           let key = kwargKeyComponents[0];
+          if (key === "tag_id") {
+            whereList.push("EXISTS (SELECT 1 FROM item_tags WHERE item_tags.item_id = items.id AND item_tags.tag_id = ?)");
+            bindList.push(thing.queryKwargs[kwargKey]);
+            return;
+          }
           let op = '==';
           if (kwargKeyComponents.length > 0 &&
             ['!=', '>', '<', '>=', '<=', '==', 'in'].includes(kwargKeyComponents[1])) {
@@ -327,6 +342,8 @@ export default class FeedDb {
           ? response.results.slice(0, thing.pageLimit)
           : response.results;
         (contentJson as any)['items'] = pageResults.map((result: any) => getItemJson(result));
+        const memberships = await itemTagMap(this.FEED_DB, this.baseUrl, pageResults.map((result: any) => result.id));
+        for (const item of (contentJson as any).items) item.tags = memberships.get(item.id) ?? [];
         if (pagination?.prevCursor !== undefined) {
           (contentJson as any)['items'].reverse();
         }
@@ -517,13 +534,15 @@ export default class FeedDb {
     const row = await this.FEED_DB.prepare(
       `SELECT * FROM items WHERE id = ? AND status IN (${placeholders}) LIMIT 1`,
     ).bind(id, ...statuses).first();
-    return row ? getItemJson(row) : null;
+    if (!row) return null;
+    const item = getItemJson(row);
+    item.tags = (await itemTagMap(this.FEED_DB, this.baseUrl, [id])).get(id) ?? [];
+    return item;
   }
 
-  async _putChannelToContent(channel: any) {
+  _putChannelToContentStatement(channel: any) {
     const {id, status, is_primary, ...data} = channel;
-    const batchStatements = [];
-    batchStatements.push(this.getUpdateSql(
+    return this.getUpdateSql(
       'channels',
       {
         id,
@@ -533,35 +552,38 @@ export default class FeedDb {
         'is_primary': is_primary,
         data: JSON.stringify(data),
       },
-    ));
-    await this.FEED_DB.batch(batchStatements);
+    );
   }
 
-  async _updateOrAddSetting(settings: any, category: any) {
-    let res;
-    try {
-      res = await this.getUpsertSql(
+  _updateOrAddSettingStatement(settings: any, category: any) {
+    return this.getUpsertSql(
         'settings',
         'category',
         {category},
         {
           data: JSON.stringify(settings[category]),
-        }).run();
-    } catch (error) {
-      console.error('Failed to upsert setting', error);
-      throw error;
-    }
-    console.log('Done', res);
+        });
   }
 
-  async _putSettingsToContent(settings: any) {
-    for (const category of Object.keys(settings)) {
-      await this._updateOrAddSetting(settings, category);
-    }
+  async _updateOrAddSetting(settings: any, category: any) {
+    return this._updateOrAddSettingStatement(settings, category).run();
   }
 
-  async _putItemToContent(item: any) {
+  _putSettingsToContentStatements(settings: any) {
+    return Object.keys(settings).map((category) =>
+      this._updateOrAddSettingStatement(settings, category)
+    );
+  }
+
+  _putItemToContentStatement(item: any) {
     const {
+      tags: _tags,
+      tag_ids: _tagIds,
+      tag_slugs: _tagSlugs,
+      applySlug: _applySlug,
+      publicPath: _publicPath,
+      urlMode: _urlMode,
+      urlFrozen: _urlFrozen,
       contentText: _contentText,
       createdAtMs: _createdAtMs,
       id,
@@ -581,15 +603,8 @@ export default class FeedDb {
       'pub_date': msToRFC3339(pubDateMs),
       data: JSON.stringify(data),
     };
-    let res;
-    try {
-      res = await this.getUpsertSql(
-        'items', 'id', {id}, {...keyValuePairs}, timestamp).run();
-    } catch (error) {
-      console.error('Failed to upsert item', error);
-      throw error;
-    }
-    console.log('Done!', res);
+    return this.getUpsertSql(
+      'items', 'id', {id}, {...keyValuePairs}, timestamp);
   }
 
   async _purgePublicCacheTags(tags: string[]) {
@@ -597,24 +612,58 @@ export default class FeedDb {
     await purgePublicCache(tags, this.publicCachePurger);
   }
 
-  async putContent(feed: FeedContent) {
+  async purgePublicCacheTags(tags: string[]) {
+    await this._purgePublicCacheTags(tags);
+  }
+
+  async putContent(
+    feed: FeedContent,
+    commit?: (statements: D1PreparedStatement[]) => Promise<void>,
+    attempt = 0,
+  ): Promise<void> {
     const {channel, settings, item} = feed;
     const cacheTags = publicCacheTagsForFeedUpdate(feed);
+    const statements: D1PreparedStatement[] = [];
     try {
       if (channel) {
-        await this._putChannelToContent(channel);
+        validatePodcast(channel, false);
+        validateCustomization(channel, false);
+        statements.push(this._putChannelToContentStatement(channel));
       }
 
       if (settings) {
-        await this._putSettingsToContent(settings);
+        statements.push(...this._putSettingsToContentStatements(settings));
       }
 
       if (item) {
-        await this._putItemToContent(item);
+        validatePodcast(item, true);
+        if (!item.id) throw new Error("An item ID is required.");
+        validateCustomization(item, true);
+        const tagStatements = await prepareItemTags(this.FEED_DB, this.baseUrl, item);
+        const route = await prepareItemUrl(this.FEED_DB, item);
+        if (route.exists && route.statement) statements.push(route.statement);
+        statements.push(this._putItemToContentStatement(item));
+        statements.push(...tagStatements);
+        if (!route.exists && route.statement) statements.push(route.statement);
+        statements.push(...characterIndexStatements(
+          this.FEED_DB, "item", item.id, String(item.title ?? ""),
+          String(item.contentText ?? ""),
+        ));
+      }
+      if (statements.length > 0) {
+        if (commit) await commit(statements);
+        else await this.FEED_DB.batch(statements);
       }
     } catch (error) {
       await this._purgePublicCacheTags(cacheTags);
-      throw error;
+      if (error instanceof Error && error.message.includes("tag_reference_conflict")) {
+        throw new TagRequestError("One or more tags no longer exist.");
+      }
+      const conflict = itemUrlWriteError(error);
+      if (conflict && item && item.applySlug === undefined && attempt < 5) {
+        return this.putContent(feed, commit, attempt + 1);
+      }
+      throw conflict ?? error;
     }
     await this._purgePublicCacheTags(cacheTags);
   }

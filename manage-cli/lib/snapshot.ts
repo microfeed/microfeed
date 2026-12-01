@@ -11,6 +11,7 @@ import {
 import path from "node:path";
 
 import * as tar from "tar";
+import {unstable_splitSqlQuery} from "wrangler";
 
 import {
   MICROFEED_OAUTH_CALLBACK_URL,
@@ -18,6 +19,8 @@ import {
   OAUTH_SCOPES,
 } from "../../src/shared/OAuth";
 import {ITEM_SEARCH_VIRTUAL_TABLE_PREFIXES} from "../../src/shared/ItemSearchSql";
+import {CONTENT_SYNC_REBUILD_SQL} from "../../src/shared/ContentSync";
+import {DEFAULT_API_APP_DEFINITIONS} from "../../src/shared/ApiApps";
 import {repositoryRoot} from "./process";
 
 export const SNAPSHOT_FORMAT = "microfeed-portable-snapshot";
@@ -27,8 +30,16 @@ export const SNAPSHOT_TABLES = {
   durable: [
     "channels",
     "items",
+    "item_paths",
+    "tags",
+    "tag_paths",
+    "item_tags",
+    "pages",
+    "page_paths",
+    "site_files",
     "settings",
     "api_keys",
+    "approved_api_apps",
     "auth_user",
     "auth_account",
     "passkey",
@@ -39,6 +50,10 @@ export const SNAPSHOT_TABLES = {
   ephemeral: [
     "item_create_idempotency",
     "item_search_metadata",
+    "site_search_documents",
+    "site_search_metadata",
+    "site_search_character_state",
+    "site_search_character_chunks",
     "oauth_access_token",
     "oauth_refresh_token",
     "oauth_consent",
@@ -49,12 +64,50 @@ export const SNAPSHOT_TABLES = {
     "auth_rate_limit",
     "auth_password_setup",
     "theme_management_tokens",
+    // Webhook endpoint secrets are encrypted with a deployment-specific key.
+    // Endpoint configuration, delivery history, and the account-specific cost
+    // guard therefore do not cross a snapshot boundary; operators recreate
+    // endpoints and choose a budget on the restored site.
+    "webhook_alerts",
+    "webhook_budget_reservations",
+    "webhook_daily_usage",
+    "webhook_deliveries",
+    "webhook_delivery_attempts",
+    "webhook_endpoints",
+    "webhook_events",
+    "webhook_settings",
+    "webhook_subscriptions",
   ],
   internal: ["_cf_KV", "d1_kv"],
-  targetSpecific: ["microfeed_installation"],
+  targetSpecific: ["microfeed_installation", "content_sync_clock", "content_sync_state"],
 } as const;
 
 export type SnapshotTableCategory = keyof typeof SNAPSHOT_TABLES;
+
+// Seeded public registrations are expected bootstrap data, not evidence of a
+// used restore target. Any custom registration or changed default still fails.
+export function validateFreshOAuthDefaults(input: {
+  applicationRowCounts: Record<string, number>;
+  oauthClientRows?: readonly Record<string, unknown>[];
+  approvedApiAppRows?: readonly Record<string, unknown>[];
+}): void {
+  const clients = input.oauthClientRows ?? [];
+  const apps = input.approvedApiAppRows ?? [];
+  if (!(input.applicationRowCounts.oauth_client ?? 0) && !(input.applicationRowCounts.approved_api_apps ?? 0) && !clients.length && !apps.length) return;
+  const defaults = [{clientId: MICROFEED_OAUTH_CLIENT_ID, name: "microfeed CLI", type: "native", redirectUris: [MICROFEED_OAUTH_CALLBACK_URL], enabled: true}, ...DEFAULT_API_APP_DEFINITIONS];
+  const scopes = JSON.stringify(Object.values(OAUTH_SCOPES));
+  const validClients = clients.length === defaults.length && input.applicationRowCounts.oauth_client === clients.length &&
+    defaults.every(definition => clients.some(row => row.id === definition.clientId && row.clientId === definition.clientId &&
+      row.name === definition.name && row.type === definition.type && row.public === 1 && row.requirePKCE === 1 &&
+      row.skipConsent === 0 && row.disabled === 0 && row.apiApproved === 1 && row.apiRevision === (definition.clientId === MICROFEED_OAUTH_CLIENT_ID ? 0 : 1) && row.apiEnabled === Number(definition.enabled) &&
+      row.redirectUris === JSON.stringify(definition.redirectUris) &&
+      row.scopes === scopes && row.apiScopes === scopes && row.tokenEndpointAuthMethod === "none" &&
+      row.grantTypes === '["authorization_code","refresh_token"]' && row.responseTypes === '["code"]' &&
+      ["clientSecret", "userId", "uri", "icon", "contacts", "tos", "policy", "softwareId", "softwareVersion", "softwareStatement", "referenceId", "metadata", "enableEndSession", "subjectType", "postLogoutRedirectUris"].every(key => row[key] === null || row[key] === undefined)));
+  const validApps = apps.length === DEFAULT_API_APP_DEFINITIONS.length && input.applicationRowCounts.approved_api_apps === apps.length &&
+    DEFAULT_API_APP_DEFINITIONS.every(definition => apps.some(row => row.clientId === definition.clientId && row.name === definition.name && row.type === definition.type && row.redirectUris === JSON.stringify(definition.redirectUris) && row.scopes === scopes && row.enabled === Number(definition.enabled)));
+  if (!validClients || !validApps) throw new Error("The remote D1 OAuth registrations differ from the built-in defaults of a fresh instance.");
+}
 
 export interface SnapshotMigration {
   filename: string;
@@ -729,6 +782,10 @@ export function buildRestoreSql(input: {
   schemaSql: string;
   snapshotApplicationTables: readonly string[];
 }): string {
+  // Install triggers after importing exact snapshot rows. In particular, item
+  // inserts must not recreate reservations before item_paths itself is restored.
+  const schema = unstable_splitSqlQuery(unwrapD1Export(input.schemaSql));
+  const isTrigger = (statement: string) => /^CREATE\s+(?:TEMP(?:ORARY)?\s+)?TRIGGER\b/iu.test(statement.trim());
   const tablesToDrop = [...new Set([
     ...input.currentApplicationTables,
     ...input.snapshotApplicationTables,
@@ -739,8 +796,10 @@ export function buildRestoreSql(input: {
     // transaction statements are rejected by remote D1 imports.
     "PRAGMA defer_foreign_keys=TRUE;",
     ...tablesToDrop.map((table) => `DROP TABLE IF EXISTS ${sqlIdentifier(table)};`),
-    unwrapD1Export(input.schemaSql),
+    ...schema.filter((statement) => !isTrigger(statement)).map((statement) => `${statement};`),
     unwrapD1Export(input.dataSql),
+    ...(input.snapshotApplicationTables.includes("content_sync_clock") ? [CONTENT_SYNC_REBUILD_SQL] : []),
+    ...schema.filter(isTrigger).map((statement) => `${statement};`),
     "",
   ].join("\n");
 }
@@ -769,6 +828,19 @@ export function buildRestoreFinalizationSql(instanceId: string): string {
       `${sqlString("none")}, ` +
       `${sqlString(JSON.stringify(["authorization_code", "refresh_token"]))}, ` +
       `${sqlString(JSON.stringify(["code"]))}, 1, ${sqlString("native")}, 1);`,
+    `UPDATE oauth_client SET apiApproved = 1, apiEnabled = 1, apiScopes = ${sqlString(officialScopes)} WHERE clientId = ${sqlString(MICROFEED_OAUTH_CLIENT_ID)};`,
+    // Restoring older archives must not bring back user-entered callbacks for
+    // official apps. Preserve saved enablement, with no extension access until
+    // its published callbacks are shipped. Custom backend registrations survive.
+    ...DEFAULT_API_APP_DEFINITIONS.map(app =>
+      `INSERT INTO approved_api_apps (clientId, name, type, redirectUris, scopes, enabled)
+       VALUES (${sqlString(app.clientId)}, ${sqlString(app.name)}, ${sqlString(app.type)}, ${sqlString(JSON.stringify(app.redirectUris))}, ${sqlString(officialScopes)}, ${Number(app.enabled)})
+       ON CONFLICT(clientId) DO UPDATE SET name = excluded.name, type = excluded.type,
+         redirectUris = excluded.redirectUris, scopes = excluded.scopes${app.redirectUris.length ? "" : ", enabled = 0"};`
+    ),
+    `INSERT INTO oauth_client (id, clientId, name, type, redirectUris, scopes, public, requirePKCE, skipConsent, disabled, tokenEndpointAuthMethod, grantTypes, responseTypes, createdAt, updatedAt, apiApproved, apiEnabled, apiScopes)
+     SELECT clientId, clientId, name, type, redirectUris, ${sqlString(officialScopes)}, 1, 1, 0, 0, 'none', '["authorization_code","refresh_token"]', '["code"]', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, enabled, scopes FROM approved_api_apps;`,
+    `UPDATE content_sync_clock SET epoch = lower(hex(randomblob(16))) WHERE id = 1;`,
     `DELETE FROM ${sqlIdentifier("microfeed_installation")};`,
     `INSERT INTO ${sqlIdentifier("microfeed_installation")} ` +
       `(${sqlIdentifier("id")}, ${sqlIdentifier("instanceId")}) VALUES ` +

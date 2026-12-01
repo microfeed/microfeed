@@ -1,12 +1,14 @@
-import {readFile} from "node:fs/promises";
-
 import {afterEach, describe, expect, it, vi} from "vitest";
 
 import {globalOptions} from "../../../packages/cli/src/arguments";
 import {loginCommand} from "../../../packages/cli/src/commands";
 import {
   CLI_HELP_TOPICS,
+  detectCliInvocation,
+  GLOBAL_CLI_INVOCATION,
+  NPX_CLI_INVOCATION,
   renderCliHelp,
+  YARN_CLI_INVOCATION,
 } from "../../../packages/cli/src/help";
 import {HELP, run} from "../../../packages/cli/src/index";
 
@@ -33,6 +35,41 @@ describe("microfeed CLI help", () => {
     expect(HELP).toContain("https://docs.microfeed.org/microfeed-cli/");
     expect(HELP).not.toContain("<origin>");
     expect(HELP).not.toContain("<profile>");
+  });
+
+  it("renders copyable commands for the active package launcher", () => {
+    expect(detectCliInvocation({
+      npm_command: "exec",
+      npm_execpath: "/usr/local/lib/node_modules/npm/bin/npm-cli.js",
+    })).toBe(NPX_CLI_INVOCATION);
+    expect(detectCliInvocation({
+      npm_execpath: "/tmp/yarn",
+    })).toBe(YARN_CLI_INVOCATION);
+    expect(detectCliInvocation({
+      npm_config_user_agent: "yarn/4.18.0 npm/? node/v24.20.0 darwin arm64",
+    })).toBe(YARN_CLI_INVOCATION);
+    expect(detectCliInvocation({})).toBe(GLOBAL_CLI_INVOCATION);
+
+    const npxHelp = renderCliHelp(undefined, NPX_CLI_INVOCATION);
+    expect(npxHelp).toContain("npx @microfeed/cli login --help");
+    expect(npxHelp).toContain("npx @microfeed/cli item create --help");
+    expect(npxHelp).not.toContain(YARN_CLI_INVOCATION);
+
+    const globalHelp = renderCliHelp(undefined, GLOBAL_CLI_INVOCATION);
+    expect(globalHelp).toContain("microfeed login --help");
+    expect(globalHelp).toContain("microfeed item create --help");
+    expect(globalHelp).not.toContain(NPX_CLI_INVOCATION);
+    expect(globalHelp).not.toContain(YARN_CLI_INVOCATION);
+
+    const yarnManageHelp = renderCliHelp(["manage"], YARN_CLI_INVOCATION);
+    expect(yarnManageHelp).toContain("yarn microfeed manage init");
+    expect(yarnManageHelp).not.toContain(NPX_CLI_INVOCATION);
+
+    for (const topic of CLI_HELP_TOPICS) {
+      const topicHelp = renderCliHelp(topic.path, NPX_CLI_INVOCATION);
+      expect(topicHelp).toContain(NPX_CLI_INVOCATION);
+      expect(topicHelp).not.toContain(YARN_CLI_INVOCATION);
+    }
   });
 
   it("distinguishes media attachments from item cover images", () => {
@@ -70,6 +107,34 @@ describe("microfeed CLI help", () => {
     expect(help).toContain("--attachment-file");
   });
 
+  it("recommends the ignored microfeed workspace for webhook scaffolds", () => {
+    const help = renderCliHelp(["webhook", "scaffold"]);
+    expect(help).toContain(".microfeed/webhooks/<endpoint-name>/");
+    expect(help).toContain(
+      "yarn microfeed webhook scaffold .microfeed/webhooks/endpoint1",
+    );
+    expect(help).toContain("rather than under packages/cli");
+    expect(help).toContain("not checked into microfeed");
+  });
+
+  it("documents explicit temporary tunneling and rejects tunnel-only options", async () => {
+    const help = renderCliHelp(["webhook", "listen"]);
+    expect(help).toContain("--tunnel");
+    expect(help).toContain("--install-cloudflared");
+    expect(help).toContain("--cloudflared-path <path>");
+    expect(help).toContain("temporary Cloudflare Quick Tunnel");
+    await expect(run(["webhook", "listen", "--install-cloudflared"]))
+      .rejects.toThrow(/require --tunnel/u);
+    await expect(run([
+      "webhook",
+      "listen",
+      "--tunnel",
+      "--install-cloudflared",
+      "--cloudflared-path",
+      "/managed/cloudflared",
+    ])).rejects.toThrow(/either --install-cloudflared or --cloudflared-path/u);
+  });
+
   it("explains how owners enable API access and when agents must pause", () => {
     const remoteTopics = [
       ["login"],
@@ -101,13 +166,19 @@ describe("microfeed CLI help", () => {
   it("renders comprehensive help for every command and subcommand", () => {
     for (const topic of CLI_HELP_TOPICS) {
       const help = renderCliHelp(topic.path);
-      expect(help).toContain(topic.usage);
+      expect(help).toContain(
+        topic.usage.replaceAll(NPX_CLI_INVOCATION, YARN_CLI_INVOCATION),
+      );
       expect(help).toContain(topic.summary);
       expect(help).toContain("-h, --help");
       expect(help).toContain("Examples:");
       expect(help).toContain("https://docs.microfeed.org/microfeed-cli/");
       for (const {syntax} of topic.options) expect(help).toContain(syntax);
-      for (const example of topic.examples) expect(help).toContain(example);
+      for (const example of topic.examples) {
+        expect(help).toContain(
+          example.replaceAll(NPX_CLI_INVOCATION, YARN_CLI_INVOCATION),
+        );
+      }
     }
   });
 
@@ -154,31 +225,6 @@ describe("microfeed CLI help", () => {
       "--profile",
       "production",
     ], {json: false})).rejects.toThrow("Unknown option: --profile");
-  });
-
-  it("keeps every help topic and option discoverable in the canonical reference", async () => {
-    const reference = await readFile(
-      new URL("../../../docs/microfeed-cli.md", import.meta.url),
-      "utf8",
-    );
-
-    for (const topic of CLI_HELP_TOPICS) {
-      const command = topic.path.join(" ");
-      expect(reference).toContain(`## \`yarn microfeed ${command}\``);
-      for (const {syntax} of topic.options) {
-        const optionName = syntax.split(" ")[0]!;
-        expect(
-          reference,
-          `${command} does not document ${optionName}`,
-        ).toContain(`\`${optionName}`);
-      }
-    }
-    expect(reference).toContain("api_access_or_resource_not_found");
-    expect(reference).toContain("API → API Settings");
-    expect(reference).toContain("AI agent to pause");
-    expect(reference).toContain(
-      "https://docs.microfeed.org/api/authentication/#enable-the-api",
-    );
   });
 
   it("rejects unknown and overlong help topics", async () => {

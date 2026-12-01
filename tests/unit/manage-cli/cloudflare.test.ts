@@ -5,6 +5,7 @@ import {afterEach, describe, expect, it, vi} from "vitest";
 import {
   assertNoPagesCollision,
   CloudflareClient,
+  isCloudflareAuthenticationError,
   OAUTH_SCOPES,
   pagesCollisionMessage,
   pagesDomainAttachedMessage,
@@ -126,16 +127,229 @@ describe("Pages collision preflight", () => {
 });
 
 describe("CloudflareClient", () => {
+  it("reads Worker Cron wrappers and manages Queue consumers through the Cloudflare API", async () => {
+    const runner = vi.fn<CommandRunner>(async (_executable, args) => {
+      if (args.join(" ") === "auth token --json") {
+        return commandResult(JSON.stringify({
+          token: "oauth-token",
+          type: "oauth",
+        }));
+      }
+      throw new Error(`Unexpected command: ${args.join(" ")}`);
+    });
+    const fetchMock = vi.fn(async (
+      input: URL | RequestInfo,
+      init?: RequestInit,
+    ) => {
+      const url = new URL(
+        input instanceof Request ? input.url : input.toString(),
+      );
+      if (url.pathname.endsWith("/workers/scripts/feed/schedules")) {
+        return Response.json({
+          errors: [],
+          result: {schedules: [{cron: "0 * * * *"}]},
+          success: true,
+        });
+      }
+      if (url.pathname.endsWith("/queues/queue-id/consumers") && !init?.method) {
+        return Response.json({
+          errors: [],
+          result: [
+            {
+              consumer_id: "consumer-id",
+              script: "feed",
+              type: "worker",
+            },
+            {
+              consumer_id: "legacy-consumer-id",
+              script_name: "legacy-feed",
+              type: "worker",
+            },
+            {
+              consumer_id: "service-consumer-id",
+              service: "service-feed",
+              type: "worker",
+            },
+          ],
+          success: true,
+        });
+      }
+      if (url.pathname.endsWith(
+        "/queues/queue-id/consumers/consumer-id",
+      ) && init?.method === "DELETE") {
+        return Response.json({errors: [], result: {}, success: true});
+      }
+      throw new Error(`Unexpected request: ${url.href}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new CloudflareClient(runner);
+
+    await expect(client.workerSchedules("account-id", "feed"))
+      .resolves.toEqual(["0 * * * *"]);
+    await expect(client.queueConsumers("account-id", "queue-id"))
+      .resolves.toEqual([
+        {id: "consumer-id", scriptName: "feed", type: "worker"},
+        {
+          id: "legacy-consumer-id",
+          scriptName: "legacy-feed",
+          type: "worker",
+        },
+        {
+          id: "service-consumer-id",
+          scriptName: "service-feed",
+          type: "worker",
+        },
+      ]);
+    await client.deleteQueueConsumer(
+      "account-id",
+      "queue-id",
+      "consumer-id",
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "/accounts/account-id/queues/queue-id/consumers/consumer-id",
+      ),
+      expect.objectContaining({method: "DELETE"}),
+    );
+  });
+
+  it("preserves Cloudflare authentication codes from direct API responses", async () => {
+    const runner = vi.fn<CommandRunner>().mockResolvedValue(commandResult(
+      JSON.stringify({token: "oauth-token", type: "oauth"}),
+    ));
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      errors: [{code: 10000, message: "Authentication error"}],
+      result: null,
+      success: false,
+    }, {status: 401})));
+    const cloudflare = new CloudflareClient(runner);
+
+    const error = await cloudflare.queueByName("account-id", "feed-webhooks")
+      .catch((failure: unknown) => failure);
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain(
+      "Authentication error [code: 10000]",
+    );
+    expect(isCloudflareAuthenticationError(error)).toBe(true);
+  });
+
+  it("refreshes credentials once for a read-only Cloudflare authentication failure", async () => {
+    const runner = vi.fn<CommandRunner>().mockResolvedValue(commandResult(
+      JSON.stringify({token: "oauth-token", type: "oauth"}),
+    ));
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({
+        errors: [{code: 10000, message: "Authentication error"}],
+        result: null,
+        success: false,
+      }, {status: 401}))
+      .mockResolvedValueOnce(Response.json({
+        errors: [],
+        result: [{
+          queue_id: "queue-id",
+          queue_name: "feed-webhooks",
+          settings: {delivery_paused: false},
+        }],
+        success: true,
+      }));
+    vi.stubGlobal("fetch", fetchMock);
+    const cloudflare = new CloudflareClient(runner);
+
+    await expect(cloudflare.queueByName("account-id", "feed-webhooks"))
+      .resolves.toEqual({
+        deliveryPaused: false,
+        id: "queue-id",
+        name: "feed-webhooks",
+      });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(runner).toHaveBeenCalledTimes(2);
+  });
+
   it("requests only the selected OAuth scopes and OS keyring storage", async () => {
     const runner = vi.fn<CommandRunner>().mockResolvedValue(commandResult());
     await new CloudflareClient(runner).login();
 
     expect(OAUTH_SCOPES).toContain("workers_scripts:write");
     expect(runner).toHaveBeenCalledWith(
-      expect.stringMatching(/wrangler(?:\.cmd)?$/u),
+      expect.stringMatching(/wrangler(?:\.cmd|\.js)?$/u),
       ["login", "--use-keyring", "--scopes", ...OAUTH_SCOPES],
       expect.objectContaining({interactive: true}),
     );
+  });
+
+  it("uses device authorization without browser or keyring in headless environments", async () => {
+    const runner = vi.fn<CommandRunner>().mockResolvedValue(commandResult());
+
+    await new CloudflareClient(runner, ["queues:write"]).login({
+      device: true,
+    });
+
+    expect(runner).toHaveBeenCalledWith(
+      expect.stringMatching(/wrangler(?:\.cmd|\.js)?$/u),
+      [
+        "login",
+        "--device",
+        "--browser=false",
+        "--no-use-keyring",
+        "--scopes",
+        ...OAUTH_SCOPES,
+        "queues:write",
+      ],
+      expect.objectContaining({interactive: true}),
+    );
+  });
+
+  it("does not replace an active named profile with device authorization", async () => {
+    const runner = vi.fn<CommandRunner>(async (_executable, args) => {
+      if (args.join(" ") === "auth list") {
+        return commandResult([
+          "│ Profile │ Bound Directories │",
+          `│ company │ ${repositoryRoot} │`,
+        ].join("\n"));
+      }
+      throw new Error(`Unexpected command: ${args.join(" ")}`);
+    });
+
+    await expect(
+      new CloudflareClient(runner).login({device: true}),
+    ).rejects.toThrow("cannot replace an active named Wrangler profile");
+    expect(runner.mock.calls.some(([, args]) => args[0] === "login"))
+      .toBe(false);
+  });
+
+  it("reauthorizes the active named profile when adding OAuth scopes", async () => {
+    const runner = vi.fn<CommandRunner>(async (_executable, args) => {
+      if (args.join(" ") === "auth list") {
+        return commandResult([
+          "│ Profile │ Bound Directories │",
+          `│ company │ ${repositoryRoot} │`,
+        ].join("\n"));
+      }
+      return commandResult();
+    });
+
+    await new CloudflareClient(runner, ["queues:write"]).login();
+
+    expect(runner).toHaveBeenCalledWith(
+      expect.stringMatching(/wrangler(?:\.cmd|\.js)?$/u),
+      [
+        "auth",
+        "create",
+        "company",
+        "--scopes",
+        ...OAUTH_SCOPES,
+        "queues:write",
+      ],
+      expect.objectContaining({interactive: true}),
+    );
+    expect(runner).toHaveBeenCalledWith(
+      expect.stringMatching(/wrangler(?:\.cmd|\.js)?$/u),
+      ["auth", "activate", "company", repositoryRoot],
+      expect.objectContaining({cwd: repositoryRoot}),
+    );
+    expect(runner.mock.calls.some(([, args]) => args[0] === "login"))
+      .toBe(false);
   });
 
   it("turns OAuth rejection or callback failure into a non-destructive error", async () => {
@@ -148,6 +362,19 @@ describe("CloudflareClient", () => {
     );
   });
 
+  it("turns device authorization rejection into a non-destructive error", async () => {
+    const runner = vi.fn<CommandRunner>().mockRejectedValue(
+      new Error("device code expired"),
+    );
+
+    await expect(
+      new CloudflareClient(runner).login({device: true}),
+    ).rejects.toThrow(
+      "Cloudflare device authorization did not complete. No Cloudflare " +
+        "resources were changed.",
+    );
+  });
+
   it("creates named OAuth profiles in the keyring and activates the repository binding", async () => {
     const runner = vi.fn<CommandRunner>().mockResolvedValue(commandResult());
     const cloudflare = new CloudflareClient(runner);
@@ -157,7 +384,7 @@ describe("CloudflareClient", () => {
 
     expect(runner).toHaveBeenNthCalledWith(
       1,
-      expect.stringMatching(/wrangler(?:\.cmd)?$/u),
+      expect.stringMatching(/wrangler(?:\.cmd|\.js)?$/u),
       ["auth", "create", "company", "--scopes", ...OAUTH_SCOPES],
       expect.objectContaining({
         env: expect.objectContaining({
@@ -168,7 +395,7 @@ describe("CloudflareClient", () => {
     );
     expect(runner).toHaveBeenNthCalledWith(
       2,
-      expect.stringMatching(/wrangler(?:\.cmd)?$/u),
+      expect.stringMatching(/wrangler(?:\.cmd|\.js)?$/u),
       ["auth", "activate", "company", repositoryRoot],
       expect.objectContaining({cwd: repositoryRoot}),
     );
@@ -191,6 +418,7 @@ describe("CloudflareClient", () => {
           {id: "account-a", name: "Personal"},
           {id: "account-b", name: "Team"},
         ],
+        email: "admin@example.com",
         tokenPermissions: [...OAUTH_SCOPES, "offline_access"],
       }),
     ));
@@ -201,6 +429,83 @@ describe("CloudflareClient", () => {
       {id: "account-b", name: "Team"},
     ]);
     await expect(cloudflare.hasRequiredScopes()).resolves.toBe(true);
+    expect(cloudflare.loginEmail()).toBe("admin@example.com");
+  });
+
+  it("reports Queue and account-wide Cloudflare operation analytics", async () => {
+    const runner = vi.fn<CommandRunner>(async (_executable, args) => {
+      if (args.join(" ") === "auth token --json") {
+        return commandResult(JSON.stringify({token: "oauth-token", type: "oauth"}));
+      }
+      throw new Error(`Unexpected command: ${args.join(" ")}`);
+    });
+    const operation = (
+      actionType: string,
+      billableOperations: number,
+      count: number,
+      retryCount = 0,
+    ) => ({
+      avg: {retryCount},
+      count,
+      dimensions: {actionType},
+      sum: {billableOperations, bytes: billableOperations * 64},
+    });
+    const fetchMock = vi.fn(async (input: URL | RequestInfo, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : input.toString());
+      if (url.pathname.endsWith("/accounts/account-id/queues")) {
+        return Response.json({
+          errors: [],
+          result: [{queue_id: "queue-id", queue_name: "feed-webhooks"}],
+          success: true,
+        });
+      }
+      if (url.pathname.endsWith("/graphql")) {
+        expect(init?.method).toBe("POST");
+        expect(new Headers(init?.headers).get("authorization")).toBe("Bearer oauth-token");
+        const body = JSON.parse(String(init?.body)) as {
+          query: string;
+          variables: Record<string, string>;
+        };
+        expect(body.query).toContain("queueMessageOperationsAdaptiveGroups");
+        expect(body.query).not.toContain("queueID");
+        expect(body.variables).toMatchObject({
+          accountTag: "account-id",
+          queueId: "queue-id",
+        });
+        return Response.json({data: {viewer: {accounts: [{
+          account: [
+            operation("WriteMessage", 15, 15),
+            operation("ReadMessage", 20, 15, 0.4),
+            operation("DeleteMessage", 9, 9),
+          ],
+          queue: [
+            operation("WriteMessage", 10, 10),
+            operation("ReadMessage", 20, 15, 0.4),
+            operation("DeleteMessage", 9, 9),
+          ],
+        }]}}});
+      }
+      throw new Error(`Unexpected API request: ${url.pathname}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const metrics = await new CloudflareClient(runner)
+      .queueOperationMetrics("account-id", "feed-webhooks");
+    expect(metrics?.queue).toEqual({
+      averageRetriesPerMessage: 0.4,
+      bytes: 2_496,
+      deletes: 9,
+      reads: 20,
+      total: 39,
+      writes: 10,
+    });
+    expect(metrics?.account).toMatchObject({
+      deletes: 9,
+      reads: 20,
+      total: 44,
+      writes: 15,
+    });
+    expect(metrics?.periodStart).toMatch(/T00:00:00Z$/u);
   });
 
   it("reports the login email and directory-bound Wrangler profile", async () => {
@@ -283,6 +588,7 @@ describe("CloudflareClient", () => {
   });
 
   it("discovers compatible microfeed Workers without changing Cloudflare", async () => {
+    let discoveredAdminPath = "private-admin";
     const runner = vi.fn<CommandRunner>(async (_executable, args) => {
       const command = args.join(" ");
       if (command === "auth token --json") {
@@ -340,8 +646,13 @@ describe("CloudflareClient", () => {
           },
           {
             name: "MICROFEED_ADMIN_PATH",
-            text: "private-admin",
+            text: discoveredAdminPath,
             type: "plain_text",
+          },
+          {
+            name: "WEBHOOK_QUEUE",
+            queue_name: "feed-webhooks",
+            type: "queue",
           },
         ]});
       }
@@ -367,12 +678,15 @@ describe("CloudflareClient", () => {
       adminPath: "private-admin",
       customDomains: ["feed.example.com"],
       d1: {id: "database-id", name: "feed-db"},
+      deploymentEnvironment: "production",
       instanceId: "instance-id",
       projectName: "feed",
       r2Name: "feed-media",
       r2Ready: true,
       r2SetupMode: "automatic",
       workerName: "feed-worker",
+      webhookQueueName: "feed-webhooks",
+      webhookState: "enabled",
       workersDevUrl:
         "https://feed-worker.example-account.workers.dev",
     }]);
@@ -380,6 +694,9 @@ describe("CloudflareClient", () => {
       expect.stringContaining("/accounts/account-id/workers/scripts"),
       {headers: {Authorization: "Bearer oauth-token"}},
     );
+    discoveredAdminPath = " /tags/ ";
+    await expect(new CloudflareClient(runner).discoverMicrofeedWorkers({id: "account-id", name: "Personal"}))
+      .resolves.toEqual([expect.objectContaining({adminPath: "tags"})]);
   });
 
   it("discovers a content-only Worker from D1 and saved R2 variables", async () => {
@@ -563,7 +880,7 @@ describe("CloudflareClient", () => {
     ).resolves.toBe(false);
     expect(runner).toHaveBeenNthCalledWith(
       1,
-      expect.stringMatching(/wrangler(?:\.cmd)?$/u),
+      expect.stringMatching(/wrangler(?:\.cmd|\.js)?$/u),
       [
         "versions",
         "list",
@@ -575,9 +892,11 @@ describe("CloudflareClient", () => {
         allowFailure: true,
         env: expect.objectContaining({
           CLOUDFLARE_ACCOUNT_ID: "account-id",
-          CLOUDFLARE_AUTH_USE_KEYRING: "true",
         }),
       }),
+    );
+    expect(runner.mock.calls[0]?.[2]?.env).not.toHaveProperty(
+      "CLOUDFLARE_AUTH_USE_KEYRING",
     );
   });
 
@@ -597,9 +916,8 @@ describe("CloudflareClient", () => {
   });
 
   it("uses the selected instance config for migrations and deployment", async () => {
-    const runner = vi.fn<CommandRunner>().mockResolvedValue(commandResult(
-      "https://art-of-war.example.workers.dev",
-    ));
+    const runner = vi.fn<CommandRunner>().mockImplementation(async (_executable, args) =>
+      commandResult(args[0] === "d1" && args[1] === "execute" ? "[]" : "https://art-of-war.example.workers.dev"));
     const config: MicrofeedConfig = {
       accountId: "account-id",
       adminPath: "admin",
@@ -623,15 +941,15 @@ describe("CloudflareClient", () => {
     const sourceCommit = "0123456789abcdef0123456789abcdef01234567";
     await cloudflare.deploy(config, undefined, sourceCommit);
 
-    const migrationArgs = runner.mock.calls[0]?.[1] ?? [];
-    const deployArgs = runner.mock.calls[1]?.[1] ?? [];
+    const migrationArgs = runner.mock.calls.find(([, args]) => args[1] === "migrations")?.[1] ?? [];
+    const deployArgs = runner.mock.calls.find(([, args]) => args[0] === "deploy")?.[1] ?? [];
     expect(migrationArgs).toContain("--config");
     expect(migrationArgs.join(" ")).toContain(
-      ".microfeed/instances/art-of-war/wrangler.jsonc",
+      nodePath.join(".microfeed", "instances", "art-of-war", "wrangler.jsonc"),
     );
     expect(deployArgs).toContain("--config");
     expect(deployArgs.join(" ")).toContain(
-      "dist/server/wrangler.json",
+      nodePath.join("dist", "server", "wrangler.json"),
     );
     expect(deployArgs).toContain("--tag");
     expect(deployArgs).toContain(sourceCommit);
@@ -654,7 +972,7 @@ describe("CloudflareClient", () => {
       new Set(["BETTER_AUTH_SECRET", "UPLOAD_SIGNING_KEY"]),
     );
     expect(runner).toHaveBeenCalledWith(
-      expect.stringMatching(/wrangler(?:\.cmd)?$/u),
+      expect.stringMatching(/wrangler(?:\.cmd|\.js)?$/u),
       [
         "secret",
         "list",

@@ -13,6 +13,11 @@ import {
 import {OPENAPI_DOCUMENT} from "@/shared/OpenApiDocument";
 import {MICROFEED_VERSION} from "@/shared/Version";
 import {API_BASE_PATH, API_MAJOR_VERSION} from "@/shared/ApiVersion";
+import {WEBHOOK_EVENT_TYPES} from "@/shared/Webhooks";
+import {
+  JAVASCRIPT_WEBHOOK_RECEIVER,
+  PYTHON_WEBHOOK_RECEIVER,
+} from "@/shared/WebhookQuickstarts";
 import {
   API_LLMS_FULL_TEXT,
   OPENAPI_JSON,
@@ -31,7 +36,40 @@ describe("generated API reference", () => {
       url: API_BASE_PATH,
     }]);
     expect(Number(MICROFEED_VERSION.split(".")[0])).toBe(API_MAJOR_VERSION);
+    expect(OPENAPI_DOCUMENT.webhooks?.microfeedEvent?.post?.operationId)
+      .toBe("receiveMicrofeedWebhook");
+    expect(JSON.stringify(OPENAPI_DOCUMENT.webhooks)).toContain("webhook-signature");
+    expect(JSON.stringify(OPENAPI_DOCUMENT.webhooks)).toContain("item.published");
+    const webhookOperation = OPENAPI_DOCUMENT.webhooks?.microfeedEvent?.post as
+      | {"x-codeSamples"?: Array<{lang: string; source: string}>}
+      | undefined;
+    expect(webhookOperation?.["x-codeSamples"]).toEqual([
+      expect.objectContaining({lang: "JavaScript", source: JAVASCRIPT_WEBHOOK_RECEIVER}),
+      expect.objectContaining({lang: "Python", source: PYTHON_WEBHOOK_RECEIVER}),
+    ]);
+    const webhookRequestBody = OPENAPI_DOCUMENT.webhooks?.microfeedEvent?.post
+      ?.requestBody as {
+        content?: {"application/json"?: {examples?: Record<string, {value?: any}>}};
+      } | undefined;
+    const examples = webhookRequestBody?.content?.["application/json"]?.examples;
+    expect(Object.keys(examples ?? {})).toEqual([...WEBHOOK_EVENT_TYPES]);
+    for (const type of WEBHOOK_EVENT_TYPES) {
+      expect(examples?.[type]?.value).toMatchObject({test: true, type});
+    }
+    const componentSchemas = OPENAPI_DOCUMENT.components?.schemas ?? {};
+    expect(componentSchemas).toHaveProperty("WebhookItemSnapshot");
+    expect(componentSchemas).toHaveProperty("WebhookPageNavigationSnapshot");
+    expect(componentSchemas).toHaveProperty("WebhookThemeSnapshot");
+    expect(API_LLMS_FULL_TEXT).toContain("microfeedEvent");
+    expect(API_LLMS_FULL_TEXT).toContain("const {Webhook} = require");
+    expect(API_LLMS_FULL_TEXT).toContain("from standardwebhooks.webhooks import Webhook");
     expect(API_LLMS_FULL_TEXT).toContain("Authorization: Bearer YOUR_CREDENTIAL");
+    expect(
+      OPENAPI_DOCUMENT.paths?.["/site-files/preview/"]?.post?.description,
+    ).toContain("up to 100 newest Published items");
+    expect(
+      OPENAPI_DOCUMENT.paths?.["/site-files/preview/"]?.post?.description,
+    ).toContain("up to 100 most recently updated Published Pages");
 
     const embeddedContract = API_LLMS_FULL_TEXT.match(
       /```yaml\n([\s\S]+)\n```/u,
@@ -85,6 +123,23 @@ describe("generated API reference", () => {
     }
   });
 
+  it("keeps Admin and OpenAPI receiver code synchronized with scaffold templates", async () => {
+    const [javascript, python] = await Promise.all([
+      readFile(path.join(
+        repositoryRoot,
+        "packages/cli/templates/webhook/javascript/server.cjs",
+      ), "utf8"),
+      readFile(path.join(
+        repositoryRoot,
+        "packages/cli/templates/webhook/python/server.py",
+      ), "utf8"),
+    ]);
+    expect(javascript.replaceAll(/\r\n?/gu, "\n"))
+      .toBe(JAVASCRIPT_WEBHOOK_RECEIVER.replaceAll(/\r\n?/gu, "\n"));
+    expect(python.replaceAll(/\r\n?/gu, "\n"))
+      .toBe(PYTHON_WEBHOOK_RECEIVER.replaceAll(/\r\n?/gu, "\n"));
+  });
+
   it("makes the full LLM reference self-contained", () => {
     expect(API_LLMS_FULL_TEXT).toContain("self-contained API reference");
     expect(API_LLMS_FULL_TEXT).toContain("## Complete endpoint contract");
@@ -106,10 +161,27 @@ describe("generated API reference", () => {
   it("documents only current routes and Bearer authentication", () => {
     const specification = JSON.stringify(OPENAPI_DOCUMENT);
     expect(Object.keys(OPENAPI_DOCUMENT.paths ?? {})).toEqual([
+      "/.well-known/oauth-authorization-server/api/auth",
+      "/.well-known/microfeed", "/.well-known/oauth-protected-resource/api",
+      "/mcp/", "/mcp", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp",
+      "/tags/",
+      "/tags/{slug}/",
+      "/tags/by-id/{tagId}/",
+      "/i/{slug}/chapters.json",
       "/feed/",
       "/items/",
       "/items/validate/",
       "/items/{itemId}/",
+      "/pages/",
+      "/pages/validate/",
+      "/pages/{pageId}/",
+      "/site-files/",
+      "/site-files/validate/",
+      "/site-files/preview/",
+      "/site-files/{siteFileId}/",
+      "/site-files/{siteFileId}/publish/",
+      "/site-files/{siteFileId}/reset/",
+      "/sync/",
       "/search/",
       "/channels/{channelId}/",
       "/media_files/presigned_urls/",
@@ -121,8 +193,8 @@ describe("generated API reference", () => {
     expect(API_LLMS_FULL_TEXT).not.toContain("/api/feed/");
     expect(specification).toContain("bearerAuth");
     expect(specification).not.toContain("oauth2");
-    expect(specification).not.toContain("content:read");
-    expect(specification).not.toContain("content:write");
+    expect(OPENAPI_DOCUMENT.paths?.["/tags/"]?.get?.security).toEqual([{bearerAuth: []}]);
+    expect(OPENAPI_DOCUMENT.paths?.["/tags/"]?.post?.security).toEqual([{bearerAuth: []}]);
     expect(specification).not.toContain("legacyApiKey");
     expect(specification).not.toContain("X-MicrofeedAPI-Key");
     expect(API_LLMS_FULL_TEXT).not.toContain("legacyApiKey");
@@ -174,6 +246,61 @@ describe("generated API reference", () => {
       .toHaveProperty("409");
   });
 
+  it("accepts automation context on every persistent mutating operation", () => {
+    const operations = [
+      ["/items/", "post"],
+      ["/items/{itemId}/", "put"],
+      ["/items/{itemId}/", "delete"],
+      ["/pages/", "post"],
+      ["/pages/{pageId}/", "put"],
+      ["/pages/{pageId}/", "delete"],
+      ["/site-files/", "post"],
+      ["/site-files/{siteFileId}/", "put"],
+      ["/site-files/{siteFileId}/", "delete"],
+      ["/site-files/{siteFileId}/publish/", "post"],
+      ["/site-files/{siteFileId}/reset/", "post"],
+      ["/channels/{channelId}/", "put"],
+      ["/media_files/presigned_urls/", "post"],
+    ] as const;
+
+    for (const [pathname, method] of operations) {
+      const operation = OPENAPI_DOCUMENT.paths?.[pathname]?.[method];
+      const serialized = JSON.stringify(operation?.parameters ?? []);
+      expect(serialized, `${method.toUpperCase()} ${pathname}`)
+        .toContain("Microfeed-Correlation-Id");
+      expect(serialized, `${method.toUpperCase()} ${pathname}`)
+        .toContain("Microfeed-Causation-Id");
+    }
+  });
+
+  it("keeps Page navigation order out of individual Page inputs", () => {
+    const createInput = OPENAPI_DOCUMENT.components?.schemas
+      ?.PageCreateInput as {properties?: Record<string, unknown>};
+    const pageOutput = OPENAPI_DOCUMENT.components?.schemas
+      ?.Page as {properties?: Record<string, unknown>};
+
+    expect(createInput.properties).not.toHaveProperty("navigation_order");
+    expect(pageOutput.properties).toHaveProperty("navigation_order");
+  });
+
+  it("documents when Page navigation settings take effect", () => {
+    const pageInput = OPENAPI_DOCUMENT.components?.schemas?.PageInput as {
+      properties?: Record<string, {description?: string}>;
+    };
+    const pageOutput = OPENAPI_DOCUMENT.components?.schemas?.Page as {
+      properties?: Record<string, {description?: string}>;
+    };
+
+    for (const schema of [pageInput, pageOutput]) {
+      expect(schema.properties?.show_in_navigation?.description)
+        .toContain("only active when status is published");
+      expect(schema.properties?.show_in_navigation?.description)
+        .toContain("stored but ignored until the Page is published");
+      expect(schema.properties?.show_in_navigation?.description)
+        .toContain("unlisted Page, it is always forced to false");
+    }
+  });
+
   it("documents resolved current-year copyright output", () => {
     const specification = JSON.stringify(OPENAPI_DOCUMENT);
     expect(specification).toContain("{{current_year}}");
@@ -194,7 +321,7 @@ describe("generated API reference", () => {
           required: ["content_text", "title"],
         },
       },
-      required: ["highlights"],
+      required: ["type", "highlights"],
     });
   });
 });

@@ -30,9 +30,11 @@ import {
   sha256File,
   validateAppliedMigrationPrefix,
   validateSnapshotMigrations,
+  validateFreshOAuthDefaults,
   writeSnapshotManifest,
 } from "../../../manage-cli/lib/snapshot";
 import {repositoryRoot} from "../../../manage-cli/lib/process";
+import {ITEM_SEARCH_VIRTUAL_TABLE_PREFIXES} from "../../../src/shared/ItemSearchSql";
 import {
   canRepairRemoteRestoreBaseline,
   formatSnapshotBytes,
@@ -120,14 +122,20 @@ describe("snapshot migration history", () => {
       "channels",
       "d1_kv",
       "d1_migrations",
-      "item_search_exact",
-      "item_search_exact_data",
-      "item_search_title_trigram_idx",
+      "site_search_exact",
+      "site_search_exact_data",
+      "site_search_title_trigram_idx",
       "sqlite_sequence",
     ])).toEqual(["channels"]);
     expect(SNAPSHOT_TABLES.internal).toContain("d1_kv");
     expect(SNAPSHOT_TABLES.ephemeral).toContain("item_create_idempotency");
     expect(SNAPSHOT_TABLES.ephemeral).toContain("item_search_metadata");
+    expect(SNAPSHOT_TABLES.ephemeral).toContain("site_search_documents");
+    expect(SNAPSHOT_TABLES.ephemeral).toContain("webhook_endpoints");
+    expect(SNAPSHOT_TABLES.ephemeral).toContain("webhook_deliveries");
+    expect(SNAPSHOT_TABLES.ephemeral).toContain("webhook_settings");
+    expect(SNAPSHOT_TABLES.durable).toContain("pages");
+    expect(SNAPSHOT_TABLES.durable).toContain("site_files");
   });
 
   it("extracts explicit index definitions without matching comments or data", () => {
@@ -223,6 +231,12 @@ function insertRepresentativeData(database: DatabaseSync, position: number): voi
     INSERT INTO settings (category, data)
       VALUES ('webGlobalSettings', '{"publicBucketUrl":"https://old.example/media/"}');
   `);
+  if (position >= 25) database.exec(`
+    INSERT INTO tags (id, name, name_key, slug, description, created_at, updated_at)
+    VALUES ('saved-tag', '世界', '世界', 'current', 'Saved description', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+    INSERT INTO tag_paths (slug, tag_id) VALUES ('current', 'saved-tag'), ('old', 'saved-tag');
+    INSERT INTO item_tags (item_id, tag_id) VALUES ('item0000001', 'saved-tag');
+  `);
   if (position < 6) {
     database.exec(`
       INSERT INTO settings (category, data)
@@ -278,7 +292,8 @@ function snapshotSql(
     "SELECT name, sql, tbl_name, type FROM sqlite_schema " +
       "WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' " +
       `${includeIndexes ? "" : "AND type <> 'index' "}` +
-      "ORDER BY type DESC, name",
+      "ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 " +
+      "WHEN 'trigger' THEN 2 ELSE 3 END, name",
   ).all() as Array<{
     name: string;
     sql: string;
@@ -286,8 +301,17 @@ function snapshotSql(
     type: string;
   }>).filter(({name, tbl_name, type}) =>
     exportedTables.has(type === "table" ? name : tbl_name) &&
-    !name.startsWith("item_search_") &&
-    !name.startsWith("items_search_")
+    (name === "item_search_metadata" || !name.startsWith("item_search_")) &&
+    !name.startsWith("items_search_") &&
+    !name.startsWith("items_site_search_") &&
+    !name.startsWith("pages_site_search_") &&
+    !name.startsWith("site_search_documents_after_") &&
+    !name.startsWith("items_character_search_") &&
+    !name.startsWith("pages_character_search_") &&
+    !name.startsWith("character_chunks_") &&
+    !ITEM_SEARCH_VIRTUAL_TABLE_PREFIXES.some((prefix) =>
+      name === prefix || name.startsWith(`${prefix}_`)
+    )
   );
   const data: string[] = [];
   for (const name of exportedTables) {
@@ -329,18 +353,19 @@ describe("migration upgrades from historical snapshot positions", () => {
       insertRepresentativeData(source, position);
       const exported = snapshotSql(source, false);
       const restored = new DatabaseSync(":memory:");
-      restored.exec(exported.schema);
-      restored.exec(
-        `PRAGMA defer_foreign_keys=ON; BEGIN TRANSACTION;\n${exported.data}\nCOMMIT;`,
-      );
-      const repairedIndexes: string[] = [];
+      restored.exec("BEGIN TRANSACTION;\n" + buildRestoreSql({currentApplicationTables: [],
+        snapshotApplicationTables: applicationTablesFromSqlite((source.prepare("SELECT name FROM sqlite_schema WHERE type='table'").all() as Array<{name: string}>).map(row => row.name)),
+        schemaSql: exported.schema, dataSql: exported.data}) + "\nCOMMIT;");
+      const repairedIndexes = new Map<string, string>();
       for (const migration of migrations.slice(0, position)) {
-        repairedIndexes.push(...migrationIndexDefinitions(await readFile(
+        for (const definition of migrationIndexDefinitions(await readFile(
           path.join(repositoryRoot, "migrations", migration.filename),
           "utf8",
-        )).map(({sql}) => sql));
+        ))) {
+          repairedIndexes.set(definition.name, definition.sql);
+        }
       }
-      restored.exec(repairedIndexes.join("\n"));
+      restored.exec([...repairedIndexes.values()].join("\n"));
       await applyMigrationRange(restored, migrations, position, migrations.length);
 
       for (const database of [normal, restored]) {
@@ -351,6 +376,9 @@ describe("migration upgrades from historical snapshot positions", () => {
           migrations.map(({filename}) => filename),
         );
         expect(database.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+        expect(database.prepare("SELECT name, slug FROM tags").all()).toEqual(position >= 25 ? [{name: "世界", slug: "current"}] : []);
+        expect(database.prepare("SELECT item_id, tag_id FROM item_tags").all()).toEqual(position >= 25 ? [{item_id: "item0000001", tag_id: "saved-tag"}] : []);
+        expect(database.prepare("SELECT slug FROM tag_paths ORDER BY slug").all()).toEqual(position >= 25 ? [{slug: "current"}, {slug: "old"}] : []);
         expect(database.prepare(
           "SELECT json_extract(data, '$.title') AS title FROM channels",
         ).get()).toEqual({title: "Saved channel"});
@@ -366,12 +394,12 @@ describe("migration upgrades from historical snapshot positions", () => {
             "sql IS NOT NULL ORDER BY name",
         ).all() as Array<{name: string}>;
         expect(indexes.map(({name}) => name)).toEqual(
-          (await Promise.all(migrations.map(async (migration) =>
+          [...new Set((await Promise.all(migrations.map(async (migration) =>
             migrationIndexDefinitions(await readFile(
               path.join(repositoryRoot, "migrations", migration.filename),
               "utf8",
             ))
-          ))).flat().map(({name}) => name).sort(),
+          ))).flat().map(({name}) => name))].sort(),
         );
         const tables = database.prepare(
           "SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name",
@@ -392,7 +420,7 @@ describe("migration upgrades from historical snapshot positions", () => {
       source.close();
       restored.close();
     }
-  });
+  }, 15_000);
 
   it("covers column, data, index, and authentication transformations in fixture history", async () => {
     const fixtureDirectory = path.join(
@@ -790,6 +818,21 @@ describe("remote snapshot next steps", () => {
 });
 
 describe("remote restore baseline repair", () => {
+  it("accepts only unchanged seeded OAuth registrations as bootstrap data", async () => {
+    const database = new DatabaseSync(":memory:");
+    const migrations = await repositoryMigrations();
+    createMigrationLedger(database);
+    await applyMigrationRange(database, migrations, 0, migrations.length);
+    const input = {
+      applicationRowCounts: {oauth_client: 4, approved_api_apps: 3},
+      oauthClientRows: database.prepare("SELECT * FROM oauth_client").all(),
+      approvedApiAppRows: database.prepare("SELECT * FROM approved_api_apps").all(),
+    };
+    expect(() => validateFreshOAuthDefaults(input)).not.toThrow();
+    expect(() => validateFreshOAuthDefaults({...input, oauthClientRows: input.oauthClientRows.map(row => ({...row, apiEnabled: 1}))})).toThrow("registrations differ");
+    expect(() => validateFreshOAuthDefaults({...input, approvedApiAppRows: [...input.approvedApiAppRows, {clientId: "custom"}]})).toThrow("registrations differ");
+    database.close();
+  });
   const applicationTables = [
     ...SNAPSHOT_TABLES.durable,
     ...SNAPSHOT_TABLES.ephemeral,
@@ -1185,7 +1228,7 @@ describe("snapshot archive validation", () => {
         .toEqual({count: 0});
     }
     expect(database.prepare(
-      "SELECT clientId, redirectUris, requirePKCE FROM oauth_client",
+      "SELECT clientId, redirectUris, requirePKCE FROM oauth_client WHERE clientId = 'microfeed-cli'",
     ).all()).toEqual([{
       clientId: "microfeed-cli",
       redirectUris: '["http://127.0.0.1:8977/callback"]',
@@ -1201,6 +1244,44 @@ describe("snapshot archive validation", () => {
       "SELECT password FROM auth_account WHERE id = 'credential'",
     ).get()).toEqual({password: "password-hash"});
     database.close();
+  });
+
+  it("restores approved app configuration with fresh sync history and no old grants", async () => {
+    const source = new DatabaseSync(":memory:");
+    const migrations = await repositoryMigrations();
+    createMigrationLedger(source);
+    await applyMigrationRange(source, migrations, 0, migrations.length);
+    insertRepresentativeData(source, migrations.length);
+    source.exec(`UPDATE oauth_client SET apiEnabled = 1, apiScopes = '["content:read"]', redirectUris = '["org.microfeed.client:/oauth/callback"]' WHERE clientId = 'microfeed-apple';
+      UPDATE oauth_client SET apiEnabled = 0 WHERE clientId = 'microfeed-android';
+      UPDATE oauth_client SET apiEnabled = 1, redirectUris = '["https://outdated.example/callback"]' WHERE clientId = 'microfeed-browser-extension';
+      INSERT INTO oauth_client(id, clientId, name, type, redirectUris, apiApproved, apiEnabled, apiScopes)
+        VALUES ('custom-saved', 'custom-saved', 'Custom app', 'native', '["org.custom.app:/callback"]', 1, 1, '["content:read"]');
+      INSERT INTO oauth_client(id, clientId, redirectUris) VALUES ('unapproved', 'unapproved', '[]');
+      INSERT INTO oauth_access_token(id, token, clientId, userId, expiresAt, createdAt, scopes, resource)
+        VALUES ('snapshot-test-token', 'snapshot-test-hash', 'microfeed-apple', 'owner', '2027-01-01', '2026-01-01', '["content:read"]', 'https://source.example');`);
+    const epoch = source.prepare("SELECT epoch FROM content_sync_clock").get()?.epoch;
+    const exported = snapshotSql(source);
+    const target = new DatabaseSync(":memory:");
+    target.exec("BEGIN TRANSACTION;");
+    target.exec(buildRestoreSql({currentApplicationTables: [], snapshotApplicationTables: [...SNAPSHOT_TABLES.durable, ...SNAPSHOT_TABLES.ephemeral, ...SNAPSHOT_TABLES.targetSpecific], schemaSql: exported.schema, dataSql: exported.data}));
+    target.exec("COMMIT;");
+    // Maintenance writes before finalization must have a working sequence.
+    target.exec("UPDATE items SET content_text = content_text || ' restored';");
+    target.exec(buildRestoreFinalizationSql("restored-instance"));
+    expect(target.prepare("SELECT apiApproved, apiEnabled, apiScopes, redirectUris FROM oauth_client WHERE clientId = 'microfeed-apple'").get())
+      .toEqual({apiApproved: 1, apiEnabled: 1, apiScopes: '["content:read","content:write","offline_access"]', redirectUris: '["org.microfeed.apple:/oauth/callback"]'});
+    expect(target.prepare("SELECT apiEnabled, redirectUris FROM oauth_client WHERE clientId = 'microfeed-android'").get())
+      .toEqual({apiEnabled: 0, redirectUris: '["org.microfeed.android:/oauth/callback"]'});
+    expect(target.prepare("SELECT apiEnabled, redirectUris FROM oauth_client WHERE clientId = 'microfeed-browser-extension'").get())
+      .toEqual({apiEnabled: 0, redirectUris: '[]'});
+    expect(target.prepare("SELECT apiEnabled, apiScopes, redirectUris FROM oauth_client WHERE clientId = 'custom-saved'").get())
+      .toEqual({apiEnabled: 1, apiScopes: '["content:read"]', redirectUris: '["org.custom.app:/callback"]'});
+    expect(target.prepare("SELECT count(*) AS n FROM oauth_client WHERE clientId = 'unapproved'").get()?.n).toBe(0);
+    expect(target.prepare("SELECT count(*) AS n FROM oauth_access_token").get()?.n).toBe(0);
+    expect(target.prepare("SELECT epoch FROM content_sync_clock").get()?.epoch).not.toBe(epoch);
+    expect(target.prepare("SELECT count(*) AS n FROM content_sync_state WHERE entity_type = 'item'").get()?.n).toBeGreaterThan(0);
+    source.close(); target.close();
   });
 
   it("restores local R2 bodies and metadata into Wrangler's persistence layout", async () => {

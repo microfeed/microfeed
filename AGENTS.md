@@ -5,12 +5,18 @@
 - When a user asks to implement, fix, refactor, test, document, update CI, or
   otherwise change this repository, use the `develop-microfeed` skill. Do not
   use it for read-only questions, explanations, reviews, or status reports.
+- For documentation changes, also use the `document-microfeed` skill. For
+  changes to the bundled default theme or generic theme starter, also use the
+  `develop-microfeed-theme` skill.
 - Do not make changes directly on `main`. Create or continue a focused branch
   named `<type>/<short-kebab-case>` where `<type>` is `feature`, `fix`, `docs`,
   `refactor`, `test`, `ci`, or `chore`. Existing nonconforming branches may be
   continued when they already contain the task's work.
 - Preserve unrelated changes. Never stash, reset, discard, or stage them to
   make a task branch clean; use an isolated worktree when necessary.
+- Refrain from adding trivial unit tests or tests that merely mirror the
+  implementation. Focus new tests on meaningful behavior, regressions, and
+  public contracts; do not add tests solely for coverage counts.
 - Before publishing, run `git diff --check` and `yarn check`, commit only the
   scoped files with a concise imperative title, and open a draft pull request
   against `microfeed/microfeed` when GitHub authentication is available.
@@ -18,17 +24,25 @@
   handing work back. Confirm each process has exited so a human operator can
   run `yarn dev` without a port conflict; never stop a server you did not start.
 
-## Cloudflare deployment
+## Instance management and Cloudflare deployment
 
-- When a user asks to install, deploy, publish, update, configure, destroy,
-  remove, or uninstall microfeed on Cloudflare, use the repository's
-  `deploy-microfeed` skill.
-- Perform every Cloudflare deployment change through `yarn manage`. Do not
-  improvise with raw Wrangler commands, direct Cloudflare API calls, or a
-  separate deployment implementation.
+- When a user asks a coding agent to operate `npx @microfeed/cli manage` or
+  `yarn manage` against local or Cloudflare state, use the repository's
+  `deploy-microfeed` skill. This covers
+  accounts, initialization, connection, development, deployment, themes,
+  snapshots, status, destruction, Pages migration, domains, Access, built-in
+  authentication, configuration, and instance selection.
+- Perform every Cloudflare deployment change through the management engine.
+  Prefer `npx @microfeed/cli manage` outside a user-managed clone; use
+  `yarn manage` when already working inside one. When the launcher selected the
+  `npx` prefix, translate every `yarn manage` and `yarn dev` example below to
+  `npx @microfeed/cli manage` and `npx @microfeed/cli manage dev`.
 - Do not use or recommend Cloudflare repository imports, Workers Builds,
-  deploy buttons, GitHub Actions, or API-token deployment. Both people and
-  agents deploy from a local clone through `yarn manage`.
+  deploy buttons, or API-token deployment. The repository-owned manual GitHub
+  Actions workflow may create a collision-checked site or update an existing
+  site from a trusted ref with fresh device authorization on every run. It must
+  call `yarn manage`, keep Wrangler and microfeed state ephemeral, and log out
+  after the run.
 - Treat `docs/manage-cli.md` as the canonical command, option, side-effect, and
   safety reference for both people and agents. Read the relevant command
   section before using an unfamiliar or destructive option. Keep that reference
@@ -44,9 +58,9 @@
   or SSL settings. Report the final Workers & Pages, D1, and R2 dashboard links,
   the exact resource names, and whether each should be absent or preserved.
 - Never ask for or accept a Cloudflare token or microfeed password in chat.
-  Codex must never use `--admin-password`; that unsafe option is only for
-  non-Codex automation whose operator accepts command-history and process-list
-  exposure.
+  Coding agents must never use `--admin-password`; that unsafe option is only
+  for unattended automation whose operator accepts command-history and
+  process-list exposure.
 - Discover authorization and accounts first with `yarn manage accounts --json`.
   When the user wants a separate named login, use `yarn manage accounts
   --profile <name> --reauthorize`; do not replace another Wrangler profile.
@@ -77,7 +91,26 @@
 - Keep stable, unprocessed public assets in `public/`; do not move them into the
   source bundle or change their public URLs without an explicit migration.
 
+## Theme repositories
+
+- When a user asks a coding agent to initialize, export, copy, fork, inspect,
+  or begin developing a theme from a saved instance, use the repository's
+  `export-microfeed-theme` skill.
+- Use `yarn manage theme init` to create a new theme identity from the site's
+  effective appearance. Use `yarn manage theme export` when the user wants an
+  exact installed immutable version and must preserve its package identity.
+- Initialize or export and verify only. Do not install, activate, deactivate,
+  delete, stage, commit, create a remote, or push unless the user separately
+  requests that action. Stop every preview server started for verification.
+
 ## API contracts and documentation
+
+- Do not add unit tests that assert prose, headings, links, command snippets,
+  sidebar labels, or exact file contents in `docs/` or any `README.md`.
+  Documentation must remain manually editable without requiring matching test
+  changes. Validate documentation with `yarn docs:check` and `git diff --check`,
+  and test executable behavior, schemas, generators, and public contracts at
+  their implementation boundaries instead of testing their rendered prose.
 
 - Treat `src/shared/ApiSchemas.ts` and `src/shared/OpenApiDocument.ts` as the
   source of truth for the external API contract. Define reusable request and
@@ -102,8 +135,9 @@
 
 ## Content management CLI
 
-- When a user asks Codex to list, read, create, update, delete, or upload media
-  for content on a microfeed site, use the `manage-microfeed-content` skill.
+- When a user asks a coding agent to list, read, create, update, delete, or
+  upload media for content on a microfeed site, use the
+  `manage-microfeed-content` skill.
   Do not use that operational skill when changing the CLI implementation or
   documentation itself.
 - Treat `docs/microfeed-cli.md` as the canonical command, option, output, and

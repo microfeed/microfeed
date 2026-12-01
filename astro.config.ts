@@ -2,6 +2,27 @@ import cloudflare from "@astrojs/cloudflare";
 import react from "@astrojs/react";
 import {defineConfig, sessionDrivers} from "astro/config";
 import type {Connect, Plugin} from "vite";
+import {credentialFreeClientRequest} from "./src/shared/ClientCors";
+
+function allowCredentialFreeClientRequests(): Plugin {
+  return {
+    name: "microfeed-public-client-development-requests",
+    configureServer(server) {
+      const middleware: Connect.NextHandleFunction = (request, _response, next) => {
+        let path: string;
+        try {path = new URL(request.url ?? "/", "http://localhost").pathname;} catch {next(); return;}
+        if (request.headers["sec-fetch-site"] === "cross-site" && request.headers["sec-fetch-mode"] === "cors" &&
+          credentialFreeClientRequest(path, request.method?.toUpperCase() ?? "", request.headers.cookie !== undefined)) {
+          // Let the application enforce credential-based API/OAuth policy. Keep
+          // the actual Origin header for its own cookie/origin protections.
+          request.headers["sec-fetch-site"] = "same-site";
+        }
+        next();
+      };
+      return () => server.middlewares.stack.unshift({handle: middleware, route: ""});
+    },
+  };
+}
 
 const THEME_PREVIEW_ASSET_DESTINATIONS = new Set([
   "audio",
@@ -86,6 +107,8 @@ export default defineConfig({
   }),
   integrations: [react()],
   output: "server",
+  // The middleware preserves this guard with narrow OAuth machine-endpoint exceptions.
+  security: {checkOrigin: false},
   prefetch: {
     prefetchAll: false,
     defaultStrategy: "hover",
@@ -99,10 +122,14 @@ export default defineConfig({
   // keeping direct file URLs (for example, .png and .xml) slashless.
   trailingSlash: "ignore",
   vite: {
+    // Let application middleware answer API/OAuth preflights. Keep Vite's
+    // default localhost-only origin policy for source and development assets.
+    server: {cors: {preflightContinue: true}},
     optimizeDeps: {
       include: ["better-auth/client/plugins", "better-auth/react"],
     },
     plugins: [
+      allowCredentialFreeClientRequests(),
       allowSandboxedThemePreviewAssets(),
       optimizeWorkerDependencies(),
     ],

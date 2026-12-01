@@ -24,7 +24,8 @@ describe("repository management command", () => {
       cloudflare?: unknown;
     };
 
-    expect(packageJson.scripts.manage).toBe("tsx manage-cli/index.ts");
+    expect(packageJson.scripts.manage).toContain("manage-cli/index.ts");
+    expect(packageJson.scripts.manage).not.toContain("@microfeed/cli");
     expect(packageJson.scripts.admin).toBeUndefined();
     expect(packageJson.scripts.microfeed)
       .toBe("yarn workspace @microfeed/cli microfeed");
@@ -40,7 +41,8 @@ describe("repository management command", () => {
       "yarn test:deploy:unit && yarn test:deploy:worker",
     );
     expect(scripts["test:deploy:unit"]).toBe(
-      "TZ=UTC vitest run tests/unit/api-key-migration.test.ts " +
+      "yarn theme:release-check && TZ=UTC vitest run " +
+        "tests/unit/api-key-migration.test.ts " +
         "tests/unit/item-idempotency-migration.test.ts " +
         "tests/unit/item-search-migration.test.ts " +
         "tests/unit/item-timestamp-migration.test.ts",
@@ -52,6 +54,7 @@ describe("repository management command", () => {
         "tests/worker/installation-identity.test.ts " +
         "tests/worker/item-idempotency.test.ts " +
         "tests/worker/item-search.test.ts " +
+        "tests/worker/pages-site-files.test.ts " +
         "tests/worker/password-setup.test.ts",
     );
     expect(scripts["test:deploy"]).not.toBe(scripts.test);

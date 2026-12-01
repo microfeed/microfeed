@@ -1,4 +1,4 @@
-import {apiKeyExists, readApiAccessSettings} from "./api-keys";
+import {apiKeyScopes, readApiAccessSettings} from "./api-keys";
 import {builtInAdminAuthEnabled} from "@/shared/AdminAuth";
 import {
   API_BASE_PATH,
@@ -36,7 +36,19 @@ function integrationSuffix(suffix: string, legacy: boolean): boolean {
     /^items\/[^/]+\/$/u.test(suffix) ||
     /^channels\/[^/]+\/$/u.test(suffix) ||
     suffix === "media_files/presigned_urls/" ||
-    (!legacy && suffix === "search/");
+    (!legacy && (
+      suffix === "tags/" || /^tags\/[^/]+\/$/u.test(suffix) ||
+      /^tags\/by-id\/[^/]+\/$/u.test(suffix) ||
+      suffix === "search/" ||
+      suffix === "sync/" ||
+      suffix === "pages/" ||
+      suffix === "pages/validate/" ||
+      /^pages\/[^/]+\/$/u.test(suffix) ||
+      suffix === "site-files/" ||
+      suffix === "site-files/validate/" ||
+      /^site-files\/[^/]+\/$/u.test(suffix) ||
+      /^site-files\/[^/]+\/(?:publish|reset)\/$/u.test(suffix)
+    ));
 }
 
 export function apiPathDetails(pathname: string): ApiPathDetails | null {
@@ -127,15 +139,20 @@ export async function decideApiRequest(
   }
   const apiKey = providedApiKey(request);
   if (!apiKey) return "unauthorized";
-  if (await apiKeyExists(database, apiKey)) return "allow-integration";
-  if (!builtInAdminAuthEnabled(adminAuthMode)) {
-    return "unauthorized";
-  }
-  const grant = await verifyOAuthAccessToken(database, apiKey);
-  if (!grant) return "unauthorized";
   const requiredScope = ["GET", "HEAD"].includes(request.method.toUpperCase())
     ? OAUTH_SCOPES.READ
     : OAUTH_SCOPES.WRITE;
+  const integrationScopes = await apiKeyScopes(database, apiKey);
+  if (integrationScopes) {
+    return integrationScopes.has(requiredScope)
+      ? "allow-integration"
+      : "insufficient-scope";
+  }
+  if (!builtInAdminAuthEnabled(adminAuthMode)) {
+    return "unauthorized";
+  }
+  const grant = await verifyOAuthAccessToken(database, apiKey, new URL(request.url).origin);
+  if (!grant) return "unauthorized";
   return grant.scopes.has(requiredScope)
     ? "allow-integration"
     : "insufficient-scope";

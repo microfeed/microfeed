@@ -1,55 +1,91 @@
 ---
 name: deploy-microfeed
-description: Deploy and administer microfeed on Cloudflare from a local repository clone using the project-owned yarn manage CLI. Use when a user asks Codex to install, initialize, deploy, publish, update, connect, check, configure, destroy, remove, or uninstall a microfeed Worker, D1 database, R2 bucket, administrator login, preview environment, or custom domain.
+description: Deploy and administer microfeed through the source-code-free @microfeed/cli launcher or the project-owned yarn manage CLI. Use when a user asks a coding agent to operate a local or Cloudflare instance, including accounts, initialization, connection, development, deployment, themes, snapshots, status, destruction, Pages migration, domains, Access, built-in authentication, configuration, or instance selection.
 ---
 
 # Deploy microfeed
 
-Use `yarn manage` as the only interface that changes Cloudflare. Do not replace
-the CLI workflow with raw Wrangler commands, Cloudflare API calls, an MCP
-server, a plugin, or dashboard-created Worker, D1, or R2 resources.
+Use the repository-owned `yarn manage` engine as the only interface that
+changes Cloudflare. Outside a repository clone, invoke that same engine through
+`npx @microfeed/cli manage`. Do not replace the CLI workflow with raw Wrangler
+commands, Cloudflare API calls, an MCP server, a plugin, or dashboard-created
+Worker, D1, or R2 resources.
 
 Read the relevant command section in the canonical
 [`yarn manage` reference](../../../docs/manage-cli.md) before using an unfamiliar
 command or option. Treat that document as the complete capability and
 side-effect contract; keep this skill focused on agent sequencing and safety.
 
-microfeed supports one deployment engine: `yarn manage` from a local repository
-clone. A person may run it directly or ask a local agent to operate it, but do
-not offer Cloudflare repository imports, Workers Builds, deploy buttons, GitHub
-Actions, raw Wrangler deploys, or API-token deployment as alternatives. If a
-user asks for a dashboard-only or hosted deployment, explain that it is not
-supported and guide them to the local `yarn manage` workflow. Never request
-their Cloudflare email, password, private password-setup link, or token in chat.
+microfeed supports one deployment engine. A person may run `yarn manage` from
+a trusted clone, a local coding agent may use `npx @microfeed/cli manage` to
+copy the exact bundled release into a private cache and forward commands to
+that engine, or a person may use the repository-owned manual GitHub Actions
+workflow to create or update a site with fresh device authorization. Do not
+offer Cloudflare repository imports, Workers Builds, deploy buttons, raw
+Wrangler deploys, API-token deployment, or another Actions workflow as
+alternatives. Never request a Cloudflare email, password, private
+password-setup link, or token in chat.
+
+Choose one command prefix for the session:
+
+- When the user or launcher invoked `npx @microfeed/cli manage`, use that exact
+  prefix for every management command. Translate every `yarn manage …` example
+  below to `npx @microfeed/cli manage …`, and translate `yarn dev …` to
+  `npx @microfeed/cli manage dev …`.
+- When operating inside a user-managed trusted microfeed clone, use the
+  documented `yarn manage` and `yarn dev` commands directly.
 
 ## Guardrails
 
-- Use this workflow only from local Codex with a browser that can complete
-  Wrangler's local OAuth callback. Do not attempt it from hosted or headless
-  Codex.
+- Use management commands from a local interactive session that can complete
+  Wrangler's localhost browser callback. The only supported headless exception
+  is the repository-owned manual Actions workflow for creating or updating a
+  site; its `--device` flow requires a person to approve every run.
 - Never request a password or Cloudflare token in chat. Never use
   `--admin-password`; that deliberately unsafe option exists only for
-  non-Codex automation whose operator accepts shell-history, process-list,
+  unattended automation whose operator accepts shell-history, process-list,
   transcript, and CI-log exposure.
 - Relay the one-time password-creation URL printed by `yarn manage` exactly once
   so the user can open it. Treat it as private: never ask the user to paste it
   back, write it to a file, reuse it in another command, or expose it after it
   has served its handoff.
-- Stop before deployment when the Wrangler browser OAuth callback is
-  unavailable.
-- Inspect `git status --short` before deploying. If the working tree is dirty,
-  identify that the current files will be built and obtain explicit approval
-  to deploy them. Do not modify, discard, or stash the changes.
+- Stop before deployment when neither the Wrangler browser callback nor the
+  documented manual Actions device flow is available.
+- In a user-managed clone, inspect `git status --short` before deploying. If
+  the working tree is dirty, identify that the current files will be built and
+  obtain explicit approval to deploy them. Do not modify, discard, or stash
+  the changes. The published launcher instead verifies the file manifest for
+  the exact release bundled with `@microfeed/cli` before every forwarded
+  command and recreates only its private source cache when verification fails;
+  never edit the launcher cache.
 - Treat changes to `package.json`, `yarn.lock`, `.yarn/`, `manage-cli/`,
-  `wrangler.jsonc`, `wrangler.template.jsonc`, `astro.config.ts`, or this skill
-  as security-sensitive because deployment executes or trusts them. Inspect
-  their diffs and any untracked files, name them to the user, and recommend a
-  clean trusted checkout. Continue only when the user explicitly trusts those
-  exact changes; a generic approval of a dirty tree is insufficient.
+  `.github/workflows/create-or-update-microfeed.yml`, `wrangler.jsonc`,
+  `wrangler.template.jsonc`, `astro.config.ts`, or this skill as
+  security-sensitive because deployment executes or trusts them. Inspect their
+  diffs and any untracked files, name them to the user, and recommend a clean
+  trusted checkout. Continue only when the user explicitly trusts those exact
+  changes; a generic approval of a dirty tree is insufficient.
+- For the manual Actions workflow, create a collision-checked new site or
+  update an existing compatible site. Require a trusted selected ref and a
+  fresh `--device` authorization, keep
+  `XDG_CONFIG_HOME` and `MICROFEED_STATE_DIRECTORY` under the hosted runner's
+  temporary directory, exclude both from caches, and run `wrangler logout` in
+  an always-run cleanup step. Never add a Cloudflare credential to repository
+  secrets or expose it in workflow output. New-site mode may use the
+  operator-created `MICROFEED_ADMIN_PASSWORD` Actions secret for unattended
+  built-in login setup; it is not a Cloudflare credential and should be removed
+  after initialization succeeds.
 - Explain the external changes before starting: fresh initialization can
   create a Worker, D1 database, R2 bucket, Worker secrets, and, only when
   selected, a Worker Custom Domain with Cloudflare-managed DNS and
   certificates.
+- Keep never-provisioned webhooks off unless the user explicitly asks to enable
+  them for an exact production or preview site. Preserve an existing enabled or
+  disabled lifecycle state during ordinary deployment; never change it without
+  an explicit request. First opt-in creates a dedicated Queue, producer and
+  consumer bindings, an hourly maintenance trigger, and an endpoint-secret
+  encryption key, so it requires its own approval and exact
+  `--enable-webhooks` command.
 - Delete a deployment only through `yarn manage destroy`, after its dry run and
   explicit approval of the exact resource list. Never delete reused data,
   bypass identity or replacement-resource checks, pass `--yes`, or improvise
@@ -122,13 +158,33 @@ successful steps were undone.
 - Fresh Cloudflare installation: `yarn manage init`
 - Saved Cloudflare installation: `yarn manage deploy`
 - Explicitly enable deferred media storage: `yarn manage deploy --enable-r2`
+- Explicitly enable production webhooks:
+  `yarn manage deploy --enable-webhooks --instance <instance-name>`
+- Explicitly enable preview webhooks:
+  `yarn manage deploy --preview --enable-webhooks --instance <instance-name>`
+- Disable production webhook infrastructure while retaining its Queue and
+  encryption secret:
+  `yarn manage deploy --disable-webhooks --instance <instance-name>`
+- Disable preview webhook infrastructure independently:
+  `yarn manage deploy --preview --disable-webhooks --instance <instance-name>`
+- Disable local Queue and Cron simulation for one run only:
+  `yarn dev --disable-webhooks --instance <instance-name>`
 - Prepare an `init --local` instance without starting it: `yarn manage deploy --local`
 - Existing compatible Worker not saved in this clone: `yarn manage connect`;
   connecting is read-only, so ask again before a later deployment
+- Isolated local development server: `yarn manage dev`
+- Theme initialization and live version management: `yarn manage theme`; use
+  [`export-microfeed-theme`](../export-microfeed-theme/SKILL.md) when creating
+  or exporting a standalone authoring repository
+- Portable backup or restore: `yarn manage snapshot`
 - Diagnostics only: `yarn manage status`
 - Destruction plan or removal: `yarn manage destroy`
+- Side-by-side migration from Cloudflare Pages: `yarn manage migrate-pages`
 - Production custom domain: `yarn manage domain`
+- Optional user-managed Cloudflare Access: `yarn manage access`
 - Administrator login or dashboard-path changes: `yarn manage auth`
+- Generate and validate local configuration: `yarn manage config`
+- List or select saved instances: `yarn manage instances` or `yarn manage use`
 - Isolated preview after production exists: `yarn manage init --preview`
 
 Use `init --no-r2` only when the user explicitly wants a content-only or test
@@ -139,34 +195,51 @@ Preview and Cloudflare snapshot operations require production R2 to be ready.
 Use `--instance <name>` whenever more than one saved instance exists or the
 user named a target. Do not deploy a local-only instance to Cloudflare.
 
-## Fresh-clone workflow
+When the user asks to enable webhooks, repeat the exact target environment.
+Explain that first enablement creates one dedicated Queue and encryption secret,
+while later enables verify and reuse their exact saved identities. An ordinary
+deployment preserves the saved state: enabled remains enabled, disabled remains
+detached, and unprovisioned remains off. Follow the normal dirty-checkout and
+Cloudflare authorization guardrails, run only the appropriate command above,
+then verify with `yarn manage status --instance <instance-name>` and report the
+Queue ID, producer binding, Worker consumer, delivery state, and Cron result.
+Do not infer preview from production or production from preview.
 
-1. Confirm the repository root contains `package.json`, `yarn.lock`, and
+When the user asks to stop one webhook integration, guide them to **Admin →
+Webhooks → Endpoints** to disable or delete that endpoint. When they ask to stop
+webhook infrastructure or periodic Worker checks, use the exact production or
+preview `--disable-webhooks` command above after repeating the target. Explain
+that it cancels pending deliveries, purges queued messages, and removes the
+producer, consumer, and every Cron while retaining endpoint data, delivery
+history, the dedicated Queue, and the encryption secret. Events during the
+disabled interval are not replayed. Rerunning enable or disable is idempotent;
+never recreate, rename, adopt, purge, resume, or delete the Queue outside
+`yarn manage`.
+
+## Prepared-workspace workflow
+
+1. When the published launcher handed off this skill, use its printed cached
+   repository and reference paths and keep using the public `npx` command
+   prefix. The launcher has already verified the bundled release source and run
+   `yarn install --immutable` with its pinned Yarn runtime; do not edit the
+   cached source or run a second checkout. In a user-managed clone, confirm the
+   repository root contains `package.json`, `yarn.lock`, and
    `manage-cli/index.ts`.
-2. Check `node --version` and require Node.js 24. Check Corepack and enable it
-   when Yarn is unavailable. Obtain approval before a command writes outside
-   the workspace.
-3. Before any command receives OAuth input, obtain network
-   approval and run `yarn install --immutable --check-cache`. This must
+2. Require Node.js 22.12 or newer with npm for the public `npx` invocation.
+   Ordinary deployment through the published launcher does not require Git or
+   Corepack. Git is command-specific for installing or updating a theme from
+   GitHub, initializing a theme repository unless `--no-git` is passed, and
+   `theme export --git`. In a user-managed clone, check its normal development
+   tools directly and obtain approval before a command writes outside the
+   workspace.
+3. In a user-managed clone, before any command receives OAuth input, obtain
+   network approval and run `yarn install --immutable --check-cache`. This must
    revalidate the locked packages and relink local dependencies even when
    `node_modules` already exists, unless the same trusted session just
-   completed that exact command.
-4. Collect non-secret choices in the plain language described above. Ask only
-   for the site name and administrator sign-in email initially. Then require an
-   explicit choice between a custom web address and the free Cloudflare
-   address; do not silently assume either. If the user wants a custom address,
-   collect its exact hostname. Map those answers to the internal values and
-   recommend the documented defaults:
-   - site name, internally used as the instance and Worker name: the user's
-     globally distinctive name
-   - content database (D1): `<worker-name>-db`
-   - media storage (R2): `<worker-name>-media`
-   - dashboard path (`--admin-path`): `admin`
-   - authentication: built-in email/password
-   - administrator sign-in email, internally passed as owner email: supplied by
-     the user
-   - custom domain: optional; collect an exact hostname when selected
-5. Discover the user's Cloudflare access before any deployment mutation:
+   completed that exact command. The launcher-owned workspace has already
+   completed its locked installation.
+4. Do not assume the user needs a new site. Discover their Cloudflare access
+   before collecting new-site choices or making any deployment mutation:
 
    ```console
    yarn manage accounts --json
@@ -183,17 +256,38 @@ user named a target. Do not deploy a local-only instance to Cloudflare.
    user wants to preserve the current login and add another, use
    `yarn manage accounts --profile <name> --reauthorize` instead. Do not work
    around OAuth with a token.
-6. When exactly one account is returned, use its full ID. When several are
+5. When exactly one account is returned, use its full ID. When several are
    returned, show each plain-language account name and the last eight ID
    characters, then ask the user which one owns the site. Duplicate names are
    expected; use the selected full ID. Never select the first account, and
    never begin initialization before this choice is resolved.
+6. Run `yarn manage instances --account-id <account-id> --json`. Use the
+   selected saved instance when one exists. Otherwise show every exact
+   compatible Worker candidate. Ask the user to choose when more than one is
+   available, then use the ready-to-run read-only `connect` command for the
+   chosen Worker and continue with **Existing installations**. Continue below
+   only when no compatible Worker is selected and the user wants a new site.
+   Collect the new site's non-secret choices in plain language. Ask only for
+   the site name and administrator sign-in email initially. Then require an
+   explicit choice between a custom web address and the free Cloudflare
+   address; do not silently assume either. If the user wants a custom address,
+   collect its exact hostname. Map those answers to the internal values and
+   recommend the documented defaults:
+   - site name, internally used as the instance and Worker name: the user's
+     globally distinctive name
+   - content database (D1): `<worker-name>-db`
+   - media storage (R2): `<worker-name>-media`
+   - dashboard path (`--admin-path`): `admin`
+   - authentication: built-in email/password
+   - administrator sign-in email, internally passed as owner email: supplied by
+     the user
+   - custom domain: optional; collect an exact hostname when selected
 7. Summarize the selected site and the services Cloudflare will create in
    plain language: the hosted application (Worker), content database (D1),
-   optional media storage (R2), protected dashboard path and administrator login, and
-   optional custom web address. Show the exact technical resource names in
-   parentheses for an auditable approval. Obtain approval for the browser
-   Cloudflare sign-in and exact Cloudflare changes before starting the
+   optional media storage (R2), protected dashboard path and administrator
+   login, and optional custom web address. Show the exact technical resource
+   names in parentheses for an auditable approval. Obtain approval for the
+   browser Cloudflare sign-in and exact Cloudflare changes before starting the
    initialization command.
 8. Start initialization with every known non-secret choice and the exact
    account ID so the user is not asked twice:
@@ -260,6 +354,15 @@ user named a target. Do not deploy a local-only instance to Cloudflare.
 
 ## Existing installations
 
+With published-launcher state, start with `accounts --json`; when several
+accounts are available, show their names and ID suffixes and ask the user to
+select one. Then run `instances --account-id <account-id> --json`. Use the
+selected saved instance when one exists. Otherwise show every exact compatible
+Worker candidate, ask the user to choose when more than one is available, and
+run the listed read-only `connect` command for the selected Worker. Obtain
+deployment approval before `deploy`. Run `init` only when the user chooses a
+new site rather than a discovered installation.
+
 Before updating, show the selected instance with `yarn manage instances` and
 confirm the target. Run `yarn manage accounts --json`, verify that the saved
 full account ID is still available, then run `yarn manage deploy --instance
@@ -286,6 +389,13 @@ verification failure as actionable. Preserve the CLI's error, explain the next
 safe step, and rerun the same management command after the user resolves it. Do
 not work around the failure with lower-level Cloudflare tooling.
 
+Webhook lifecycle commands perform retried, read-only D1 and Queue access
+preflight before changing infrastructure. If Cloudflare returns authentication
+code `10000`, use the exact fresh-process command printed by `yarn manage`.
+Never substitute a raw Wrangler command. A failure before the preflight leaves
+the Queue untouched; a later failure leaves a recorded transition that the
+same command resumes safely.
+
 ## Destruction workflow
 
 1. Treat requests to delete, destroy, remove, uninstall, or tear down a site as
@@ -297,7 +407,7 @@ not work around the failure with lower-level Cloudflare tooling.
 3. Always begin with the read-only plan:
 
    ```console
-   yarn manage destroy --instance <instance> --account-id <account-id> --dry-run
+   yarn manage destroy --instance <instance-name> --account-id <account-id> --dry-run
    ```
 
    Add `--preview` only when the user selected the preview. Never destroy
@@ -305,16 +415,20 @@ not work around the failure with lower-level Cloudflare tooling.
    the CLI.
 4. Relay the complete plan in plain language, including the site and account,
    public address, hosted application, database ID and name, media bucket,
-   custom address, reused/preserved status, local instance folder, and every
-   dashboard inspection URL. Explain that owned Cloudflare data deletion is
+   webhook Queue name, Queue ID, state, ownership, exact consumer, backlog,
+   Cron schedules, custom address, reused/preserved status, local instance
+   folder, and every dashboard inspection URL. Explain that confirmed
+   destruction verifies and detaches only the saved Worker's Queue consumer,
+   then deletes the instance-specific Queue even with `--keep-data`, while D1
+   and R2 may be preserved. Owned Cloudflare data deletion is
    permanent and that the local folder includes a separate development
    database and media sandbox. Ask whether the user wants to keep Cloudflare
    data; add `--keep-data` only when they explicitly choose it.
 5. Obtain explicit approval for that exact plan. Then run:
 
    ```console
-   yarn manage destroy --instance <instance> --account-id <account-id> \
-     --confirm <instance>
+   yarn manage destroy --instance <instance-name> --account-id <account-id> \
+     --confirm <instance-name>
    ```
 
    Preserve `--preview` or `--keep-data` from the approved plan. Do not use
@@ -325,13 +439,14 @@ not work around the failure with lower-level Cloudflare tooling.
    - hosted application and custom address absent;
    - owned database absent or explicitly preserved;
    - owned media storage absent or explicitly preserved;
+   - webhook Queue absent and Cron schedules removed;
    - local instance folder and development sandbox removed;
-   - final Workers & Pages, D1, and R2 list checks reported.
+   - final Workers & Pages, D1, R2, and Queues list checks reported.
 7. If interrupted, rerun the identical confirmed command. Rely on the CLI's
    recorded steps, identity checks, and replacement-resource refusal. Never
    clear its progress markers or delete a same-named replacement manually.
 8. Report automatic deletion and preserved resources separately. Do not inspect
    or change Zero Trust or SSL settings. Relay the final account-specific
-   Workers & Pages, D1, and R2 dashboard links, the exact name to find on each
+   Workers & Pages, D1, R2, and Queues dashboard links, the exact name to find on each
    page, and whether it should be absent or preserved. Ask the user to refresh
    the lists if Cloudflare has not reflected the change yet.
