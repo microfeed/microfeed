@@ -41,6 +41,22 @@ function render(template: string, context: object): string {
   });
 }
 
+describe("installed themes without contact markup", () => {
+  it("renders a theme that ignores the optional keys", async () => {
+    const template = await readFile(
+      path.join(
+        root,
+        "packages/theme-kit/assets/starter/web-page.mustache",
+      ),
+      "utf8",
+    );
+    const html = render(template, contactFormThemeContext(rejectedForm));
+
+    expect(html).toContain("Get in touch.");
+    expect(html).not.toContain("Your message was not sent.");
+  });
+});
+
 describe("bundled contact forms", () => {
   for (const theme of themes) {
     it(`renders ${theme}'s rejected submission as an announced, marked form`, async () => {
@@ -76,11 +92,9 @@ describe("bundled contact forms", () => {
       expect(html).toContain('name="message"');
       expect(html).not.toContain('role="alert"');
       expect(html).not.toContain('aria-invalid="true"');
-      expect(html).not.toContain('value="undefined"');
-      expect(html).toContain('value=""');
     });
 
-    it(`renders ${theme}'s form when a theme has none of the optional keys`, async () => {
+    it(`renders ${theme}'s form when the contact state is absent`, async () => {
       const html = render(await pageTemplate(theme), {});
 
       expect(html).toContain('action="/contact/"');

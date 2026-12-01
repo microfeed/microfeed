@@ -4,10 +4,11 @@ import type {APIRoute} from "astro";
 import {submitContactForm} from "@/server/contact/submission";
 
 /**
- * Public contact-form submission endpoint. JSON clients get a JSON response;
- * HTML forms that still post here get the redirect-after-post contract. The
+ * Public contact-form submission endpoint. JSON clients get a JSON response.
+ * HTML forms that still post here keep the redirect-after-post contract:
+ * `?sent=1` after a stored message and `?error=1` after a rejected one. The
  * bundled themes post to the contact Page itself so a rejected submission can
- * be rendered with its error state.
+ * be rendered with its error state instead.
  *
  * This route is public by design: it must never require admin authentication.
  */

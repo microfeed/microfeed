@@ -1,5 +1,5 @@
 import {env} from "cloudflare:workers";
-import {beforeEach, describe, expect, it} from "vitest";
+import {afterAll, beforeAll, beforeEach, describe, expect, it} from "vitest";
 
 import {
   ContactValidationError,
@@ -11,7 +11,11 @@ import {
   markContactMessageRead,
 } from "@/server/contact/service";
 import {submitContactForm} from "@/server/contact/submission";
-import {loadPublicPageRoute} from "@/server/pages/public";
+import {
+  handlePublicPageRequest,
+  type PublicPageRequestResult,
+} from "@/server/pages/public";
+import ThemeStore from "@/server/themes/ThemeStore";
 import {
   deleteAdminContactMessage,
   listAdminContactMessages,
@@ -21,8 +25,11 @@ import {POST as submitContact} from "@/pages/contact/submit";
 import {
   CONTACT_FORM_ERROR_SUMMARY,
   CONTACT_MESSAGE_STATUSES,
-  type ContactFormState,
 } from "@/shared/ContactMessage";
+import type {
+  ThemeBundleV1,
+  ThemeManifestV1,
+} from "@/shared/themes/ThemeContract";
 import type {APIContext, APIRoute} from "astro";
 
 const ORIGIN = "https://feed.example.com";
@@ -228,9 +235,8 @@ describe("contact submission contract", () => {
     expect(rejected.kind).toBe("response");
     if (rejected.kind !== "response") throw new Error("expected a response");
     expect(rejected.response.status).toBe(400);
-    expect(await rejected.response.json()).toMatchObject({
+    expect(await rejected.response.json()).toEqual({
       error: "A message is required.",
-      fields: {message: "A message is required."},
     });
     expect(await listContactMessages(env.FEED_DB)).toHaveLength(1);
   });
@@ -302,71 +308,194 @@ describe("public contact submission endpoint", () => {
   });
 });
 
-describe("rendered contact Page", () => {
-  async function contactPageBody(
-    contactForm?: ContactFormState,
-  ): Promise<string> {
-    const page = await loadPublicPageRoute(
-      env,
-      new Request(`${ORIGIN}/contact/`),
-      "contact",
-      contactForm,
-    );
-    expect(page.kind).toBe("page");
-    if (page.kind !== "page") throw new Error("expected the contact Page");
-    return page.layout.bodyHtml;
+describe("contact Page route", () => {
+  function renderedPage(result: PublicPageRequestResult): {
+    bodyHtml: string;
+    status: number;
+  } {
+    expect(result.kind).toBe("page");
+    if (result.kind !== "page") throw new Error("expected the contact Page");
+    return {bodyHtml: result.layout.bodyHtml, status: result.status};
   }
 
-  it("announces the failure, marks the affected fields, and keeps the visitor's text", async () => {
-    const body = await contactPageBody({
-      errors: {
-        email: "Enter a valid email address.",
-        message: "A message is required.",
-      },
-      values: {
+  it("renders a rejected submission on the Page itself with a 400", async () => {
+    const result = await handlePublicPageRequest(
+      env,
+      formRequest("/contact/", {
         email: "not-an-email",
-        message: "",
-        name: "Ada <Lovelace>",
-      },
-    });
+        message: "Hello",
+        name: "Form Reader",
+      }),
+      "contact",
+    );
+    const page = renderedPage(result);
 
-    expect(body).toContain(`role="alert"`);
-    expect(body).toContain(CONTACT_FORM_ERROR_SUMMARY);
-    expect(body).toContain("Enter a valid email address.");
-    expect(body).toContain("A message is required.");
-    expect(body).toContain('id="mf-contact-email-error"');
-    expect(body).toContain('id="mf-contact-message-error"');
-    expect(body).toContain('aria-invalid="true"');
-    expect(body).toContain('aria-describedby="mf-contact-email-error"');
-    expect(body).toContain('aria-describedby="mf-contact-message-error"');
-    expect(body).toContain(`action="/contact/"`);
-    expect(body).not.toContain("A name is required.");
-    expect(body).not.toContain('aria-describedby="mf-contact-name-error"');
+    expect(page.status).toBe(400);
+    expect(page.bodyHtml).toContain('role="alert"');
+    expect(page.bodyHtml).toContain(CONTACT_FORM_ERROR_SUMMARY);
+    expect(page.bodyHtml).toContain("Enter a valid email address.");
+    expect(page.bodyHtml).toContain('id="mf-contact-email-error"');
+    expect(page.bodyHtml).toContain('aria-invalid="true"');
+    expect(page.bodyHtml).toContain('aria-describedby="mf-contact-email-error"');
+    expect(page.bodyHtml).toContain('value="Form Reader"');
+    expect(page.bodyHtml).toContain("Hello");
+    expect(page.bodyHtml).toContain('action="/contact/"');
+    expect(await listContactMessages(env.FEED_DB)).toHaveLength(0);
   });
 
   it("keeps the name and message when another field fails", async () => {
-    const body = await contactPageBody({
-      errors: {email: "Enter a valid email address."},
-      values: {
+    const result = await handlePublicPageRequest(
+      env,
+      formRequest("/contact/", {
         email: "not-an-email",
         message: "Hello <there>",
         name: "Ada <Lovelace>",
-      },
-    });
+      }),
+      "contact",
+    );
+    const {bodyHtml} = renderedPage(result);
 
-    expect(body).toContain('value="Ada &lt;Lovelace&gt;"');
-    expect(body).toContain("Hello &lt;there&gt;");
-    expect(body).not.toContain("Ada <Lovelace>");
-    expect(body).not.toContain("Hello <there>");
-    expect(body).toContain('aria-describedby="mf-contact-email-error"');
+    expect(bodyHtml).toContain('value="Ada &lt;Lovelace&gt;"');
+    expect(bodyHtml).toContain("Hello &lt;there&gt;");
+    expect(bodyHtml).not.toContain("Ada <Lovelace>");
+    expect(bodyHtml).not.toContain("Hello <there>");
+    expect(bodyHtml).toContain('aria-describedby="mf-contact-email-error"');
   });
 
-  it("renders the plain form without a contact state", async () => {
-    const body = await contactPageBody();
-    expect(body).toContain(`action="/contact/"`);
-    expect(body).toContain(`name="name"`);
-    expect(body).not.toContain(`role="alert"`);
-    expect(body).not.toContain(`aria-invalid="true"`);
+  it("stores exactly one message and redirects to the Page on success", async () => {
+    const result = await handlePublicPageRequest(
+      env,
+      formRequest("/contact/", {
+        email: "reader@example.com",
+        message: "Hello from the form.",
+        name: "Form Reader",
+      }),
+      "contact",
+    );
+    expect(result.kind).toBe("response");
+    if (result.kind !== "response") throw new Error("expected a response");
+    expect(result.response.status).toBe(303);
+    expect(result.response.headers.get("location"))
+      .toBe(`${ORIGIN}/contact/?sent=1`);
+
+    const listed = await listContactMessages(env.FEED_DB);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({
+      email: "reader@example.com",
+      message: "Hello from the form.",
+      name: "Form Reader",
+    });
+  });
+
+  it("still shows the success state when the browser sends no Referer", async () => {
+    const body = new URLSearchParams({
+      email: "reader@example.com",
+      message: "Hello from the form.",
+      name: "Form Reader",
+    }).toString();
+    const result = await handlePublicPageRequest(
+      env,
+      new Request(`${ORIGIN}/contact/`, {
+        body,
+        headers: {"content-type": "application/x-www-form-urlencoded"},
+        method: "POST",
+      }),
+      "contact",
+    );
+    expect(result.kind).toBe("response");
+    if (result.kind !== "response") throw new Error("expected a response");
+    expect(result.response.headers.get("location"))
+      .toBe(`${ORIGIN}/contact/?sent=1`);
+  });
+
+  it("renders the plain form for a Page visit", async () => {
+    const result = await handlePublicPageRequest(
+      env,
+      new Request(`${ORIGIN}/contact/`),
+      "contact",
+    );
+    const page = renderedPage(result);
+
+    expect(page.status).toBe(200);
+    expect(page.bodyHtml).toContain('action="/contact/"');
+    expect(page.bodyHtml).not.toContain('role="alert"');
+    expect(page.bodyHtml).not.toContain('aria-invalid="true"');
+  });
+});
+
+describe("installed theme without contact keys", () => {
+  const THEME_ID = "tests-contact-page";
+
+  function themePackage(): {bundle: ThemeBundleV1; manifest: ThemeManifestV1} {
+    return {
+      bundle: {
+        assets: [],
+        rssStylesheet: "<xsl:stylesheet xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" version=\"1.0\"></xsl:stylesheet>",
+        webBodyEnd: "",
+        webBodyStart: "",
+        webFeed: "<main>{{title}}</main>",
+        webHeader: "",
+        webItem: "<main>{{items.0.title}}</main>",
+        webPage: "<main>{{page.title}}</main>",
+        webSearch: "<main>Search</main>",
+      },
+      manifest: {
+        assets: [],
+        author: "Tests",
+        files: {
+          rssStylesheet: "rss.xsl",
+          webBodyEnd: "body-end.mustache",
+          webBodyStart: "body-start.mustache",
+          webFeed: "feed.mustache",
+          webHeader: "header.mustache",
+          webItem: "item.mustache",
+          webPage: "page.mustache",
+          webSearch: "search.mustache",
+        },
+        formatVersion: 2,
+        license: "MIT",
+        microfeed: "*",
+        name: "No contact keys",
+        packageId: "tests.contact-page",
+        version: "1.0.0",
+      },
+    };
+  }
+
+  beforeAll(async () => {
+    const store = new ThemeStore(env.FEED_DB);
+    const installed = await store.installVersion({
+      ...themePackage(),
+      id: THEME_ID,
+      source: {kind: "admin"},
+    });
+    await store.activate(installed.id);
+  });
+
+  afterAll(async () => {
+    await env.FEED_DB.batch([
+      env.FEED_DB.prepare(
+        "UPDATE theme_state SET active_theme_id = NULL WHERE id = 'current'",
+      ),
+      env.FEED_DB.prepare("DELETE FROM themes WHERE id = ?").bind(THEME_ID),
+    ]);
+  });
+
+  it("renders a rejected submission in a theme that ignores the new keys", async () => {
+    const result = await handlePublicPageRequest(
+      env,
+      formRequest("/contact/", {
+        email: "not-an-email",
+        message: "Hello",
+        name: "Form Reader",
+      }),
+      "contact",
+    );
+    expect(result.kind).toBe("page");
+    if (result.kind !== "page") throw new Error("expected the contact Page");
+    expect(result.status).toBe(400);
+    expect(result.layout.bodyHtml).toBe("<main>Contact</main>");
+    expect(await listContactMessages(env.FEED_DB)).toHaveLength(0);
   });
 });
 

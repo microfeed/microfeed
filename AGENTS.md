@@ -111,10 +111,16 @@ these features when updating from upstream. The plan lives in
   service `src/server/series/service.ts`; shared types `src/shared/Series.ts`.
   An item belongs to at most one series with an optional series number.
 - **Contact form** — public form (name/email/message) saved to
-  `contact_messages` (migration `0019`). Public POST endpoint
-  `src/pages/contact/submit.ts` (no admin auth). Admin inbox under
-  `[adminPath]/contact-messages/`; service `src/server/contact/service.ts`;
-  shared types `src/shared/ContactMessage.ts`.
+  `contact_messages` (migration `0019`). Bundled themes post the form back to
+  the contact Page (`/contact/`), which `handlePublicPageRequest` in
+  `src/server/pages/public.ts` resolves: a rejected submission is rendered
+  again with `contact_error` and the per-field `contact_*_error` keys plus the
+  `contact_*` values, and a valid one redirects with `?sent=1`. The legacy
+  JSON/redirect endpoint `src/pages/contact/submit.ts` remains public (no admin
+  auth). Admin inbox under `[adminPath]/contact-messages/`; service
+  `src/server/contact/service.ts`; submission contract
+  `src/server/contact/submission.ts`; shared types
+  `src/shared/ContactMessage.ts`.
 - **Media manager** — global media library (`media_library` table, migration
   `0020`). Completed uploads are recorded in `src/server/media/library.ts`
   via the upload hook in `src/pages/media-upload/[...key].ts`. Admin library
@@ -131,7 +137,9 @@ these features when updating from upstream. The plan lives in
 - **Personal theme** — a new theme package at `themes/personal/`
   (`personal.minimal`). Clean, minimal, writing-first; keeps podcast support;
   renders categories, series, and the contact form. The bundled default theme
-  (`themes/default/`) is unchanged.
+  (`themes/default/`) otherwise keeps its upstream design; remediation passes
+  may still change its markup and styles (the contact form now shares the same
+  error and value contract).
 
 When a future AI session updates this repository from upstream, it must keep
 all of the above intact and re-run the related tests

@@ -8,6 +8,14 @@ import type {
   ContactMessageInput,
 } from "@/shared/ContactMessage";
 
+export interface ContactSubmissionOptions {
+  /**
+   * Absolute URL of the Page the visitor came from. Forms rendered by the
+   * contact Page pass it so the success state survives a missing Referer.
+   */
+  returnTo?: string;
+}
+
 export type ContactSubmissionResult =
   /** The page or endpoint can return this response as-is. */
   | {kind: "response"; response: Response}
@@ -67,6 +75,13 @@ function redirectWithParam(location: string, key: string, value: string): Respon
   return Response.redirect(target.toString(), 303);
 }
 
+function returnTarget(
+  request: Request,
+  options: ContactSubmissionOptions,
+): string {
+  return options.returnTo ?? contactFormRedirect(request);
+}
+
 /**
  * Accepts one public contact submission. JSON clients get a JSON response and
  * HTML forms get a redirect on success; a failed HTML form returns the state
@@ -75,10 +90,10 @@ function redirectWithParam(location: string, key: string, value: string): Respon
 export async function submitContactForm(
   runtimeEnv: Env,
   request: Request,
+  options: ContactSubmissionOptions = {},
 ): Promise<ContactSubmissionResult> {
   const wantsJson =
     request.headers.get("accept")?.includes("application/json") === true;
-  const redirect = contactFormRedirect(request);
   try {
     await createContactMessage(
       runtimeEnv.FEED_DB,
@@ -89,15 +104,12 @@ export async function submitContactForm(
       return wantsJson
         ? {
             kind: "response",
-            response: jsonResponse(
-              {error: error.message, fields: error.errors},
-              {status: 400},
-            ),
+            response: jsonResponse({error: error.message}, {status: 400}),
           }
         : {
             form: {errors: error.errors, values: error.values},
             kind: "invalid",
-            redirect,
+            redirect: returnTarget(request, options),
           };
     }
     throw error;
@@ -107,6 +119,6 @@ export async function submitContactForm(
     kind: "response",
     response: wantsJson
       ? jsonResponse({ok: true})
-      : redirectWithParam(redirect, "sent", "1"),
+      : redirectWithParam(returnTarget(request, options), "sent", "1"),
   };
 }
