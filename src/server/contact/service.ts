@@ -1,5 +1,8 @@
 import {
   CONTACT_MESSAGE_STATUSES,
+  CONTACT_RATE_LIMIT_MAX_SUBMISSIONS,
+  CONTACT_RATE_LIMIT_SUMMARY,
+  CONTACT_RATE_LIMIT_WINDOW_MINUTES,
   contactFormErrorMessage,
   contactFormHasErrors,
   normalizeContactEmail,
@@ -32,6 +35,17 @@ export class ContactValidationError extends ContactRequestError {
   }
 }
 
+/**
+ * One client has used its whole submission window. The message is refusable
+ * without naming the client, and no row is written.
+ */
+export class ContactRateLimitError extends ContactRequestError {
+  constructor() {
+    super(CONTACT_RATE_LIMIT_SUMMARY);
+    this.name = "ContactRateLimitError";
+  }
+}
+
 interface ContactMessageRow extends Record<string, unknown> {
   created_at: string;
   email: string;
@@ -55,11 +69,7 @@ function recordFromRow(row: ContactMessageRow): ContactMessageRecord {
 }
 
 function validatedValues(input: ContactMessageInput): ContactFormValues {
-  const values: ContactFormValues = {
-    email: normalizeContactEmail(input.email ?? ""),
-    message: normalizeContactMessage(input.message ?? ""),
-    name: normalizeContactName(input.name ?? ""),
-  };
+  const values = normalizeContactValues(input);
   const errors = validateContactForm(values);
   if (contactFormHasErrors(errors)) {
     throw new ContactValidationError(errors, values);
@@ -68,36 +78,83 @@ function validatedValues(input: ContactMessageInput): ContactFormValues {
 }
 
 /**
+ * Tidies submitted values without judging them. A discarded submission still
+ * exposes what the visitor typed so the form can be repopulated.
+ */
+export function normalizeContactValues(
+  input: ContactMessageInput,
+): ContactFormValues {
+  return {
+    email: normalizeContactEmail(input.email ?? ""),
+    message: normalizeContactMessage(input.message ?? ""),
+    name: normalizeContactName(input.name ?? ""),
+  };
+}
+
+/**
+ * Optional submission context. A client marker groups one client's submissions
+ * into one rate-limit window; without one, the submission cannot be attributed
+ * to a client and the budget is not enforced.
+ */
+export interface ContactSubmissionContext {
+  clientMarker?: string | null;
+  now?: Date;
+}
+
+/**
  * Public contact-form submission. Validates the input and inserts a new
  * message with status "new". Never throws for duplicate or conflicting rows;
- * each submission is a fresh row.
+ * each submission is a fresh row unless the client's window is exhausted.
  */
 export async function createContactMessage(
   database: D1Database,
   input: ContactMessageInput,
+  context: ContactSubmissionContext = {},
 ): Promise<ContactMessageRecord> {
   const {email, message, name} = validatedValues(input);
   const id = randomShortUUID();
-  const now = new Date().toISOString();
-  await database.prepare(`
-    INSERT INTO contact_messages (id, name, email, message, status, created_at)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `).bind(
-    id,
-    name,
-    email,
-    message,
-    CONTACT_MESSAGE_STATUSES.NEW,
-    now,
-  ).run();
-  return {
-    date_created: now,
+  const now = context.now ?? new Date();
+  const createdAt = now.toISOString();
+  const record: ContactMessageRecord = {
+    date_created: createdAt,
     email,
     id,
     message,
     name,
     status: CONTACT_MESSAGE_STATUSES.NEW,
   };
+  const clientMarker = context.clientMarker?.trim() || null;
+  const windowStart = new Date(
+    now.getTime() - CONTACT_RATE_LIMIT_WINDOW_MINUTES * 60 * 1000,
+  ).toISOString();
+  // The count and the insert are one statement, so two submissions racing from
+  // the same client cannot both slip past the last free slot. A submission
+  // without a marker cannot be attributed to a client, so it skips the budget.
+  const inserted = await database.prepare(`
+    INSERT INTO contact_messages
+      (id, name, email, message, status, created_at, client_marker)
+    SELECT ?, ?, ?, ?, ?, ?, ?
+    WHERE ? IS NULL OR (
+      SELECT COUNT(*) FROM contact_messages
+      WHERE client_marker = ? AND created_at >= ?
+    ) < ?
+  `).bind(
+    id,
+    name,
+    email,
+    message,
+    CONTACT_MESSAGE_STATUSES.NEW,
+    createdAt,
+    clientMarker,
+    clientMarker,
+    clientMarker,
+    windowStart,
+    CONTACT_RATE_LIMIT_MAX_SUBMISSIONS,
+  ).run();
+  if ((inserted.meta.changes ?? 0) === 0) {
+    throw new ContactRateLimitError();
+  }
+  return record;
 }
 
 export async function getContactMessageById(

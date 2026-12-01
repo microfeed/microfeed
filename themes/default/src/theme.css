@@ -1032,6 +1032,14 @@ body.rss-page {
   gap: 0.75rem;
 }
 
+.mf-contact-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
 .mf-contact-field {
   display: grid;
   gap: 0.25rem;

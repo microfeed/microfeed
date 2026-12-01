@@ -17,11 +17,13 @@
     {{#contact_error}}
     <div class="mf-contact-error" id="mf-contact-error" role="alert" tabindex="-1">
       <p>{{contact_error}}</p>
+      {{#contact_field_errors}}
       <ul>
         {{#contact_name_error}}<li><a href="#mf-contact-name">{{contact_name_error}}</a></li>{{/contact_name_error}}
         {{#contact_email_error}}<li><a href="#mf-contact-email">{{contact_email_error}}</a></li>{{/contact_email_error}}
         {{#contact_message_error}}<li><a href="#mf-contact-message">{{contact_message_error}}</a></li>{{/contact_message_error}}
       </ul>
+      {{/contact_field_errors}}
     </div>
     <script>
       document.getElementById("mf-contact-error")?.focus();
@@ -44,6 +46,10 @@
         <textarea{{#contact_message_error}} aria-describedby="mf-contact-message-error" aria-invalid="true"{{/contact_message_error}} id="mf-contact-message" maxlength="5000" name="message" required rows="5">{{contact_message}}</textarea>
       </label>
       {{#contact_message_error}}<p class="mf-contact-field-error" id="mf-contact-message-error">{{contact_message_error}}</p>{{/contact_message_error}}
+      <div aria-hidden="true" class="mf-contact-honeypot">
+        <label for="mf-contact-extra">Leave this field empty</label>
+        <input autocomplete="off" id="mf-contact-extra" name="mf_contact_extra" tabindex="-1" type="text">
+      </div>
       <button class="mf-contact-submit" type="submit">Send</button>
     </form>
     {{/contact_sent}}

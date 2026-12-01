@@ -2,6 +2,7 @@ import {env} from "cloudflare:workers";
 import {afterAll, beforeAll, beforeEach, describe, expect, it} from "vitest";
 
 import {
+  ContactRateLimitError,
   ContactValidationError,
   ContactRequestError,
   createContactMessage,
@@ -24,7 +25,12 @@ import {
 import {POST as submitContact} from "@/pages/contact/submit";
 import {
   CONTACT_FORM_ERROR_SUMMARY,
+  CONTACT_HONEYPOT_FIELD,
   CONTACT_MESSAGE_STATUSES,
+  CONTACT_RATE_LIMIT_MAX_SUBMISSIONS,
+  CONTACT_RATE_LIMIT_SUMMARY,
+  CONTACT_RATE_LIMIT_WINDOW_MINUTES,
+  CONTACT_REJECTED_SUMMARY,
 } from "@/shared/ContactMessage";
 import type {
   ThemeBundleV1,
@@ -50,6 +56,7 @@ async function apiContext(
 function formRequest(
   pathname: string,
   fields: Record<string, string>,
+  headers: Record<string, string> = {},
 ): Request {
   const body = new URLSearchParams(fields).toString();
   return new Request(`${ORIGIN}${pathname}`, {
@@ -57,17 +64,23 @@ function formRequest(
     headers: {
       "content-type": "application/x-www-form-urlencoded",
       referer: `${ORIGIN}/contact/`,
+      ...headers,
     },
     method: "POST",
   });
 }
 
-function jsonRequest(pathname: string, body: unknown): Request {
+function jsonRequest(
+  pathname: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+): Request {
   return new Request(`${ORIGIN}${pathname}`, {
     body: JSON.stringify(body),
     headers: {
       accept: "application/json",
       "content-type": "application/json",
+      ...headers,
     },
     method: "POST",
   });
@@ -259,6 +272,273 @@ describe("contact submission contract", () => {
   });
 });
 
+describe("contact spam rejection", () => {
+  it("discards a filled honeypot instead of storing or confirming it", async () => {
+    const result = await submitContactForm(
+      env,
+      formRequest("/contact/", {
+        [CONTACT_HONEYPOT_FIELD]: "https://spam.example",
+        email: "bot@example.com",
+        message: "Buy things",
+        name: "Bot",
+      }),
+    );
+    expect(result).toEqual({
+      form: {
+        errors: {},
+        summary: CONTACT_REJECTED_SUMMARY,
+        values: {
+          email: "bot@example.com",
+          message: "Buy things",
+          name: "Bot",
+        },
+      },
+      kind: "invalid",
+    });
+    expect(await listContactMessages(env.FEED_DB)).toHaveLength(0);
+  });
+
+  it("never reports success to a JSON client that fills the honeypot", async () => {
+    const rejected = await submitContactForm(
+      env,
+      jsonRequest("/contact/", {
+        [CONTACT_HONEYPOT_FIELD]: "https://spam.example",
+        email: "bot@example.com",
+        message: "Buy things",
+        name: "Bot",
+      }),
+    );
+    expect(rejected.kind).toBe("response");
+    if (rejected.kind !== "response") throw new Error("expected a response");
+    expect(rejected.response.status).toBe(400);
+    expect(await rejected.response.json()).toEqual({
+      error: CONTACT_REJECTED_SUMMARY,
+    });
+    expect(await listContactMessages(env.FEED_DB)).toHaveLength(0);
+  });
+
+  it("returns the announced error state on the contact Page for a filled honeypot", async () => {
+    const result = await handlePublicPageRequest(
+      env,
+      formRequest("/contact/", {
+        [CONTACT_HONEYPOT_FIELD]: "https://spam.example",
+        email: "bot@example.com",
+        message: "Buy things",
+        name: "Bot",
+      }),
+      "contact",
+    );
+    expect(result.kind).toBe("page");
+    if (result.kind !== "page") throw new Error("expected the contact Page");
+    expect(result.status).toBe(400);
+    expect(result.layout.bodyHtml).toContain('role="alert"');
+    expect(result.layout.bodyHtml).toContain(CONTACT_REJECTED_SUMMARY);
+    expect(result.layout.bodyHtml).not.toContain("Thanks! Your message has been sent.");
+    expect(await listContactMessages(env.FEED_DB)).toHaveLength(0);
+  });
+
+  it("stores a submission that leaves the honeypot empty", async () => {
+    const result = await submitContactForm(
+      env,
+      formRequest("/contact/", {
+        [CONTACT_HONEYPOT_FIELD]: "",
+        email: "reader@example.com",
+        message: "Hello from a person.",
+        name: "A Reader",
+      }),
+    );
+    expect(result.kind).toBe("response");
+    if (result.kind !== "response") throw new Error("expected a response");
+    expect(result.response.status).toBe(303);
+    expect(await listContactMessages(env.FEED_DB)).toHaveLength(1);
+  });
+});
+
+describe("contact burst rejection", () => {
+  const ADDRESS = "203.0.113.42";
+  const OTHER_ADDRESS = "203.0.113.99";
+
+  function message(): Record<string, string> {
+    return {
+      email: "reader@example.com",
+      message: "Hello from the form.",
+      name: "Form Reader",
+    };
+  }
+
+  async function exhaustBudget(address = ADDRESS): Promise<void> {
+    for (let sent = 0; sent < CONTACT_RATE_LIMIT_MAX_SUBMISSIONS; sent += 1) {
+      const accepted = await submitContactForm(
+        env,
+        formRequest("/contact/", message(), {"cf-connecting-ip": address}),
+      );
+      expect(accepted.kind).toBe("response");
+      if (accepted.kind !== "response") throw new Error("expected a response");
+      expect(accepted.response.status).toBe(303);
+    }
+  }
+
+  it("records a non-reversible marker instead of the client address", async () => {
+    await submitContactForm(
+      env,
+      formRequest("/contact/", message(), {"cf-connecting-ip": ADDRESS}),
+    );
+
+    const row = await env.FEED_DB.prepare(
+      "SELECT * FROM contact_messages",
+    ).first<Record<string, unknown>>();
+    expect(row?.client_marker).toMatch(/^[a-f0-9]{32}$/u);
+    expect(JSON.stringify(row)).not.toContain(ADDRESS);
+
+    const [listed] = await listContactMessages(env.FEED_DB);
+    expect(listed).not.toHaveProperty("client_marker");
+    expect(JSON.stringify(listed)).not.toContain(ADDRESS);
+  });
+
+  it("records one marker per client, not one per submission", async () => {
+    for (const address of [ADDRESS, ADDRESS, OTHER_ADDRESS]) {
+      await submitContactForm(
+        env,
+        formRequest("/contact/", message(), {"cf-connecting-ip": address}),
+      );
+    }
+
+    const result = await env.FEED_DB.prepare(`
+      SELECT client_marker, COUNT(*) AS submissions
+      FROM contact_messages
+      GROUP BY client_marker
+      ORDER BY submissions DESC
+    `).all<{client_marker: string; submissions: number}>();
+    expect(result.results).toHaveLength(2);
+    expect(result.results[0]).toMatchObject({submissions: 2});
+    expect(result.results[1]).toMatchObject({submissions: 1});
+    expect(result.results[0]?.client_marker)
+      .not.toBe(result.results[1]?.client_marker);
+  });
+
+  it("forgives submissions once the window has passed", async () => {
+    const clientMarker = "window-marker";
+    const start = new Date("2026-01-01T00:00:00.000Z");
+    for (let sent = 0; sent < CONTACT_RATE_LIMIT_MAX_SUBMISSIONS; sent += 1) {
+      await createContactMessage(env.FEED_DB, message(), {clientMarker, now: start});
+    }
+    await expect(
+      createContactMessage(env.FEED_DB, message(), {clientMarker, now: start}),
+    ).rejects.toBeInstanceOf(ContactRateLimitError);
+
+    const later = new Date(
+      start.getTime() + (CONTACT_RATE_LIMIT_WINDOW_MINUTES + 1) * 60 * 1000,
+    );
+    await expect(
+      createContactMessage(env.FEED_DB, message(), {clientMarker, now: later}),
+    ).resolves.toMatchObject({email: "reader@example.com"});
+  });
+
+  it("keeps rows created without a marker readable", async () => {
+    await env.FEED_DB.prepare(`
+      INSERT INTO contact_messages
+        (id, name, email, message, status, created_at)
+      VALUES ('legacy', 'Legacy Reader', 'legacy@example.com', 'Old message',
+        'new', '2020-01-01T00:00:00.000Z')
+    `).run();
+
+    const listed = await listContactMessages(env.FEED_DB);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({
+      email: "legacy@example.com",
+      id: "legacy",
+      message: "Old message",
+    });
+
+    const response = await apiContext(
+      listAdminContactMessages,
+      new Request(`${ORIGIN}/admin/ajax/contact-messages/`),
+    );
+    const inbox = await response.json() as {items: Array<{id: string}>};
+    expect(inbox.items.map(({id}) => id)).toEqual(["legacy"]);
+  });
+
+  it("refuses one client's burst through the announced error path", async () => {
+    await exhaustBudget();
+
+    const rejected = await submitContactForm(
+      env,
+      formRequest("/contact/", message(), {"cf-connecting-ip": ADDRESS}),
+    );
+    expect(rejected).toEqual({
+      form: {
+        errors: {},
+        summary: CONTACT_RATE_LIMIT_SUMMARY,
+        values: {
+          email: "reader@example.com",
+          message: "Hello from the form.",
+          name: "Form Reader",
+        },
+      },
+      kind: "invalid",
+    });
+    expect(await listContactMessages(env.FEED_DB))
+      .toHaveLength(CONTACT_RATE_LIMIT_MAX_SUBMISSIONS);
+  });
+
+  it("renders the burst rejection on the contact Page as an alert", async () => {
+    await exhaustBudget();
+
+    const result = await handlePublicPageRequest(
+      env,
+      formRequest("/contact/", message(), {"cf-connecting-ip": ADDRESS}),
+      "contact",
+    );
+    expect(result.kind).toBe("page");
+    if (result.kind !== "page") throw new Error("expected the contact Page");
+    expect(result.status).toBe(400);
+    expect(result.layout.bodyHtml).toContain('role="alert"');
+    expect(result.layout.bodyHtml).toContain(CONTACT_RATE_LIMIT_SUMMARY);
+    expect(result.layout.bodyHtml).not.toContain(
+      "Thanks! Your message has been sent.",
+    );
+    expect(await listContactMessages(env.FEED_DB))
+      .toHaveLength(CONTACT_RATE_LIMIT_MAX_SUBMISSIONS);
+  });
+
+  it("returns 429 JSON for a JSON client over the budget", async () => {
+    for (let sent = 0; sent < CONTACT_RATE_LIMIT_MAX_SUBMISSIONS; sent += 1) {
+      const accepted = await submitContactForm(
+        env,
+        jsonRequest("/contact/", message(), {"cf-connecting-ip": ADDRESS}),
+      );
+      expect(accepted.kind).toBe("response");
+      if (accepted.kind !== "response") throw new Error("expected a response");
+      expect(accepted.response.status).toBe(200);
+    }
+
+    const rejected = await submitContactForm(
+      env,
+      jsonRequest("/contact/", message(), {"cf-connecting-ip": ADDRESS}),
+    );
+    expect(rejected.kind).toBe("response");
+    if (rejected.kind !== "response") throw new Error("expected a response");
+    expect(rejected.response.status).toBe(429);
+    expect(await rejected.response.json()).toEqual({
+      error: CONTACT_RATE_LIMIT_SUMMARY,
+    });
+  });
+
+  it("still accepts another client while one client is over the budget", async () => {
+    await exhaustBudget();
+
+    const other = await submitContactForm(
+      env,
+      formRequest("/contact/", message(), {"cf-connecting-ip": OTHER_ADDRESS}),
+    );
+    expect(other.kind).toBe("response");
+    if (other.kind !== "response") throw new Error("expected a response");
+    expect(other.response.status).toBe(303);
+    expect(await listContactMessages(env.FEED_DB))
+      .toHaveLength(CONTACT_RATE_LIMIT_MAX_SUBMISSIONS + 1);
+  });
+});
+
 describe("public contact submission endpoint", () => {
   it("saves a form submission and redirects with sent=1", async () => {
     const response = await apiContext(
@@ -322,6 +602,50 @@ describe("public contact submission endpoint", () => {
     const body = await response.json() as {error?: string};
     expect(body.error).toBeTruthy();
     expect(await listContactMessages(env.FEED_DB)).toHaveLength(0);
+  });
+
+  it("discards a filled honeypot through the form endpoint", async () => {
+    const response = await apiContext(
+      submitContact,
+      formRequest("/contact/submit/", {
+        [CONTACT_HONEYPOT_FIELD]: "https://spam.example",
+        email: "bot@example.com",
+        message: "Buy things",
+        name: "Bot",
+      }),
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toContain("error=1");
+    expect(response.headers.get("location")).not.toContain("sent=1");
+    expect(await listContactMessages(env.FEED_DB)).toHaveLength(0);
+  });
+
+  it("returns 429 JSON for a JSON burst through the endpoint", async () => {
+    const address = {"cf-connecting-ip": "203.0.113.7"};
+    for (let sent = 0; sent < CONTACT_RATE_LIMIT_MAX_SUBMISSIONS; sent += 1) {
+      const accepted = await apiContext(
+        submitContact,
+        jsonRequest("/contact/submit/", {
+          email: "reader@example.com",
+          message: "Hello via JSON.",
+          name: "JSON Reader",
+        }, address),
+      );
+      expect(accepted.status).toBe(200);
+    }
+
+    const rejected = await apiContext(
+      submitContact,
+      jsonRequest("/contact/submit/", {
+        email: "reader@example.com",
+        message: "Hello via JSON.",
+        name: "JSON Reader",
+      }, address),
+    );
+    expect(rejected.status).toBe(429);
+    expect(await rejected.json()).toEqual({error: CONTACT_RATE_LIMIT_SUMMARY});
+    expect(await listContactMessages(env.FEED_DB))
+      .toHaveLength(CONTACT_RATE_LIMIT_MAX_SUBMISSIONS);
   });
 });
 

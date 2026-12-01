@@ -115,11 +115,17 @@ these features when updating from upstream. The plan lives in
   the contact Page (`/contact/`), which `handlePublicPageRequest` in
   `src/server/pages/public.ts` resolves: a rejected submission is rendered
   again with `contact_error` and the per-field `contact_*_error` keys plus the
-  `contact_*` values, and a valid one redirects with `?sent=1`. The legacy
+  `contact_*` values, and a valid one redirects with `?sent=1`. Both bundled
+  forms carry a hidden `mf_contact_extra` honeypot that discards automated
+  submissions without a success state. Each accepted row records a keyed,
+  truncated HMAC client marker (`client_marker`, migration `0026`) that backs a
+  per-client submission window; the raw client address is never stored, and a
+  submission without a client address skips the budget. The legacy
   JSON/redirect endpoint `src/pages/contact/submit.ts` remains public (no admin
   auth). Admin inbox under `[adminPath]/contact-messages/`; service
   `src/server/contact/service.ts`; submission contract
-  `src/server/contact/submission.ts`; shared types
+  `src/server/contact/submission.ts`; client marker
+  `src/server/contact/client-marker.ts`; shared types
   `src/shared/ContactMessage.ts`. Both routes are public page-form endpoints,
   not part of the versioned `/api` contract, so they are intentionally absent
   from `ApiSchemas.ts` and `OpenApiDocument.ts`; keep their runtime contract
