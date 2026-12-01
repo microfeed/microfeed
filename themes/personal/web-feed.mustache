@@ -14,7 +14,12 @@
       <div class="mf-feed-row">
         {{#image}}
         <a class="mf-feed-cover" href="{{_microfeed.web_url}}" tabindex="-1" aria-hidden="true">
+          {{#_microfeed.is_first_image}}
+          <img src="{{.}}" alt="" loading="eager" fetchpriority="high" />
+          {{/_microfeed.is_first_image}}
+          {{^_microfeed.is_first_image}}
           <img src="{{.}}" alt="" loading="lazy" />
+          {{/_microfeed.is_first_image}}
         </a>
         {{/image}}
         <div class="mf-feed-body">

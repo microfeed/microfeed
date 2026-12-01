@@ -23,8 +23,7 @@
         "url": "https://example.test/series/post/field-notes/",
         "series_number": 2
       },
-      "_microfeed": {
-        "web_url": "https://example.test/i/essay-fixture/"
+      "_microfeed": {"is_first_image": true, "web_url": "https://example.test/i/essay-fixture/"
       }
     },
     {

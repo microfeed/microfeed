@@ -1,7 +1,7 @@
 <main class="pod-main">
   <section class="pod-hero">
     <div class="pod-cover-wrap">
-      {{#icon}}<img class="pod-cover" src="{{icon}}" alt="{{title}} cover art" loading="eager" />{{/icon}}
+      {{#icon}}<img class="pod-cover" src="{{icon}}" alt="{{title}} cover art" loading="eager" fetchpriority="high" />{{/icon}}
       {{^icon}}<div class="pod-cover pod-cover-fallback" aria-hidden="true">◉</div>{{/icon}}
     </div>
     <div class="pod-hero-copy">

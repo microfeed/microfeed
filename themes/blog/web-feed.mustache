@@ -15,7 +15,7 @@
     <div class="blog-grid">
       {{#items}}
       <article class="blog-card">
-        {{#image}}<a class="blog-card-image" href="{{_microfeed.web_url}}"><img src="{{image}}" alt="" loading="lazy" /></a>{{/image}}
+        {{#image}}<a class="blog-card-image" href="{{_microfeed.web_url}}">{{#_microfeed.is_first_image}}<img src="{{image}}" alt="" loading="eager" fetchpriority="high" />{{/_microfeed.is_first_image}}{{^_microfeed.is_first_image}}<img src="{{image}}" alt="" loading="lazy" />{{/_microfeed.is_first_image}}</a>{{/image}}
         <div class="blog-card-copy">
           <div class="blog-card-label">
             {{#_microfeed.is_audio}}Audio essay{{/_microfeed.is_audio}}

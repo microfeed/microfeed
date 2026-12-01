@@ -74,6 +74,54 @@ describe("public JSON item plain text", () => {
   });
 });
 
+describe("public JSON item ordering", () => {
+  it("marks the first visible item that carries an image", () => {
+    const json = new FeedPublicJsonBuilder(
+      {
+        channel: {title: "Example feed"},
+        items: [{
+          id: "unpublished-first",
+          image: "hidden.jpg",
+          pubDateMs: Date.parse("2026-08-01T00:00:00.000Z"),
+          status: STATUSES.UNPUBLISHED,
+          title: "Hidden item",
+        }, {
+          id: "text-only",
+          pubDateMs: Date.parse("2026-08-02T00:00:00.000Z"),
+          status: STATUSES.PUBLISHED,
+          title: "Text only",
+        }, {
+          id: "first-image",
+          image: "a.jpg",
+          pubDateMs: Date.parse("2026-08-03T00:00:00.000Z"),
+          status: STATUSES.PUBLISHED,
+          title: "First image",
+        }, {
+          id: "second-image",
+          image: "b.jpg",
+          pubDateMs: Date.parse("2026-08-04T00:00:00.000Z"),
+          status: STATUSES.PUBLISHED,
+          title: "Second image",
+        }],
+        settings: {},
+      },
+      "https://feed.example.com",
+      new Request("https://feed.example.com/json/"),
+    ).getJsonData() as any;
+
+    expect(json.items.map((item: any) => item.id)).toEqual([
+      "text-only",
+      "first-image",
+      "second-image",
+    ]);
+    // An image-less first item must not take the priority away from a later one.
+    expect(json.items[0]._microfeed).not.toHaveProperty("is_first_image");
+    expect(json.items[1]._microfeed.is_first_image).toBe(true);
+    // Every other item omits the key so a theme never prioritises two images.
+    expect(json.items[2]._microfeed).not.toHaveProperty("is_first_image");
+  });
+});
+
 afterEach(() => {
   vi.useRealTimers();
 });

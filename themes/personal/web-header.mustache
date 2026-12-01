@@ -128,6 +128,8 @@
     display: block;
     width: 100%;
     height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
     border-radius: 0.5rem;
   }
   .mf-feed-body { flex: 1; min-width: 0; }
@@ -174,7 +176,10 @@
     display: block;
     width: 100%;
     height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
     border-radius: 0.5rem;
+    background: var(--mf-surface);
   }
   .mf-item-title { font-size: 2.1rem; margin: 0 0 0.75rem; }
   .mf-item-meta { color: var(--mf-muted); font-size: 0.9rem; margin-bottom: 1rem; }
@@ -182,6 +187,25 @@
   .mf-item-series { margin: 0 0 1rem; font-size: 0.9rem; color: var(--mf-muted); }
   .mf-item-series strong { color: var(--mf-text); font-weight: 600; }
   .mf-player { margin: 1.5rem 0; }
+  .mf-player video {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border-radius: 0.5rem;
+    background: var(--mf-surface);
+    object-fit: contain;
+  }
+  .mf-player-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    max-height: 34rem;
+    border-radius: 0.5rem;
+    background: var(--mf-surface);
+    object-fit: contain;
+  }
   .mf-rich-content { font-size: 1.0625rem; }
   .mf-rich-content p { margin: 0 0 1.25rem; }
   .mf-rich-content h2, .mf-rich-content h3 { margin-top: 2rem; }
@@ -200,7 +224,7 @@
     font-size: 0.875rem;
   }
   .mf-rich-content code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875em; }
-  .mf-rich-content img { border-radius: 0.5rem; }
+  .mf-rich-content img { height: auto; max-height: 30rem; border-radius: 0.5rem; object-fit: contain; }
 
   /* ---- Page ---- */
   .mf-page-title { margin: 1.5rem 0 1rem; }

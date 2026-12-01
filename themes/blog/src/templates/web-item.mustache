@@ -11,11 +11,11 @@
         {{#items.0._microfeed.duration_hhmmss}}<span>{{items.0._microfeed.duration_hhmmss}}</span>{{/items.0._microfeed.duration_hhmmss}}
       </div>
     </header>
-    {{#items.0.image}}<figure class="blog-story-figure"><img src="{{items.0.image}}" alt="" loading="eager" /></figure>{{/items.0.image}}
+    {{#items.0.image}}<figure class="blog-story-figure"><img src="{{items.0.image}}" alt="{{items.0.title}}" loading="eager" fetchpriority="high" /></figure>{{/items.0.image}}
     <div class="blog-story-body">
       {{#items.0._microfeed.is_audio}}{{#items.0.attachments}}<div class="blog-media-block"><strong>Listen to this story</strong><audio controls preload="metadata" src="{{url}}">Your browser does not support audio.</audio></div>{{/items.0.attachments}}{{/items.0._microfeed.is_audio}}
-      {{#items.0._microfeed.is_video}}{{#items.0.attachments}}<video controls preload="metadata" poster="{{items.0.image}}"><source src="{{url}}" type="{{mime_type}}" />Your browser does not support video.</video>{{/items.0.attachments}}{{/items.0._microfeed.is_video}}
-      {{#items.0._microfeed.is_image}}{{#items.0.attachments}}<a class="blog-inline-image" href="{{url}}"><img src="{{url}}" alt="" loading="eager" /></a>{{/items.0.attachments}}{{/items.0._microfeed.is_image}}
+      {{#items.0._microfeed.is_video}}{{#items.0.attachments}}<video controls preload="metadata"{{#items.0.image}} poster="{{items.0.image}}"{{/items.0.image}}><source src="{{url}}" type="{{mime_type}}" />Your browser does not support video.</video>{{/items.0.attachments}}{{/items.0._microfeed.is_video}}
+      {{#items.0._microfeed.is_image}}{{#items.0.attachments}}<a class="blog-inline-image" href="{{url}}">{{#items.0.image}}<img src="{{url}}" alt="{{items.0.title}}" loading="lazy" />{{/items.0.image}}{{^items.0.image}}<img src="{{url}}" alt="{{items.0.title}}" loading="eager" fetchpriority="high" />{{/items.0.image}}</a>{{/items.0.attachments}}{{/items.0._microfeed.is_image}}
       {{#items.0._microfeed.is_document}}{{#items.0.attachments}}<a class="blog-resource" href="{{url}}">Download the resource →</a>{{/items.0.attachments}}{{/items.0._microfeed.is_document}}
       {{#items.0._microfeed.is_external_url}}{{#items.0.attachments}}<a class="blog-resource" href="{{url}}" rel="noopener nofollow">Read the original →</a>{{/items.0.attachments}}{{/items.0._microfeed.is_external_url}}
       {{#items.0.content_html}}<div class="blog-rich-content">{{{items.0.content_html}}}</div>{{/items.0.content_html}}

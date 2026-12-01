@@ -17,7 +17,7 @@
       "image": "https://upload.wikimedia.org/wikipedia/commons/2/24/A_lush_verdant_landscape.jpg",
       "date_published": "2026-08-20T16:00:00Z",
       "authors": [{"name": "Orbit Product Team"}],
-      "_microfeed": {"date_published_short":"Aug 20, 2026","json_url":"https://example.test/json/items/projects-launch/","rss_url":"https://example.test/rss/items/projects-launch/","status":"published","web_url":"https://example.test/i/projects-launch/"}
+      "_microfeed": {"is_first_image": true,"date_published_short":"Aug 20, 2026","json_url":"https://example.test/json/items/projects-launch/","rss_url":"https://example.test/rss/items/projects-launch/","status":"published","web_url":"https://example.test/i/projects-launch/"}
     },
     {
       "id": "search-speed",

@@ -207,14 +207,16 @@ audio { width: 100%; accent-color: var(--mf-accent); }
 .pod-item-art img { width: 100%; aspect-ratio: 1; border-radius: 1.5rem; object-fit: cover; }
 .pod-item-intro h1 { margin: 0 0 1rem; font-family: Georgia, serif; font-size: clamp(2.6rem, 6vw, 5.2rem); letter-spacing: -0.06em; line-height: 0.98; }
 .pod-feature-player, .pod-feature-video { width: 100%; margin-top: 1.5rem; }
+.pod-feature-video { aspect-ratio: 16 / 9; background: var(--mf-surface); object-fit: contain; }
 .pod-feature-video, .pod-feature-image img { border-radius: 1rem; }
 .pod-feature-image { display: block; margin-top: 1.5rem; }
+.pod-feature-image img { width: 100%; max-height: 32rem; aspect-ratio: 3 / 2; display: block; object-fit: contain; background: var(--mf-surface); }
 .pod-action { display: inline-flex; margin-top: 1.5rem; padding: 0.7rem 1rem; border-radius: 999px; background: var(--mf-accent); color: white; font-weight: 900; text-decoration: none; }
 .pod-show-notes { grid-column: 2; padding-top: 2rem; border-top: 1px solid var(--mf-border); }
 .pod-show-notes h2 { font-family: Georgia, serif; font-size: 2rem; }
 .pod-rich-content { font-family: Georgia, serif; font-size: 1.08rem; line-height: 1.8; }
 .pod-rich-content h2, .pod-rich-content h3 { line-height: 1.15; }
-.pod-rich-content img { height: auto; border-radius: 1rem; }
+.pod-rich-content img { height: auto; max-height: 30rem; border-radius: 1rem; object-fit: contain; }
 .pod-rich-content blockquote { padding-left: 1.25rem; border-left: 0.25rem solid var(--mf-accent); margin-left: 0; color: var(--mf-muted); }
 .pod-item-subscribe { grid-column: 2; padding: 1.5rem; border-radius: 1rem; background: var(--mf-surface); }
 .pod-item-subscribe p { margin: 0.2rem 0 0; color: var(--mf-muted); }

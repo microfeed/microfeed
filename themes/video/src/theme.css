@@ -67,6 +67,7 @@ audio { width: 100%; accent-color: var(--mf-accent); }
 .vid-notes { padding-top: .6rem; }
 .vid-notes h2 { margin-top: 0; font-size: .85rem; letter-spacing: .12em; text-transform: uppercase; }
 .vid-prose { font-size: 1.05rem; line-height: 1.8; }
+.vid-prose img { height: auto; max-height: 30rem; object-fit: contain; }
 .vid-prose h2, .vid-prose h3 { line-height: 1.15; }
 .vid-prose blockquote { padding: 1rem 1.25rem; border-left: .25rem solid var(--video-signal); margin-left: 0; background: var(--mf-surface); }
 .vid-action { display: inline-flex; margin-top: 1rem; padding: .7rem .9rem; border-radius: .45rem; background: var(--video-signal); color: #101522; font-size: .8rem; font-weight: 850; text-decoration: none; text-transform: uppercase; }

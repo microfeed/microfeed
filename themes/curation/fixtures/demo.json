@@ -19,7 +19,7 @@
       "date_published": "2026-08-20T15:00:00Z",
       "authors": [{"name": "Wikimedia Commons"}],
       "attachments": [{"url":"https://commons.wikimedia.org/wiki/File:Architecture_photography.jpg","mime_type":"text/html"}],
-      "_microfeed": {"date_published_short":"Aug 20, 2026","is_external_url":true,"json_url":"https://example.test/json/items/patient-public-rooms/","rss_url":"https://example.test/rss/items/patient-public-rooms/","status":"published","web_url":"https://example.test/i/patient-public-rooms/"}
+      "_microfeed": {"is_first_image": true,"date_published_short":"Aug 20, 2026","is_external_url":true,"json_url":"https://example.test/json/items/patient-public-rooms/","rss_url":"https://example.test/rss/items/patient-public-rooms/","status":"published","web_url":"https://example.test/i/patient-public-rooms/"}
     },
     {
       "id": "cities-after-dark",

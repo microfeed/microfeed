@@ -57,6 +57,7 @@ audio { width: 100%; accent-color: var(--mf-accent); }
 .chg-actions a { font-size: .75rem; font-weight: 800; text-decoration: none; }
 .chg-actions span { color: var(--mf-muted); font-size: .7rem; }
 .chg-entry-copy video, .chg-entry-copy audio { width: 100%; margin-top: 1rem; }
+.chg-entry-copy video { aspect-ratio: 16 / 9; object-fit: contain; background: var(--mf-surface); }
 .chg-visual { align-self: start; overflow: hidden; aspect-ratio: 4/3; border: 1px solid var(--mf-border); border-radius: .75rem; background: var(--mf-surface); }
 .chg-visual img { width: 100%; height: 100%; object-fit: cover; }
 .chg-empty { padding: 4rem; border: 1px dashed var(--mf-border); border-radius: .8rem; text-align: center; }
@@ -71,11 +72,13 @@ audio { width: 100%; accent-color: var(--mf-accent); }
 .chg-item-date span { width: .8rem; height: .8rem; border: .2rem solid var(--mf-background); border-radius: 50%; background: var(--mf-accent); box-shadow: 0 0 0 1px var(--mf-border); }
 .chg-item h1, .chg-page h1, .chg-search-page h1 { margin: 0 0 1.5rem; font-size: clamp(3rem,8vw,6rem); letter-spacing: -.065em; line-height: .92; }
 .chg-item-meta { display: flex; flex-wrap: wrap; gap: .5rem 1rem; color: var(--mf-muted); font-size: .75rem; }
-.chg-feature { width: 100%; max-height: 34rem; margin: 2.5rem 0; border-radius: .9rem; object-fit: cover; }
+.chg-feature { width: 100%; max-height: 34rem; aspect-ratio: 16 / 9; margin: 2.5rem 0; border-radius: .9rem; object-fit: contain; background: var(--mf-surface); }
 .chg-prose { font-size: 1.08rem; line-height: 1.8; }
+.chg-prose img { height: auto; max-height: 30rem; object-fit: contain; }
 .chg-prose h2, .chg-prose h3 { margin-top: 2rem; line-height: 1.15; }
 .chg-prose blockquote { padding: 1rem 1.25rem; border-left: .3rem solid var(--change-signal); margin-left: 0; border-radius: 0 .6rem .6rem 0; background: var(--mf-surface); }
 .chg-prose video, .chg-prose audio { width: 100%; margin-top: 1rem; }
+.chg-prose video { aspect-ratio: 16 / 9; object-fit: contain; background: var(--mf-surface); }
 .chg-primary { display: inline-flex; padding: .7rem .9rem; border-radius: .5rem; background: var(--mf-accent); color: white; font-size: .78rem; font-weight: 800; text-decoration: none; }
 .chg-page, .chg-search-page { padding-top: 3rem; }
 .chg-page-missing { padding: 3rem; border: 1px dashed var(--mf-border); border-radius: .8rem; text-align: center; }

@@ -246,7 +246,11 @@ export default class FeedPublicJsonBuilder {
     return microfeedExtra;
   }
 
-  _buildPublicContentItem(item: any, mediaFile: any) {
+  _buildPublicContentItem(
+    item: any,
+    mediaFile: any,
+    isFirstImage: boolean,
+  ) {
     let trackingUrls = [];
     if (this.settings.analytics && this.settings.analytics.urls) {
       trackingUrls = this.settings.analytics.urls || [];
@@ -272,6 +276,8 @@ export default class FeedPublicJsonBuilder {
       rss_url: item.rssUrl,
       guid: item.guid,
       status: ITEM_STATUSES_DICT[item.status] ? (ITEM_STATUSES_DICT[item.status] as any).name : 'published',
+      // Lets a theme prioritise this item's image and defer every other one.
+      ...(isFirstImage ? {is_first_image: true} : {}),
     };
 
     if (isValidMediaFile(mediaFile)) {
@@ -395,6 +401,7 @@ export default class FeedPublicJsonBuilder {
     const {items} = this.content;
     const existingitems = items || [];
     (publicContent as any)['items'] = [];
+    let firstImageSeen = false;
     existingitems.forEach((item: any) => {
       if (
         ![STATUSES.PUBLISHED, STATUSES.UNLISTED].includes(item.status) &&
@@ -404,7 +411,13 @@ export default class FeedPublicJsonBuilder {
       }
       this._decorateForItem(item, this.baseUrl);
       const mediaFile = item.mediaFile || {};
-      const newItem = this._buildPublicContentItem(item, mediaFile);
+      const carriesFirstImage = !firstImageSeen && Boolean(item.image);
+      const newItem = this._buildPublicContentItem(
+        item,
+        mediaFile,
+        carriesFirstImage,
+      );
+      if (carriesFirstImage) firstImageSeen = true;
       (publicContent as any).items.push(newItem);
     });
 

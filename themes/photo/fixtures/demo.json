@@ -19,6 +19,7 @@
       "authors": [{"name": "Samira Okafor"}],
       "attachments": [{"url": "https://upload.wikimedia.org/wikipedia/commons/2/24/A_lush_verdant_landscape.jpg", "mime_type": "image/jpeg"}],
       "_microfeed": {
+        "is_first_image": true,
         "date_published_short": "Aug 20, 2026",
         "is_image": true,
         "json_url": "https://example.test/json/items/after-rain/",

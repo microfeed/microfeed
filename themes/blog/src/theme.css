@@ -70,17 +70,18 @@ audio { width: 100%; accent-color: var(--mf-accent); }
 .blog-story-deck { max-width: 43rem; margin: 1.5rem auto; color: var(--mf-muted); font-family: Georgia, serif; font-size: clamp(1.2rem, 2.4vw, 1.65rem); line-height: 1.4; }
 .blog-story-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem 1rem; color: var(--mf-muted); font-size: 0.7rem; font-weight: 800; text-transform: uppercase; }
 .blog-story-figure { margin: 0 0 3rem; }
-.blog-story-figure img { width: 100%; max-height: 48rem; object-fit: cover; }
+.blog-story-figure img { width: 100%; max-height: 48rem; aspect-ratio: 16 / 9; object-fit: contain; background: var(--mf-surface); }
 .blog-story-body { max-width: 46rem; margin: 0 auto; }
 .blog-rich-content { font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.08rem, 2vw, 1.25rem); line-height: 1.85; }
 .blog-rich-content > p:first-child::first-letter { float: left; padding: 0.15em 0.12em 0 0; color: var(--blog-signal); font-size: 4.7em; font-weight: 700; line-height: 0.72; }
 .blog-rich-content h2 { margin-top: 2.2em; font-size: 1.8em; letter-spacing: -0.025em; line-height: 1.1; }
 .blog-rich-content blockquote { padding: 1.2rem 0 1.2rem 1.4rem; border-left: 0.25rem solid var(--blog-signal); margin: 2rem 0; color: var(--mf-muted); font-size: 1.2em; font-style: italic; }
-.blog-rich-content img { height: auto; }
+.blog-rich-content img { height: auto; max-height: 30rem; object-fit: contain; }
 .blog-media-block { padding: 1.2rem; border: 1px solid var(--mf-border); margin-bottom: 2rem; background: var(--mf-surface); }
 .blog-media-block strong { display: block; margin-bottom: 0.65rem; font-size: 0.72rem; text-transform: uppercase; }
-.blog-story-body video { width: 100%; margin-bottom: 2rem; }
+.blog-story-body video { width: 100%; aspect-ratio: 16 / 9; margin-bottom: 2rem; object-fit: contain; background: var(--mf-surface); }
 .blog-inline-image { display: block; margin-bottom: 2rem; }
+.blog-inline-image img { display: block; width: 100%; max-height: 44rem; aspect-ratio: 3 / 2; object-fit: contain; background: var(--mf-surface); }
 .blog-resource { display: inline-block; padding: 0.75rem 1rem; border: 1px solid var(--mf-text); margin-bottom: 2rem; color: var(--mf-text); font-size: 0.76rem; font-weight: 900; text-decoration: none; text-transform: uppercase; }
 .blog-story-footer { display: flex; max-width: 46rem; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 2rem; border-top: 1px solid var(--mf-text); margin: 3rem auto 0; color: var(--mf-muted); font-size: 0.72rem; font-weight: 900; text-transform: uppercase; }
 
