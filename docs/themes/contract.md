@@ -208,6 +208,13 @@ The optional details hook adds a short date and excerpt to each result. The
 dialog and results use stable `data-microfeed-search-*` hooks and
 `mf-public-search*` classes for targeted styling.
 
+The dialog keeps scrolling inside itself: its results list scrolls, and a
+wheel or touch gesture that no region inside the dialog can use leaves the page
+behind it where it was. Do not add body or root scroll locking around it.
+Escape, the close button, and a press on the backdrop all dismiss it; the
+dialog declares `closedby="any"` and microfeed supplies a pointer fallback for
+browsers that do not support declarative light dismiss.
+
 Every rendered result exposes title, type, destination hostname, and optional
 details elements. The hostname comes from the resolved link destination and is
 hidden by default. Enable it for Item results and customize the two result

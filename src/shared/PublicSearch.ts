@@ -23,7 +23,7 @@ interface PublicSearchOptions {
   previewResults?: PublicSearchResult[];
 }
 
-const PUBLIC_SEARCH_TEMPLATE = `<dialog id="microfeed-search-dialog" class="mf-public-search" data-microfeed-search-dialog data-search-endpoint="/search.json">
+const PUBLIC_SEARCH_TEMPLATE = `<dialog id="microfeed-search-dialog" class="mf-public-search" closedby="any" data-microfeed-search-dialog data-search-endpoint="/search.json">
   <form action="/search/" method="get" class="mf-public-search__panel">
     <div class="mf-public-search__header">
       <label for="microfeed-search-dialog-input">Search this site</label>
@@ -56,6 +56,7 @@ const PUBLIC_SEARCH_TEMPLATE = `<dialog id="microfeed-search-dialog" class="mf-p
     border-radius: 1rem;
     margin: auto;
     overflow: hidden;
+    overscroll-behavior: contain;
     background: var(--mf-background, Canvas);
     color: var(--mf-text, CanvasText);
     box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 28%);
@@ -70,6 +71,7 @@ const PUBLIC_SEARCH_TEMPLATE = `<dialog id="microfeed-search-dialog" class="mf-p
     max-height: inherit;
     flex-direction: column;
     padding: 1.25rem;
+    overscroll-behavior: contain;
   }
   .mf-public-search__header {
     display: flex;
@@ -170,6 +172,7 @@ const PUBLIC_SEARCH_TEMPLATE = `<dialog id="microfeed-search-dialog" class="mf-p
     display: grid;
     gap: 0.3rem;
     overflow: auto;
+    overscroll-behavior: contain;
     margin-top: 1rem;
   }
   .mf-public-search-result {
@@ -237,39 +240,97 @@ const PUBLIC_SEARCH_TEMPLATE = `<dialog id="microfeed-search-dialog" class="mf-p
   }
   let controller;
   const composingInputs = new WeakSet();
-  let lockedScrollPosition;
-  let previousScrollStyles;
+  const supportsDeclarativeLightDismiss =
+    typeof HTMLDialogElement === "function" &&
+    "closedBy" in HTMLDialogElement.prototype;
+  let lastTouchY;
+  let pressStartedOnBackdrop = false;
   let suppressTriggerFocus = false;
   let triggerFocusSuppressionTimer;
 
-  function lockBackgroundScroll(scrollPosition) {
-    if (lockedScrollPosition !== undefined) return;
-    lockedScrollPosition = scrollPosition;
-    previousScrollStyles = {
-      bodyOverflow: document.body.style.overflow,
-      bodyPosition: document.body.style.position,
-      bodyTop: document.body.style.top,
-      bodyWidth: document.body.style.width,
-      rootOverflow: document.documentElement.style.overflow,
-    };
-    document.documentElement.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
-    document.body.style.position = "fixed";
-    document.body.style.top = "-" + scrollPosition + "px";
-    document.body.style.width = "100%";
+  // The dialog scrolls its own results and nothing else. Native <dialog> still
+  // chains a wheel or touch gesture that no region inside it can use to the
+  // page behind it, so the gesture is blocked unless a container inside the
+  // dialog can move in that direction.
+  function scrollContainerFor(target, deltaY, boundary) {
+    let element = target instanceof Element && boundary.contains(target)
+      ? target
+      : null;
+    while (element && element !== boundary) {
+      const overflowY = getComputedStyle(element).overflowY;
+      const scrollRange = element.scrollHeight - element.clientHeight;
+      if (
+        scrollRange > 0 &&
+        (overflowY === "auto" || overflowY === "scroll" ||
+          overflowY === "overlay")
+      ) {
+        const canMoveUp = element.scrollTop > 0;
+        const canMoveDown = element.scrollTop < scrollRange;
+        const moves = deltaY < 0
+          ? canMoveUp
+          : deltaY > 0
+          ? canMoveDown
+          : canMoveUp || canMoveDown;
+        if (moves) return element;
+      }
+      element = element.parentElement;
+    }
+    return null;
   }
 
-  function unlockBackgroundScroll() {
-    if (lockedScrollPosition === undefined || !previousScrollStyles) return;
-    const scrollPosition = lockedScrollPosition;
-    document.documentElement.style.overflow = previousScrollStyles.rootOverflow;
-    document.body.style.overflow = previousScrollStyles.bodyOverflow;
-    document.body.style.position = previousScrollStyles.bodyPosition;
-    document.body.style.top = previousScrollStyles.bodyTop;
-    document.body.style.width = previousScrollStyles.bodyWidth;
-    lockedScrollPosition = undefined;
-    previousScrollStyles = undefined;
-    window.scrollTo(0, scrollPosition);
+  function containScrollGesture(event, deltaY = 0) {
+    if (!dialog?.open) return;
+    if (scrollContainerFor(event.target, deltaY, dialog)) return;
+    event.preventDefault();
+  }
+
+  function containWheel(event) {
+    containScrollGesture(event, event.deltaY);
+  }
+
+  function trackTouchStart(event) {
+    lastTouchY = event.touches.length === 1
+      ? event.touches[0].clientY
+      : undefined;
+  }
+
+  function containTouchMove(event) {
+    const touchY = event.touches.length === 1
+      ? event.touches[0].clientY
+      : undefined;
+    const deltaY = typeof lastTouchY === "number" &&
+        typeof touchY === "number"
+      ? lastTouchY - touchY
+      : 0;
+    lastTouchY = touchY;
+    containScrollGesture(event, deltaY);
+  }
+
+  function resetTouch() {
+    lastTouchY = undefined;
+  }
+
+  // The blocking wheel and touchmove listeners are non-passive, so they exist
+  // only while the dialog is open instead of slowing every page scroll.
+  const scrollContainmentListeners = [
+    ["wheel", containWheel, {passive: false}],
+    ["touchstart", trackTouchStart, {passive: true}],
+    ["touchmove", containTouchMove, {passive: false}],
+    ["touchend", resetTouch, {passive: true}],
+    ["touchcancel", resetTouch, {passive: true}],
+  ];
+
+  function startScrollContainment() {
+    for (const [type, listener, options] of scrollContainmentListeners) {
+      window.addEventListener(type, listener, options);
+    }
+  }
+
+  function stopScrollContainment() {
+    for (const [type, listener] of scrollContainmentListeners) {
+      window.removeEventListener(type, listener);
+    }
+    resetTouch();
   }
 
   function suppressTriggerFocusUntilCloseSettles() {
@@ -517,9 +578,8 @@ const PUBLIC_SEARCH_TEMPLATE = `<dialog id="microfeed-search-dialog" class="mf-p
       return;
     }
     if (!dialog.open) {
-      const scrollPosition = window.scrollY;
       dialog.showModal();
-      lockBackgroundScroll(scrollPosition);
+      startScrollContainment();
     }
     dialog.querySelector("[data-microfeed-search-input]")?.focus();
   }
@@ -545,7 +605,7 @@ const PUBLIC_SEARCH_TEMPLATE = `<dialog id="microfeed-search-dialog" class="mf-p
   dialog?.querySelector("[data-microfeed-search-close]")
     ?.addEventListener("click", closeSearch);
   dialog?.addEventListener("cancel", suppressTriggerFocusUntilCloseSettles);
-  dialog?.addEventListener("close", unlockBackgroundScroll);
+  dialog?.addEventListener("close", stopScrollContainment);
   dialog?.querySelector("[data-microfeed-search-input]")
     ?.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" || event.isComposing || event.keyCode === 229 ||
@@ -564,9 +624,22 @@ const PUBLIC_SEARCH_TEMPLATE = `<dialog id="microfeed-search-dialog" class="mf-p
       closeSearch();
     }
   });
-  dialog?.addEventListener("click", (event) => {
-    if (event.target === dialog) closeSearch();
-  });
+  if (dialog && !supportsDeclarativeLightDismiss) {
+    // Where closedby="any" is unsupported, a press that both starts and ends
+    // on the backdrop dismisses the dialog. A press that starts inside the
+    // panel leaves it open even when the pointer is released outside.
+    dialog.addEventListener("pointerdown", (event) => {
+      pressStartedOnBackdrop = event.target === dialog;
+    });
+    dialog.addEventListener("pointerup", (event) => {
+      const dismisses = pressStartedOnBackdrop && event.target === dialog;
+      pressStartedOnBackdrop = false;
+      if (dismisses) closeSearch();
+    });
+    dialog.addEventListener("pointercancel", () => {
+      pressStartedOnBackdrop = false;
+    });
+  }
 </script>`;
 
 function serializedPreviewResults(results: PublicSearchResult[]): string {

@@ -347,7 +347,8 @@ describe("@microfeed/theme-kit package loading", () => {
     expect(html).toContain('"title":"Searchable preview item"');
     expect(html).toContain('"date_published":"2026-08-13T10:00:00.000Z"');
     expect(html).toContain('"url":"https://publisher.example/searchable"');
-    expect(html).toContain("lockBackgroundScroll(scrollPosition)");
+    expect(html).toContain('closedby="any"');
+    expect(html).toContain("overscroll-behavior: contain");
     expect(html).toContain("(event.metaKey || event.ctrlKey)");
   });
 
