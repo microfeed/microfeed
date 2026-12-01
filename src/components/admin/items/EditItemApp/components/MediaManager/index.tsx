@@ -24,6 +24,7 @@ import {showToast} from "@/client/ToastUtils";
 import {getMediaFileFromUrl} from "@/shared/MediaFileUtils";
 import type {MediaLibraryRecord} from "@/shared/MediaLibrary";
 import MediaStorageUnavailableDialog from "@/components/admin/shared/MediaStorageUnavailableDialog";
+import AdminMediaLibraryPicker from "@/components/admin/shared/AdminMediaLibraryPicker";
 import {Button} from "@/components/ui/button";
 
 const UPLOAD_STATUS__START = 1;
@@ -197,8 +198,6 @@ export default class MediaManager extends React.Component<any, any> {
       showMediaStorageUnavailable: false,
       showLibrary: false,
       pendingCategory: null,
-      libraryEntries: [],
-      libraryLoading: false,
     };
   }
 
@@ -280,23 +279,8 @@ export default class MediaManager extends React.Component<any, any> {
     });
   }
 
-  async openLibrary() {
-    this.setState({showLibrary: true, libraryLoading: true});
-    try {
-      const response = await fetch(ADMIN_URLS.ajaxMediaLibrary(), {
-        headers: {accept: "application/json"},
-      });
-      const body = await response.json().catch(() => ({})) as {
-        items?: MediaLibraryRecord[];
-      };
-      this.setState({
-        libraryEntries: Array.isArray(body.items) ? body.items : [],
-        libraryLoading: false,
-      });
-    } catch {
-      this.setState({libraryLoading: false});
-      showToast("Failed to load the media library.", "error");
-    }
+  openLibrary() {
+    this.setState({showLibrary: true});
   }
 
   pickFromLibrary(entry: MediaLibraryRecord) {
@@ -319,8 +303,7 @@ export default class MediaManager extends React.Component<any, any> {
     const {
       category, url, contentType, sizeByte, durationSecond,
       uploadStatus, progressText, publicBucketUrl,
-      showMediaStorageUnavailable, showLibrary, libraryEntries,
-      libraryLoading, pendingCategory,
+      showMediaStorageUnavailable, showLibrary, pendingCategory,
     } = this.state;
     const {label, labelComponent} = this.props;
     const mediaStorageReady = this.props.mediaStorageReady !== false;
@@ -437,38 +420,11 @@ export default class MediaManager extends React.Component<any, any> {
         onOpenChange={(open) => this.setState({showLibrary: open})}
       >
         <div className="p-4">
-          {libraryLoading ? (
-            <p className="text-sm text-muted-foreground">Loading media library...</p>
-          ) : libraryEntries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No media yet. Upload an image first and it will appear here.
-            </p>
-          ) : (
-            <div className="grid max-h-96 grid-cols-3 gap-3 overflow-y-auto">
-              {libraryEntries.map((entry: MediaLibraryRecord) => (
-                <button
-                  className="group relative aspect-square w-full overflow-hidden rounded-md border border-border bg-muted outline-none transition hover:border-primary focus-visible:ring-2 focus-visible:ring-primary"
-                  key={entry.id}
-                  onClick={() => this.pickFromLibrary(entry)}
-                  title={entry.filename}
-                  type="button"
-                >
-                  {entry.content_type?.startsWith("image/") ? (
-                    <img
-                      alt={entry.filename}
-                      className="h-full w-full object-cover"
-                      loading="lazy"
-                      src={urlJoinWithRelative(publicBucketUrl, entry.url)}
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                      <ImagesIcon aria-hidden="true" className="size-6" />
-                    </div>
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
+          <AdminMediaLibraryPicker
+            kind="image"
+            onSelect={(entry: MediaLibraryRecord) => this.pickFromLibrary(entry)}
+            publicBucketUrl={publicBucketUrl}
+          />
         </div>
       </AdminDialog>
       <AdminConfirmDialog

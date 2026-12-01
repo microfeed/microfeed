@@ -6,7 +6,6 @@ import Cropper from 'cropperjs';
 import 'cropperjs/dist/cropper.min.css';
 import Requests from '@/client/requests';
 import {
-  ADMIN_URLS,
   randomHex,
   resolvePublicBucketUrl,
   urlJoinWithRelative,
@@ -44,6 +43,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import AdminImagePreviewDialog from "../AdminImagePreviewDialog";
+import AdminMediaLibraryPicker from "../AdminMediaLibraryPicker";
 
 const UPLOAD_STATUS__START = 1;
 
@@ -115,8 +115,6 @@ export default class AdminImageUploaderApp extends React.Component<any, any> {
       showPreview: false,
       showMediaStorageUnavailable: false,
       showLibrary: false,
-      libraryEntries: [],
-      libraryLoading: false,
       deleting: false,
       previewImageUrl: null,
       cropper: null,
@@ -180,23 +178,8 @@ export default class AdminImageUploaderApp extends React.Component<any, any> {
     this.inputFile.click();
   }
 
-  async openLibrary() {
-    this.setState({showLibrary: true, libraryLoading: true});
-    try {
-      const response = await fetch(ADMIN_URLS.ajaxMediaLibrary(), {
-        headers: {accept: "application/json"},
-      });
-      const body = await response.json().catch(() => ({})) as {
-        items?: MediaLibraryRecord[];
-      };
-      this.setState({
-        libraryEntries: Array.isArray(body.items) ? body.items : [],
-        libraryLoading: false,
-      });
-    } catch {
-      this.setState({libraryLoading: false});
-      showToast("Failed to load the media library.", "error");
-    }
+  openLibrary() {
+    this.setState({showLibrary: true});
   }
 
   pickFromLibrary(entry: MediaLibraryRecord) {
@@ -354,8 +337,8 @@ export default class AdminImageUploaderApp extends React.Component<any, any> {
     const {uploadStatus, currentImageUrl, deleting, progressText, showModal,
       showDeleteConfirm,
       showPreview,
-      showMediaStorageUnavailable, showLibrary, libraryEntries,
-      libraryLoading, publicBucketUrl, previewImageUrl,
+      showMediaStorageUnavailable, showLibrary,
+      publicBucketUrl, previewImageUrl,
       imageWidth, imageHeight} = this.state;
     const absoluteImageUrl =  currentImageUrl ? urlJoinWithRelative(publicBucketUrl, currentImageUrl) : null;
     const fileTypes = ['PNG', 'JPG', 'JPEG', 'WEBP', 'AVIF', 'GIF', 'HEIC'];
@@ -544,38 +527,11 @@ export default class AdminImageUploaderApp extends React.Component<any, any> {
         onOpenChange={(open) => this.setState({showLibrary: open})}
       >
         <div className="p-4">
-          {libraryLoading ? (
-            <p className="text-sm text-muted-foreground">Loading media library...</p>
-          ) : libraryEntries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No media yet. Upload an image first and it will appear here.
-            </p>
-          ) : (
-            <div className="grid max-h-96 grid-cols-3 gap-3 overflow-y-auto">
-              {libraryEntries.map((entry: MediaLibraryRecord) => (
-                <button
-                  className="group relative aspect-square w-full overflow-hidden rounded-md border border-border bg-muted outline-none transition hover:border-primary focus-visible:ring-2 focus-visible:ring-primary"
-                  key={entry.id}
-                  onClick={() => this.pickFromLibrary(entry)}
-                  title={entry.filename}
-                  type="button"
-                >
-                  {entry.content_type?.startsWith("image/") ? (
-                    <img
-                      alt={entry.filename}
-                      className="h-full w-full object-cover"
-                      loading="lazy"
-                      src={urlJoinWithRelative(publicBucketUrl, entry.url)}
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                      <ImagesIcon aria-hidden="true" className="size-6" />
-                    </div>
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
+          <AdminMediaLibraryPicker
+            kind="image"
+            onSelect={(entry: MediaLibraryRecord) => this.pickFromLibrary(entry)}
+            publicBucketUrl={publicBucketUrl}
+          />
         </div>
       </AdminDialog>
     </div>);

@@ -2,7 +2,7 @@
   // Build and type-generation defaults only. `yarn manage` generates and uses
   // a complete per-installation Wrangler configuration for every deployment.
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "microfeed",
+  "name": "cms-kb",
   "workers_dev": true,
   "main": "./src/worker.ts",
   "compatibility_date": "2026-07-29",
