@@ -6,6 +6,7 @@ import ThemeBundleEditor, {
   type ThemeEditorLinks,
 } from "@/components/admin/code-editor/ThemeBundleEditor";
 import AdminDialog from "@/components/admin/shared/AdminDialog";
+import AdminConfirmDialog from "@/components/admin/shared/AdminConfirmDialog";
 import AdminHelpLabel from "@/components/admin/shared/AdminHelpLabel";
 import AdminRadioGroup from "@/components/admin/shared/AdminRadioGroup";
 import ThemePreviewDialog from "@/components/admin/themes/ThemePreviewDialog";
@@ -99,6 +100,7 @@ export default function ThemeDraftEditorApp({
   const [helpField, setHelpField] = useState<ThemeFieldKey | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
+  const [discardOpen, setDiscardOpen] = useState(false);
   useEffect(() => preventCloseWhenChanged(() => changed), [changed]);
 
   const updateManifest = (updates: ThemeManifestUpdates) => {
@@ -157,9 +159,6 @@ export default function ThemeDraftEditorApp({
     } finally { setBusy(false); }
   });
   const discard = () => run(async () => {
-    if (!window.confirm(
-      `Discard draft "${draft.name}" (${draft.version})? This cannot be undone.`,
-    )) return;
     await responseJson(await fetch(ADMIN_URLS.ajaxThemeDraft(draft.id), {method: "DELETE"}));
     setChanged(false);
     window.location.assign(ADMIN_URLS.themesSettings());
@@ -265,7 +264,7 @@ export default function ThemeDraftEditorApp({
     </section>
     <section className="min-w-0 rounded-[14px] border bg-card p-5 shadow-xs"><ThemeBundleEditor bundle={draft.bundle} links={themeEditorLinks} onChange={(bundle) => {setDraft({...draft, bundle}); setChanged(true);}} /></section>
     <div className="sticky bottom-4 mx-4 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border bg-card/95 p-4 shadow-lg backdrop-blur">
-      <Button disabled={busy} variant="destructive" onClick={discard}>
+      <Button disabled={busy} variant="destructive" onClick={() => setDiscardOpen(true)}>
         Discard draft
       </Button>
       <div className="flex flex-wrap justify-end gap-2">
@@ -310,5 +309,13 @@ export default function ThemeDraftEditorApp({
         <a className="font-medium text-primary hover:underline" href="https://docs.microfeed.org/dashboard/themes/" rel="noopener noreferrer" target="_blank">Read the theme guide</a>
       </div>}
     </AdminDialog>
+    <AdminConfirmDialog
+      confirmLabel="Discard draft"
+      description={`The draft “${draft.name}” (${draft.version}) and its unsaved bundle are removed. This cannot be undone.`}
+      onConfirm={() => void discard()}
+      onOpenChange={setDiscardOpen}
+      open={discardOpen}
+      title={`Discard “${draft.name}” (${draft.version})?`}
+    />
   </div>;
 }

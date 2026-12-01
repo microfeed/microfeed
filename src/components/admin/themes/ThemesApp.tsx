@@ -4,6 +4,7 @@ import {CircleHelpIcon, CopyIcon, SearchIcon} from "lucide-react";
 import {showToast} from "@/client/ToastUtils";
 import ThemeInstallHelpDialog from "@/components/admin/themes/ThemeInstallHelpDialog";
 import ThemePreviewDialog from "@/components/admin/themes/ThemePreviewDialog";
+import AdminConfirmDialog from "@/components/admin/shared/AdminConfirmDialog";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {ADMIN_URLS} from "@/shared/StringUtils";
@@ -287,6 +288,9 @@ export default function ThemesApp({
   const [busy, setBusy] = useState(false);
   const [installHelpOpen, setInstallHelpOpen] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [pendingTheme, setPendingTheme] = useState<
+    {kind: "activate" | "delete"; theme: ThemeVersionSummary} | null
+  >(null);
 
   useEffect(() => {
     const parameters = new URLSearchParams({tab});
@@ -341,14 +345,9 @@ export default function ThemesApp({
     window.location.assign(ADMIN_URLS.themeDraft(draft.id));
   });
   const activate = (theme: ThemeVersionSummary) => {
-    const details = [
-      `Activate ${theme.packageId}@${theme.version}?`,
-      `Origin: ${theme.sourceUrl ?? theme.sourceKind}`,
-      theme.originThemeId ? `Origin theme: ${originThemeLabel(theme)}` : null,
-      theme.sourceCommit ? `Commit: ${theme.sourceCommit}` : null,
-      `Checksum: ${theme.checksumSha256}`,
-    ].filter(Boolean).join("\n");
-    if (!window.confirm(details)) return;
+    setPendingTheme({kind: "activate", theme});
+  };
+  const confirmActivate = (theme: ThemeVersionSummary) => {
     run(async () => {
       await requestJson(ADMIN_URLS.ajaxThemes(), {
         body: JSON.stringify({action: "activate", themeId: theme.id}),
@@ -358,7 +357,9 @@ export default function ThemesApp({
     });
   };
   const deleteTheme = (theme: ThemeVersionSummary) => {
-    if (!window.confirm(`Delete theme ${theme.id}?\n\n${theme.packageId}@${theme.version}`)) return;
+    setPendingTheme({kind: "delete", theme});
+  };
+  const confirmDeleteTheme = (theme: ThemeVersionSummary) => {
     run(async () => {
       await requestJson(ADMIN_URLS.ajaxTheme(theme.id), {method: "DELETE"});
       window.location.reload();
@@ -408,6 +409,34 @@ export default function ThemesApp({
     siteUrl,
     state: listing.state,
   };
+
+  const pendingCopy = (() => {
+    if (!pendingTheme) return null;
+    const {kind, theme} = pendingTheme;
+    if (kind === "delete") {
+      return {
+        confirmLabel: "Delete theme",
+        description: `${theme.packageId}@${theme.version} is removed permanently.`,
+        destructive: true,
+        title: `Delete ${theme.packageId}@${theme.version}?`,
+      };
+    }
+    return {
+      confirmLabel: "Activate theme",
+      description: (
+        <span className="grid gap-1">
+          <span>Origin: {theme.sourceUrl ?? theme.sourceKind}</span>
+          {theme.originThemeId && (
+            <span>Origin theme: {originThemeLabel(theme)}</span>
+          )}
+          {theme.sourceCommit && <span>Commit: {theme.sourceCommit}</span>}
+          <span className="break-all">Checksum: {theme.checksumSha256}</span>
+        </span>
+      ),
+      destructive: false,
+      title: `Activate ${theme.packageId}@${theme.version}?`,
+    };
+  })();
 
   return (
     <div className="grid gap-5">
@@ -598,6 +627,23 @@ export default function ThemesApp({
           supportsPagesAndSearch={preview.supportsPagesAndSearch}
         />
       )}
+
+      <AdminConfirmDialog
+        confirmLabel={pendingCopy?.confirmLabel ?? "Continue"}
+        description={pendingCopy?.description ?? ""}
+        destructive={pendingCopy?.destructive ?? true}
+        onConfirm={() => {
+          if (!pendingTheme) return;
+          if (pendingTheme.kind === "activate") {
+            confirmActivate(pendingTheme.theme);
+          } else confirmDeleteTheme(pendingTheme.theme);
+        }}
+        onOpenChange={(open) => {
+          if (!open) setPendingTheme(null);
+        }}
+        open={pendingTheme !== null}
+        title={pendingCopy?.title ?? "Confirm theme change"}
+      />
     </div>
   );
 }

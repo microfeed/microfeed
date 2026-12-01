@@ -11,6 +11,8 @@ import {
 import {useState} from "react";
 
 import AdminSwitch from "@/components/admin/shared/AdminSwitch";
+import AdminConfirmDialog from "@/components/admin/shared/AdminConfirmDialog";
+import AdminNameDialog from "@/components/admin/shared/AdminNameDialog";
 import {Button} from "@/components/ui/button";
 import {
   Card,
@@ -31,11 +33,13 @@ import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
 import {showToast} from "@/client/ToastUtils";
 import {
+  API_KEY_NAME_MAX_LENGTH,
   API_KEY_SCOPES,
   type ApiAccessSettings,
   type ApiKeyRecord,
   type ApiKeyScope,
   updateApiAccessEnabled,
+  validateApiKeyName,
 } from "@/shared/Api";
 import {API_BASE_PATH} from "@/shared/ApiVersion";
 import {ADMIN_URLS} from "@/shared/StringUtils";
@@ -75,6 +79,11 @@ export default function ApiAuthenticationApp({
   const [createSettings, setCreateSettings] = useState(initialSettings);
   const [saving, setSaving] = useState(false);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  const [renamingKey, setRenamingKey] = useState<ApiKeyRecord | null>(null);
+  const [renameBusy, setRenameBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<
+    {apiKey: ApiKeyRecord; kind: "rotate" | "revoke"} | null
+  >(null);
 
   const openCreate = () => {
     setName("");
@@ -113,28 +122,31 @@ export default function ApiAuthenticationApp({
     ));
   };
 
-  const rename = async (apiKey: ApiKeyRecord) => {
-    const nextName = window.prompt("Name this API key", apiKey.name)?.trim();
-    if (!nextName || nextName === apiKey.name) return;
+  const rename = async (name: string) => {
+    const apiKey = renamingKey;
+    if (!apiKey) return;
+    if (name === apiKey.name) {
+      setRenamingKey(null);
+      return;
+    }
+    setRenameBusy(true);
     try {
       const result = await responseJson<{apiKey: ApiKeyRecord}>(
         await fetch(ADMIN_URLS.ajaxApiKey(apiKey.id), {
-          body: JSON.stringify({name: nextName}),
+          body: JSON.stringify({name}),
           headers: {"content-type": "application/json"},
           method: "PATCH",
         }),
       );
       replaceApiKey(result.apiKey);
+      setRenamingKey(null);
       showToast("API key renamed.", "success");
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "Failed to rename API key.", "error");
+    } finally {
+      setRenameBusy(false);
     }
   };
 
   const rotate = async (apiKey: ApiKeyRecord) => {
-    if (!window.confirm(
-      `Rotate “${apiKey.name}”? Existing integrations using this API key will stop working immediately.`,
-    )) return;
     try {
       const result = await responseJson<{apiKey: ApiKeyRecord}>(
         await fetch(ADMIN_URLS.ajaxRotateApiKey(apiKey.id), {method: "POST"}),
@@ -148,9 +160,6 @@ export default function ApiAuthenticationApp({
   };
 
   const revoke = async (apiKey: ApiKeyRecord) => {
-    if (!window.confirm(
-      `Revoke “${apiKey.name}”? This cannot be undone and integrations using it will stop working immediately.`,
-    )) return;
     try {
       await responseJson<Record<string, never>>(
         await fetch(ADMIN_URLS.ajaxApiKey(apiKey.id), {method: "DELETE"}),
@@ -225,9 +234,9 @@ export default function ApiAuthenticationApp({
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <Button onClick={() => rename(apiKey)} size="sm" type="button" variant="outline"><PencilIcon />Rename</Button>
-                      <Button onClick={() => rotate(apiKey)} size="sm" type="button" variant="outline"><RefreshCwIcon />Rotate</Button>
-                      <Button className="text-destructive hover:text-destructive" onClick={() => revoke(apiKey)} size="sm" type="button" variant="outline"><Trash2Icon />Revoke</Button>
+                      <Button onClick={() => setRenamingKey(apiKey)} size="sm" type="button" variant="outline"><PencilIcon />Rename</Button>
+                      <Button onClick={() => setPendingAction({apiKey, kind: "rotate"})} size="sm" type="button" variant="outline"><RefreshCwIcon />Rotate</Button>
+                      <Button className="text-destructive hover:text-destructive" onClick={() => setPendingAction({apiKey, kind: "revoke"})} size="sm" type="button" variant="outline"><Trash2Icon />Revoke</Button>
                     </div>
                   </li>
                 );
@@ -258,7 +267,7 @@ export default function ApiAuthenticationApp({
               autoFocus
               className="mt-2"
               id="api-key-name"
-              maxLength={80}
+              maxLength={API_KEY_NAME_MAX_LENGTH}
               placeholder="e.g. Publishing automation"
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -347,6 +356,40 @@ export default function ApiAuthenticationApp({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AdminNameDialog
+        busy={renameBusy}
+        description={`Use up to ${API_KEY_NAME_MAX_LENGTH} characters so the integration is recognizable.`}
+        initialValue={renamingKey?.name ?? ""}
+        label="API key name"
+        maxLength={API_KEY_NAME_MAX_LENGTH}
+        onOpenChange={(open) => {
+          if (!open && !renameBusy) setRenamingKey(null);
+        }}
+        onSubmit={rename}
+        open={renamingKey !== null}
+        submitLabel="Save name"
+        title="Rename API key"
+        validate={validateApiKeyName}
+      />
+      <AdminConfirmDialog
+        confirmLabel={pendingAction?.kind === "rotate" ? "Rotate API key" : "Revoke API key"}
+        description={pendingAction?.kind === "rotate"
+          ? `Every integration using “${pendingAction.apiKey.name}” stops working until it is given the new key. The old key is invalid immediately.`
+          : `“${pendingAction?.apiKey.name ?? ""}” stops working immediately and cannot be restored.`}
+        onConfirm={() => {
+          if (!pendingAction) return;
+          if (pendingAction.kind === "rotate") void rotate(pendingAction.apiKey);
+          else void revoke(pendingAction.apiKey);
+        }}
+        onOpenChange={(open) => {
+          if (!open) setPendingAction(null);
+        }}
+        open={pendingAction !== null}
+        title={pendingAction?.kind === "rotate"
+          ? `Rotate “${pendingAction.apiKey.name}”?`
+          : `Revoke “${pendingAction?.apiKey.name ?? ""}”?`}
+      />
     </>
   );
 }

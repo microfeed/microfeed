@@ -8,6 +8,7 @@ import {
 import {useState} from "react";
 
 import AdminSectionCard from "@/components/admin/shared/AdminSectionCard";
+import AdminConfirmDialog from "@/components/admin/shared/AdminConfirmDialog";
 import {Button} from "@/components/ui/button";
 import {
   Dialog,
@@ -74,6 +75,9 @@ export default function WebhookEndpointsApp({
   const [secretEndpoint, setSecretEndpoint] = useState<WebhookEndpointSummary>();
   const [secretValue, setSecretValue] = useState<string>();
   const [secretVisible, setSecretVisible] = useState(false);
+  const [deleteEndpoint, setDeleteEndpoint] =
+    useState<WebhookEndpointSummary>();
+  const [rotateOpen, setRotateOpen] = useState(false);
 
   const slotDescription = `${endpoints.length} of ${WEBHOOK_LIMITS.endpointCount} endpoint slots are in use. Disabled and auto-paused endpoints count until deleted.`;
   const closeForm = () => {
@@ -130,7 +134,6 @@ export default function WebhookEndpointsApp({
     }
   };
   const action = async (endpoint: WebhookEndpointSummary, actionName: string) => {
-    if (actionName === "delete" && !window.confirm(`Delete ${endpoint.name}? Pending deliveries will be canceled.`)) return;
     setBusy(true);
     try {
       const method = actionName === "delete" ? "DELETE" : "POST";
@@ -202,9 +205,7 @@ export default function WebhookEndpointsApp({
     showToast("Signing secret copied.", "success");
   };
   const rotateSecret = async () => {
-    if (!secretEndpoint || !window.confirm(
-      `Rotate the signing secret for “${secretEndpoint.name}”? The current secret will remain valid for 24 hours so you can update the receiver.`,
-    )) return;
+    if (!secretEndpoint) return;
     setSecretBusy(true);
     try {
       const result = await requestJson(
@@ -290,7 +291,7 @@ export default function WebhookEndpointsApp({
           <DialogFooter>
             <Button
               disabled={secretBusy}
-              onClick={() => void rotateSecret()}
+              onClick={() => setRotateOpen(true)}
               type="button"
               variant="outline"
             >
@@ -299,6 +300,15 @@ export default function WebhookEndpointsApp({
             </Button>
           </DialogFooter>
         </DialogContent>
+        <AdminConfirmDialog
+          confirmLabel="Rotate secret"
+          description="The current secret keeps working for 24 hours so you can update the receiver without interrupting deliveries."
+          destructive={false}
+          onConfirm={() => void rotateSecret()}
+          onOpenChange={setRotateOpen}
+          open={rotateOpen}
+          title="Rotate the signing secret?"
+        />
       </Dialog>
 
       {endpoints.length === 0 && (
@@ -403,7 +413,7 @@ export default function WebhookEndpointsApp({
                     {endpoint.status === "auto_paused" ? (
                       <Button disabled={busy || !endpoint.resumeTestedAt} onClick={() => action(endpoint, "resume")} size="sm" type="button">Resume</Button>
                     ) : null}
-                    <Button disabled={busy} onClick={() => action(endpoint, "delete")} size="sm" type="button" variant="destructive">Delete</Button>
+                    <Button disabled={busy} onClick={() => setDeleteEndpoint(endpoint)} size="sm" type="button" variant="destructive">Delete</Button>
                   </div>
                 </div>
                 {endpoint.status === "auto_paused" && <p className="mt-3 rounded-lg bg-amber-500/10 p-3 text-sm">This endpoint was paused after 10 consecutive terminal failures. Send a successful test, then explicitly resume it.</p>}
@@ -412,6 +422,18 @@ export default function WebhookEndpointsApp({
           </ul>
         )}
       </AdminSectionCard>
+      <AdminConfirmDialog
+        confirmLabel="Delete endpoint"
+        description="Pending deliveries are canceled and the endpoint stops receiving events."
+        onConfirm={() => {
+          if (deleteEndpoint) void action(deleteEndpoint, "delete");
+        }}
+        onOpenChange={(open) => {
+          if (!open) setDeleteEndpoint(undefined);
+        }}
+        open={Boolean(deleteEndpoint)}
+        title={`Delete ${deleteEndpoint?.name ?? "this endpoint"}?`}
+      />
     </div>
   );
 }

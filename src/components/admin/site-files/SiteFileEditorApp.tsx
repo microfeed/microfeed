@@ -4,6 +4,7 @@ import {ExternalLinkIcon, RefreshCwIcon, RotateCcwIcon, SaveIcon, Trash2Icon} fr
 import {preventCloseWhenChanged} from "@/client/BrowserUtils";
 import {showToast} from "@/client/ToastUtils";
 import AdminCodeEditor from "@/components/admin/shared/AdminCodeEditor";
+import AdminConfirmDialog from "@/components/admin/shared/AdminConfirmDialog";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
@@ -64,6 +65,9 @@ export default function SiteFileEditorApp({file}: {file?: SiteFileRecord}) {
   const [preview, setPreview] = useState<Preview>();
   const [previewBusy, setPreviewBusy] = useState(false);
   const [previewError, setPreviewError] = useState("");
+  const [pendingAction, setPendingAction] = useState<
+    "delete" | "reset" | null
+  >(null);
   const changedRef = useRef(false);
   useEffect(() => preventCloseWhenChanged(() => changedRef.current), []);
   const markChanged = (value: boolean) => {
@@ -163,16 +167,11 @@ export default function SiteFileEditorApp({file}: {file?: SiteFileRecord}) {
     void refreshPreview();
   };
   const reset = async () => {
-    if (
-      !record ||
-      !window.confirm(
-        `Restore the default /${record.filename}? This removes your custom template and published version.`,
-      )
-    ) return;
+    if (!record) return;
     await run(async () => responseJson(await fetch(ADMIN_URLS.ajaxResetSiteFile(record.id), {method: "POST"})), "Default file restored.");
   };
   const remove = async () => {
-    if (!record || !window.confirm(`Delete /${record.filename}?`)) return;
+    if (!record) return;
     setBusy(true);
     try {
       await responseJson(await fetch(ADMIN_URLS.ajaxSiteFile(record.id), {method: "DELETE"}));
@@ -332,7 +331,7 @@ export default function SiteFileEditorApp({file}: {file?: SiteFileRecord}) {
           <div className="flex flex-wrap gap-2">
             <Button disabled={busy || !changed && Boolean(record)} onClick={() => void save()}><SaveIcon aria-hidden="true" /> {record ? "Save File" : "Create File"}</Button>
             {record?.enabled && (record.mode === "generated" || record.date_published) && <Button render={<a href={record.url} target="_blank" rel="noreferrer" />} variant="outline"><ExternalLinkIcon aria-hidden="true" /> View</Button>}
-            {record && !record.system && <Button disabled={busy} onClick={() => void remove()} variant="destructive"><Trash2Icon aria-hidden="true" /> Delete</Button>}
+            {record && !record.system && <Button disabled={busy} onClick={() => setPendingAction("delete")} variant="destructive"><Trash2Icon aria-hidden="true" /> Delete</Button>}
           </div>
           {record?.mode === "override" && record.generator && (
             <section className="mt-2 rounded-[14px] border bg-card p-5 shadow-xs">
@@ -344,7 +343,7 @@ export default function SiteFileEditorApp({file}: {file?: SiteFileRecord}) {
                   removed; its current visibility stays the same.
                 </p>
                 <div>
-                  <Button disabled={busy} onClick={() => void reset()} variant="outline">
+                  <Button disabled={busy} onClick={() => setPendingAction("reset")} variant="outline">
                     <RotateCcwIcon aria-hidden="true" /> Restore default file
                   </Button>
                 </div>
@@ -353,6 +352,23 @@ export default function SiteFileEditorApp({file}: {file?: SiteFileRecord}) {
           )}
         </aside>
       </div>
+      <AdminConfirmDialog
+        confirmLabel={pendingAction === "delete" ? "Delete file" : "Restore default"}
+        description={pendingAction === "delete"
+          ? `/${record?.filename ?? ""} is removed permanently.`
+          : `Your custom template and published version of /${record?.filename ?? ""} are removed. Its current visibility stays the same.`}
+        onConfirm={() => {
+          if (pendingAction === "delete") void remove();
+          else if (pendingAction === "reset") void reset();
+        }}
+        onOpenChange={(open) => {
+          if (!open) setPendingAction(null);
+        }}
+        open={pendingAction !== null}
+        title={pendingAction === "delete"
+          ? `Delete /${record?.filename ?? ""}?`
+          : `Restore the default /${record?.filename ?? ""}?`}
+      />
     </div>
   );
 }

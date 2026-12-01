@@ -16,6 +16,7 @@ import {
 import AdminRadioGroup from "@/components/admin/shared/AdminRadioGroup";
 import AdminInput from "@/components/admin/shared/AdminInput";
 import AdminDialog from "@/components/admin/shared/AdminDialog";
+import AdminConfirmDialog from "@/components/admin/shared/AdminConfirmDialog";
 import FileUploader from "@/components/admin/shared/AdminFileUploader";
 import {CloudUploadIcon, ImagesIcon} from "lucide-react";
 import {getPublicBaseUrl} from "@/client/ClientUrlUtils";
@@ -195,6 +196,7 @@ export default class MediaManager extends React.Component<any, any> {
       progressText: '0.00%',
       showMediaStorageUnavailable: false,
       showLibrary: false,
+      pendingCategory: null,
       libraryEntries: [],
       libraryLoading: false,
     };
@@ -266,6 +268,18 @@ export default class MediaManager extends React.Component<any, any> {
     this.setState({showMediaStorageUnavailable: true});
   }
 
+  applyMediaCategory(nextCategory: any) {
+    this.setState({category: nextCategory, ...this.initState}, () => {
+      this.props.onMediaFileUpdated({
+        category: nextCategory,
+        contentType: null,
+        durationSecond: 0,
+        sizeByte: 0,
+        url: '',
+      });
+    });
+  }
+
   async openLibrary() {
     this.setState({showLibrary: true, libraryLoading: true});
     try {
@@ -306,7 +320,7 @@ export default class MediaManager extends React.Component<any, any> {
       category, url, contentType, sizeByte, durationSecond,
       uploadStatus, progressText, publicBucketUrl,
       showMediaStorageUnavailable, showLibrary, libraryEntries,
-      libraryLoading,
+      libraryLoading, pendingCategory,
     } = this.state;
     const {label, labelComponent} = this.props;
     const mediaStorageReady = this.props.mediaStorageReady !== false;
@@ -335,22 +349,10 @@ export default class MediaManager extends React.Component<any, any> {
           disabled={uploading}
           onValueChange={(nextCategory) => {
             if (url) {
-              const {name} = (ENCLOSURE_CATEGORIES_DICT[category] as any);
-              const newName = (ENCLOSURE_CATEGORIES_DICT[nextCategory] as any).name;
-              const ok = confirm(`To switch to ${newName}, you should discard ${name} first. This will delete existing ${name}. Do you want to proceed?`);
-              if (!ok) {
-                return;
-              }
+              this.setState({pendingCategory: nextCategory});
+              return;
             }
-            this.setState({category: nextCategory, ...this.initState}, () => {
-              this.props.onMediaFileUpdated({
-                category: nextCategory,
-                contentType: null,
-                durationSecond: 0,
-                sizeByte: 0,
-                url: '',
-              });
-            });
+            this.applyMediaCategory(nextCategory);
           }}
         />
       </div>
@@ -469,6 +471,20 @@ export default class MediaManager extends React.Component<any, any> {
           )}
         </div>
       </AdminDialog>
+      <AdminConfirmDialog
+        confirmLabel={`Switch to ${pendingCategory
+          ? (ENCLOSURE_CATEGORIES_DICT[pendingCategory] as any).name
+          : "the new category"}`}
+        description={`Switching discards the existing ${(ENCLOSURE_CATEGORIES_DICT[category] as any).name}.`}
+        onConfirm={() => {
+          if (pendingCategory) this.applyMediaCategory(pendingCategory);
+        }}
+        onOpenChange={(open) => {
+          if (!open) this.setState({pendingCategory: null});
+        }}
+        open={pendingCategory !== null}
+        title={`Discard the current ${(ENCLOSURE_CATEGORIES_DICT[category] as any).name}?`}
+      />
     </div>);
   }
 }

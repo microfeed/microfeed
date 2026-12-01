@@ -6,6 +6,7 @@ import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
 import {Textarea} from "@/components/ui/textarea";
 import AdminDialog from "@/components/admin/shared/AdminDialog";
+import AdminConfirmDialog from "@/components/admin/shared/AdminConfirmDialog";
 import {showToast} from "@/client/ToastUtils";
 import {ADMIN_URLS} from "@/shared/StringUtils";
 import {
@@ -49,6 +50,7 @@ export default function SeriesApp({series: initialSeries}: Props) {
   const [busy, setBusy] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<SeriesRecord | null>(null);
+  const [deleting, setDeleting] = useState<SeriesRecord | null>(null);
   const [form, setForm] = useState<SeriesFormState>(emptyForm(SERIES_KINDS.POST));
   const [kindFilter, setKindFilter] = useState<SeriesKind | "all">("all");
 
@@ -120,12 +122,6 @@ export default function SeriesApp({series: initialSeries}: Props) {
   };
 
   const remove = async (entry: SeriesRecord) => {
-    if (!window.confirm(
-      `Delete the ${entry.kind} series \`${entry.name}\`? Items keep their ` +
-        "content but lose this series.",
-    )) {
-      return;
-    }
     setBusy(true);
     try {
       await responseJson(await fetch(
@@ -228,7 +224,7 @@ export default function SeriesApp({series: initialSeries}: Props) {
               </Button>
               <Button
                 disabled={busy}
-                onClick={() => void remove(entry)}
+                onClick={() => setDeleting(entry)}
                 size="sm"
                 type="button"
                 variant="ghost"
@@ -335,6 +331,18 @@ export default function SeriesApp({series: initialSeries}: Props) {
           </div>
         </div>
       </AdminDialog>
+      <AdminConfirmDialog
+        confirmLabel="Delete series"
+        description={`Items keep their content but lose the “${deleting?.name ?? ""}” ${deleting?.kind ?? ""} series.`}
+        onConfirm={() => {
+          if (deleting) void remove(deleting);
+        }}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null);
+        }}
+        open={deleting !== null}
+        title={`Delete the “${deleting?.name ?? ""}” series?`}
+      />
     </div>
   );
 }

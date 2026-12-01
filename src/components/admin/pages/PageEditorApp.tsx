@@ -15,6 +15,7 @@ import {
   type PageEditorDraft,
 } from "@/client/webmcp/page-editor-state";
 import AdminHelpLabel from "@/components/admin/shared/AdminHelpLabel";
+import AdminConfirmDialog from "@/components/admin/shared/AdminConfirmDialog";
 import AdminRichEditor from "@/components/admin/shared/AdminRichEditor";
 import {Button} from "@/components/ui/button";
 import {
@@ -186,6 +187,7 @@ export default function PageEditorApp({
   const [changed, setChanged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [helpTopic, setHelpTopic] = useState<HelpTopic | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [savedPage, setSavedPage] = useState<PageRecord | undefined>(page);
   const changedRef = useRef(false);
   const busyRef = useRef(false);
@@ -347,7 +349,7 @@ export default function PageEditorApp({
   ]);
 
   const remove = async () => {
-    if (!page || !window.confirm(`Delete “${page.title}”? Its old paths will remain reserved.`)) return;
+    if (!page) return;
     setBusy(true);
     try {
       await responseJson(await fetch(ADMIN_URLS.ajaxPage(page.id), {method: "DELETE"}));
@@ -513,7 +515,7 @@ export default function PageEditorApp({
             <SaveIcon aria-hidden="true" /> {page ? "Save Page" : "Create Page"}
           </Button>
           {savedPage && savedPage.status !== "unpublished" && <Button render={<a href={savedPage.url} target="_blank" rel="noreferrer" />} variant="outline"><ExternalLinkIcon aria-hidden="true" /> View</Button>}
-          {page && !isNotFoundPage && <Button disabled={busy} onClick={() => void remove()} variant="destructive"><Trash2Icon aria-hidden="true" /> Delete</Button>}
+          {page && !isNotFoundPage && <Button disabled={busy} onClick={() => setDeleteOpen(true)} variant="destructive"><Trash2Icon aria-hidden="true" /> Delete</Button>}
         </div>
       </aside>
       </div>
@@ -522,6 +524,14 @@ export default function PageEditorApp({
           if (!open) setHelpTopic(null);
         }}
         topic={helpTopic}
+      />
+      <AdminConfirmDialog
+        confirmLabel="Delete page"
+        description={`The page is removed. Its old paths stay reserved.`}
+        onConfirm={() => void remove()}
+        onOpenChange={setDeleteOpen}
+        open={deleteOpen}
+        title={`Delete “${page?.title ?? ""}”?`}
       />
     </>
   );

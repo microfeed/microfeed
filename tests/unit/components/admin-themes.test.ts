@@ -45,7 +45,9 @@ describe("Admin versioned themes", () => {
     const saveIndex = draftEditor.indexOf('{busy ? "Saving…" : "Save draft"}');
     const previewIndex = draftEditor.indexOf("onClick={preview}");
     const installIndex = draftEditor.indexOf('{busy ? "Installing…" : "Install"}');
-    expect(saveIndex).toBeGreaterThan(draftEditor.indexOf("onClick={discard}"));
+    expect(saveIndex).toBeGreaterThan(
+      draftEditor.indexOf("onClick={() => setDiscardOpen(true)}"),
+    );
     expect(previewIndex).toBeGreaterThan(saveIndex);
     expect(previewIndex).toBeLessThan(installIndex);
     expect(draftEditor).toContain('className="theme-preview-button"');
@@ -54,8 +56,10 @@ describe("Admin versioned themes", () => {
       "hasPreviewFixture={Boolean(draft.manifest.previewFixture)}",
     );
     expect(draftEditor).toContain(
-      'Discard draft "${draft.name}" (${draft.version})?',
+      "title={`Discard “${draft.name}” (${draft.version})?`}",
     );
+    expect(draftEditor).toContain('confirmLabel="Discard draft"');
+    expect(draftEditor).not.toContain("window.confirm");
     expect(draftEditor).not.toContain("Discard draft ${draft.id}");
     expect(draftEditor).toContain(
       'className="sticky bottom-4 mx-4 flex',
