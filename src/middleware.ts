@@ -38,6 +38,7 @@ import {
 import {createFeedCrud, loadFeed} from "@/server/feed/feed";
 import {applyWorkerCachePolicy} from "@/server/cache/public-cache";
 import {publicSiteFileResponse} from "@/server/site-files/public";
+import {applySecurityHeaders} from "@/shared/SecurityHeaders";
 
 const AUTH_BASE_PATH = "/api/auth";
 function apiNotFoundResponse(): Response {
@@ -366,8 +367,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (!(response instanceof Response)) {
     throw new TypeError("microfeed middleware did not return a response");
   }
-  return applyWorkerCachePolicy(context.request, response, {
+  const cached = applyWorkerCachePolicy(context.request, response, {
     adminPath: normalizeAdminPath(env.MICROFEED_ADMIN_PATH),
     deploymentEnvironment: env.DEPLOYMENT_ENVIRONMENT,
   });
+  // Every response class (public page, admin page, API, static file) carries
+  // the same baseline set, applied only after the cache policy has rebuilt the
+  // response headers.
+  return applySecurityHeaders(cached, {development: import.meta.env.DEV});
 });

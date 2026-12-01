@@ -42,6 +42,12 @@ keys, Cloudflare tokens, dashboard credentials, private setup links, or other
 secrets. Remove a snippet if it interferes with navigation, readability, feed
 metadata, or the active theme.
 
+Every page sends a content security policy. Inline scripts and styles work as
+before, and external scripts, styles, images, media, and fonts load when they
+use `https://`. Pages cannot embed plugin content such as `object` or `embed`,
+point the document base at another site, or submit a form to another site, so a
+third-party widget that posts a form to its own endpoint needs a link instead.
+
 ## Manage versioned themes
 
 Every installed version is immutable. Editing creates a draft and then a new

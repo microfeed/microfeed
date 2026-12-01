@@ -33,6 +33,9 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.join(root, "src"),
+      // Astro's virtual middleware module only exists inside its own build
+      // pipeline; the Worker test double forwards the handler unchanged.
+      "astro:middleware": path.join(root, "tests/worker/astro-middleware.ts"),
     },
   },
   test: {
