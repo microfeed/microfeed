@@ -83,8 +83,9 @@ inventing `width` and `height` numbers.
 
 Mustache remains logicless: variables, escaped and unescaped values, sections,
 inverted sections, and iteration are supported. Owner-authored rich HTML such
-as item or Page `content_html` is intended for triple-brace rendering. Escape
-ordinary text and attributes by default.
+as item or Page `content_html` is sanitised against a fixed allowlist when it
+is saved, then rendered as trusted HTML with triple braces. Escape ordinary
+text and attributes by default.
 
 ## Render Pages and navigation
 

@@ -1,4 +1,5 @@
 import {htmlToPlainText, randomShortUUID} from "@/shared/StringUtils";
+import {sanitizeRichTextHtml} from "@/shared/RichText";
 import {prepareItemUrl, itemUrlWriteError} from "@/server/items/urls";
 import {validateCustomization} from "@/shared/Seo";
 import {validatePodcast} from "@/shared/Podcast";
@@ -613,7 +614,14 @@ export default class FeedDb {
       ...data
     } = item;
     const timestamp = (new Date()).toISOString();
-    const contentText = htmlToPlainText(data.description);
+    const description = Object.hasOwn(data, "description")
+      ? sanitizeRichTextHtml(data.description)
+      : undefined;
+    if (description !== undefined) {
+      data.description = description;
+      item.description = description;
+    }
+    const contentText = htmlToPlainText(description);
     item.contentText = contentText;
     const keyValuePairs = {
       'content_text': contentText,

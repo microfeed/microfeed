@@ -10032,6 +10032,7 @@ __metadata:
     miniflare: "npm:4.20260722.1"
     mustache: "npm:^4.2.0"
     nanostores: "npm:^1.0.1"
+    parse5: "npm:^7.3.0"
     postcss: "npm:^8.5.25"
     quill: "npm:^2.0.3"
     react: "npm:^18.3.1"

@@ -15,6 +15,7 @@ import {
 } from "@/shared/Pages";
 import type {AdminPageSummary} from "@/shared/AdminCollections";
 import {htmlToPlainText, randomShortUUID} from "@/shared/StringUtils";
+import {sanitizeRichTextHtml} from "@/shared/RichText";
 import {storedThemeFromRow} from "@/shared/themes/ThemeRows";
 import type FeedDb from "@/server/feed/FeedDb";
 import {PUBLIC_CACHE_TAGS} from "@/server/cache/public-cache";
@@ -353,7 +354,7 @@ export async function createPage(
   }
   const id = options.id ?? randomShortUUID();
   const now = new Date().toISOString();
-  const contentHtml = String(input.content_html ?? "");
+  const contentHtml = sanitizeRichTextHtml(input.content_html ?? "");
   const showInNavigation = pageNavigationEnabledForStatus(
     status,
     input.show_in_navigation !== false,
@@ -480,9 +481,11 @@ export async function updatePage(
     );
   }
   const now = new Date().toISOString();
-  const contentHtml = input.content_html === undefined
-    ? existingRow.content_html
-    : String(input.content_html);
+  const contentHtml = sanitizeRichTextHtml(
+    input.content_html === undefined
+      ? existingRow.content_html
+      : input.content_html,
+  );
   const previousShowInNavigation = pageNavigationEnabledForStatus(
     existingRow.status,
     Boolean(existingRow.show_in_navigation),
