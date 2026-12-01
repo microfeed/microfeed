@@ -93,6 +93,23 @@ The theme owns mobile behavior and overflow. Test with at least three entries
 so an overflow menu is exercised. Do not sort the array again or infer Page
 visibility in theme code.
 
+## Bypass link
+
+Body start is the first markup after `<body>`, so open it with a plain bypass
+link and give every page template the target it points at:
+
+```html
+<a class="mf-skip-link" href="#main-content">Skip to main content</a>
+
+<main id="main-content" tabindex="-1">
+```
+
+The link must be the first focusable element, sit outside every landmark, and
+use plain text rather than an `aria-label`. Leave `<main>` unlabelled so the page
+heading is announced once, and reveal the link on `:focus` with positioning
+that keeps it out of the page layout. Every Feed, Item, Page, and Search
+template needs the same target.
+
 ## Search popup
 
 microfeed injects one accessible dialog into every format v2 public HTML page.
@@ -231,6 +248,7 @@ Use the bundled fixtures first, then run `yarn preview` and verify:
 - Feed, Item, Page, Search, and RSS views.
 - Desktop and mobile widths.
 - Exactly one shared navigation and footer.
+- One Tab press reveals the bypass link and moves focus into the content.
 - Zero, one, two, and three-or-more navigation entries.
 - Search controls open the popup by click and Command/Ctrl+K.
 - Search preview results include both an Item and a Page.

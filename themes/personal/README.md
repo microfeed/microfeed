@@ -16,6 +16,8 @@ A clean, minimal, writing-first personal website theme for microfeed
   `contact` and submits back to `/contact/`. A rejected submission is rendered
   again with an announced explanation, marked fields, and the visitor's text.
   A hidden trap field discards automated submissions.
+- A bypass link is the first tab stop on every page and lands on the main
+  content.
 - Platform navigation, search popup, dedicated Search page, and the special
   404 Page follow the public-site contract.
 
