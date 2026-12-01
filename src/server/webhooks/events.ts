@@ -80,7 +80,7 @@ export function truncateWebhookPayload(
   data.object = {id: object.id};
   data.truncated_fields = Object.keys(object)
     .filter((field) => field !== "id")
-    .sort()
+    .toSorted()
     .map((field) => `data.object.${field}`);
   serialized = JSON.stringify(envelope);
   if (new TextEncoder().encode(serialized).byteLength > WEBHOOK_LIMITS.payloadBytes) {

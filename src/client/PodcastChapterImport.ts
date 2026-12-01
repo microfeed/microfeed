@@ -44,7 +44,7 @@ export async function readPodcastChapterFile(file: File): Promise<ChapterImport>
     const field = issue.path[1];
     throw new Error(`${prefix}${field ? `${String(field)} — ` : ""}${issue.message}`);
   }
-  const chapters = parsed.data.sort((a, b) => a.startTime - b.startTime);
+  const chapters = parsed.data.toSorted((a, b) => a.startTime - b.startTime);
   const ordered = podcastChaptersSchema.safeParse(chapters);
   if (!ordered.success) throw new Error("Each chapter must have a different start time.");
   return {chapters, omittedMetadata};

@@ -178,7 +178,7 @@ export async function logoutCommand(globals: GlobalOptions): Promise<void> {
   if (bundle.refreshToken) await revokeToken(instance.issuer, bundle.refreshToken, "refresh_token");
   else await revokeToken(instance.issuer, bundle.accessToken, "access_token");
   delete store.instances[name];
-  if (store.current === name) store.current = Object.keys(store.instances).sort()[0];
+  if (store.current === name) store.current = Object.keys(store.instances).toSorted()[0];
   await writeStore(store);
   process.stdout.write(globals.json
     ? `${JSON.stringify({loggedOut: name})}\n`
@@ -214,7 +214,7 @@ export async function instancesCommand(args: string[], globals: GlobalOptions): 
     return;
   }
   delete store.instances[name];
-  if (store.current === name) store.current = Object.keys(store.instances).sort()[0];
+  if (store.current === name) store.current = Object.keys(store.instances).toSorted()[0];
   await writeStore(store);
   process.stdout.write(globals.json ? `${JSON.stringify({removed: name})}\n` : `Removed saved instance “${name}”.\n`);
 }
@@ -297,7 +297,7 @@ function outputFields(
   const fields = [...new Set(raw.split(",").map((field) => field.trim()))];
   if (!fields.length || fields.some((field) => !ITEM_OUTPUT_FIELDS.has(field))) {
     throw new CliError(
-      `--fields accepts: ${[...ITEM_OUTPUT_FIELDS].sort().join(",")}.`,
+      `--fields accepts: ${[...ITEM_OUTPUT_FIELDS].toSorted().join(",")}.`,
     );
   }
   return fields;

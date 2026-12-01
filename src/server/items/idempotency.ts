@@ -24,7 +24,7 @@ function canonicalJson(value: unknown): string {
   }
   if (value && typeof value === "object") {
     const fields = Object.entries(value as Record<string, unknown>)
-      .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
+      .toSorted(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
       .map(([key, field]) => `${JSON.stringify(key)}:${canonicalJson(field)}`);
     return `{${fields.join(",")}}`;
   }

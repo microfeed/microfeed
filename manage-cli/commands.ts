@@ -551,7 +551,7 @@ export async function accountsCommand(
     process.stdout.write(`${JSON.stringify(identity, null, 2)}\n`);
     return;
   }
-  const profiles = [...identity.profiles].sort((left, right) =>
+  const profiles = identity.profiles.toSorted((left, right) =>
     Number(right.active) - Number(left.active) ||
     Number(left.name === "default") - Number(right.name === "default") ||
     left.name.localeCompare(right.name)
@@ -4217,7 +4217,7 @@ const DESTROY_QUEUE_STEP = "destroy-webhook-queue-deleted";
 
 function normalizedHostnames(hostnames: string[]): string[] {
   return hostnames.map((hostname) => hostname.toLowerCase().replace(/\.$/u, ""))
-    .sort((left, right) => left.localeCompare(right));
+    .toSorted((left, right) => left.localeCompare(right));
 }
 
 function sameHostnames(left: string[], right: string[]): boolean {
@@ -5539,16 +5539,18 @@ export async function instancesCommand(
     ensureGroup(worker.accountId, worker.accountName).available.push(worker);
   }
 
-  const sortedGroups = [...groups.values()].sort((left, right) =>
+  const sortedGroups = [...groups.values()].toSorted((left, right) =>
     left.accountName.localeCompare(right.accountName) ||
     left.accountId.localeCompare(right.accountId)
   );
-  const sortedLocal = local.sort((left, right) =>
+  const sortedLocal = local.toSorted((left, right) =>
     left.name.localeCompare(right.name)
   );
   for (const group of sortedGroups) {
-    group.managed.sort((left, right) => left.name.localeCompare(right.name));
-    group.available.sort((left, right) =>
+    group.managed = group.managed.toSorted((left, right) =>
+      left.name.localeCompare(right.name)
+    );
+    group.available = group.available.toSorted((left, right) =>
       left.workerName.localeCompare(right.workerName)
     );
   }
@@ -6289,10 +6291,10 @@ export function validateRemoteRestoreBaselineRepair(input: {
     ...SNAPSHOT_TABLES.durable,
     ...SNAPSHOT_TABLES.ephemeral,
     ...SNAPSHOT_TABLES.targetSpecific,
-  ].sort((left, right) => left.localeCompare(right));
+  ].toSorted((left, right) => left.localeCompare(right));
   const expectedTableSet = new Set<string>(expectedTables);
   const actualTables = [...input.applicationTables]
-    .sort((left, right) => left.localeCompare(right));
+    .toSorted((left, right) => left.localeCompare(right));
   const missingTables = expectedTables.filter((table) =>
     !actualTables.includes(table)
   );
@@ -6323,10 +6325,10 @@ export function validateRemoteRestoreBaselineRepair(input: {
       "The remote D1 migration ledger is not at this checkout's current head.",
     );
   }
-  const currentIndexes = [...input.currentIndexes]
-    .sort((left, right) => left.localeCompare(right));
-  const expectedIndexes = [...input.expectedIndexes]
-    .sort((left, right) => left.localeCompare(right));
+  const currentIndexes = input.currentIndexes
+    .toSorted((left, right) => left.localeCompare(right));
+  const expectedIndexes = input.expectedIndexes
+    .toSorted((left, right) => left.localeCompare(right));
   if (
     currentIndexes.length !== expectedIndexes.length ||
     currentIndexes.some((index, position) => index !== expectedIndexes[position])
@@ -6345,7 +6347,7 @@ export function validateRemoteRestoreBaselineRepair(input: {
       table !== "themes"
     )
     .map(([table]) => table)
-    .sort((left, right) => left.localeCompare(right));
+    .toSorted((left, right) => left.localeCompare(right));
   if (nonemptyNonBootstrapTables.length > 0) {
     throw new Error(
       "The remote D1 database contains application data in: " +
@@ -7278,7 +7280,7 @@ function normalizedR2Metadata(input: {
 }) {
   const customMetadata = Object.fromEntries(
     Object.entries(input.customMetadata ?? {})
-      .sort(([left], [right]) => left.localeCompare(right)),
+      .toSorted(([left], [right]) => left.localeCompare(right)),
   );
   const rawHttpMetadata = input.httpMetadata ?? {};
   const httpMetadata = Object.fromEntries(
@@ -7290,7 +7292,7 @@ function normalizedR2Metadata(input: {
         return [[key, new Date(value as Date | string).toISOString()]];
       }
       return [[key, value]];
-    }).sort(([left], [right]) => left.localeCompare(right)),
+    }).toSorted(([left], [right]) => left.localeCompare(right)),
   );
   return {
     customMetadata,
@@ -7330,7 +7332,7 @@ export function restoredRemoteMediaMismatch(
     object,
   ]));
   const differences: string[] = [];
-  for (const key of [...expectedByKey.keys()].sort()) {
+  for (const key of [...expectedByKey.keys()].toSorted()) {
     const expected = expectedByKey.get(key)!;
     const restored = restoredByKey.get(key);
     if (!restored) {
@@ -7353,7 +7355,7 @@ export function restoredRemoteMediaMismatch(
       );
     }
   }
-  for (const key of [...restoredByKey.keys()].sort()) {
+  for (const key of [...restoredByKey.keys()].toSorted()) {
     if (!expectedByKey.has(key)) {
       differences.push(`unexpected object ${JSON.stringify(key)}`);
     }

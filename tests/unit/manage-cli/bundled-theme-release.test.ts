@@ -128,10 +128,10 @@ describe("bundled theme release registry", () => {
 
     await expect(recordBundledThemeRelease(directory, "podcast")).resolves
       .toMatchObject({
-        identity: {packageId: "microfeed.podcast", version: "1.0.2"},
+        identity: {packageId: "microfeed.podcast", version: "1.0.3"},
         recorded: true,
       });
     await expect(verifyBundledThemeRelease(directory, "podcast")).resolves
-      .toMatchObject({packageId: "microfeed.podcast", version: "1.0.2"});
+      .toMatchObject({packageId: "microfeed.podcast", version: "1.0.3"});
   });
 });

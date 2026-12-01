@@ -478,7 +478,7 @@ function changedFields(type: WebhookEventType, object: Record<string, unknown>):
   }
   if (type === "site_file.updated") return ["draft_content", "enabled"];
   if (type === "site_file.reset") return ["draft_content", "mode"];
-  return Object.keys(object).filter((field) => field !== "id").sort();
+  return Object.keys(object).filter((field) => field !== "id").toSorted();
 }
 
 export function webhookEventInputForSnapshot(

@@ -67,7 +67,7 @@ const compilerOptions: ts.CompilerOptions = {
   rootDir: repositoryRoot,
   skipLibCheck: true,
   strict: true,
-  target: ts.ScriptTarget.ES2022,
+  target: ts.ScriptTarget.ES2023,
 };
 const declarationProgram = ts.createProgram(
   [path.join(packageRoot, "src", "index.ts")],

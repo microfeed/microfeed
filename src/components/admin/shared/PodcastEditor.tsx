@@ -72,7 +72,7 @@ export default function PodcastEditor({value, channel, itemId, language, publicB
           schema={podcastChapterSchema} max={PODCAST_LIMITS.chapters}
           toDraft={(entry) => ({...entry, startTime: formatChapterTime(entry.startTime)})}
           fromDraft={(entry) => ({...entry, startTime: parseChapterTime(String(entry.startTime ?? ""))})}
-          prepareList={(entries) => [...entries].sort((a, b) => a.startTime - b.startTime)}
+          prepareList={(entries) => entries.toSorted((a, b) => a.startTime - b.startTime)}
           validateList={(entries) => {
             const result = podcastChaptersSchema.safeParse(entries);
             return result.success ? validateList("chapters")(entries) : result.error.issues[0]?.message;

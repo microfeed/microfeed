@@ -304,28 +304,22 @@ export async function processWebhookMessage(
         String(record.payload_json),
       ));
     }
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), WEBHOOK_LIMITS.timeoutMs);
-    try {
-      response = await fetch(record.endpoint_url, {
-        body: String(record.payload_json),
-        headers: {
-          "content-type": "application/json",
-          "user-agent": "microfeed-webhooks/1",
-          "webhook-id": record.id,
-          "webhook-signature": signatures.join(" "),
-          "webhook-timestamp": String(timestamp),
-          "x-microfeed-attempt": String(attempt),
-          "x-microfeed-event": record.event_type,
-          "x-microfeed-test": record.is_test ? "true" : "false",
-        },
-        method: "POST",
-        redirect: "manual",
-        signal: controller.signal,
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
+    response = await fetch(record.endpoint_url, {
+      body: String(record.payload_json),
+      headers: {
+        "content-type": "application/json",
+        "user-agent": "microfeed-webhooks/1",
+        "webhook-id": record.id,
+        "webhook-signature": signatures.join(" "),
+        "webhook-timestamp": String(timestamp),
+        "x-microfeed-attempt": String(attempt),
+        "x-microfeed-event": record.event_type,
+        "x-microfeed-test": record.is_test ? "true" : "false",
+      },
+      method: "POST",
+      redirect: "manual",
+      signal: AbortSignal.timeout(WEBHOOK_LIMITS.timeoutMs),
+    });
     body = await responseDiagnostic(response);
   } catch (error) {
     requestError = error instanceof Error ? error.message : String(error);

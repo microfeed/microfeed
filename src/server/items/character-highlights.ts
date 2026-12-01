@@ -82,7 +82,7 @@ export function characterHighlights(
       ranges.push([starts[index]!, ends[index + needle.length - 1]!]);
     }
   }
-  ranges.sort((a, b) => a[0] - b[0]);
+  ranges = ranges.toSorted((a, b) => a[0] - b[0]);
   const merged: Array<[number, number]> = [];
   for (const range of ranges) {
     const last = merged.at(-1);

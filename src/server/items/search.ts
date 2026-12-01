@@ -161,10 +161,10 @@ async function searchFingerprint(options: ItemSearchOptions): Promise<string> {
   const canonical = JSON.stringify({
     datePublishedMsGt: options.datePublishedMsGt ?? null,
     datePublishedMsLt: options.datePublishedMsLt ?? null,
-    fields: [...options.fields].sort(),
+    fields: options.fields.toSorted(),
     query: options.query,
-    statuses: [...options.statuses].sort(),
-    types: [...(options.types ?? ["item"])].sort(),
+    statuses: options.statuses.toSorted(),
+    types: (options.types ?? ["item"]).toSorted(),
   });
   const digest = await crypto.subtle.digest(
     "SHA-256",

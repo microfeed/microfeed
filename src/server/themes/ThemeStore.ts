@@ -129,7 +129,7 @@ function localPackageId(packageId: string): string {
 function nextPatchVersion(versions: string[], sourceVersion: string): string {
   const valid = versions.filter((version) => semver.valid(version));
   const baseline = semver.valid(sourceVersion) ? sourceVersion : "0.0.0";
-  const latest = valid.sort(semver.rcompare)[0] ?? baseline;
+  const latest = valid.toSorted(semver.rcompare)[0] ?? baseline;
   return semver.inc(latest, "patch") ?? "0.0.1";
 }
 
@@ -202,7 +202,7 @@ function builtInThemeGroups(
       source: catalog?.source ?? null,
       versions,
     };
-  }).sort((left, right) => {
+  }).toSorted((left, right) => {
     const leftOrder = packageOrder.get(left.packageId) ?? Number.MAX_SAFE_INTEGER;
     const rightOrder = packageOrder.get(right.packageId) ?? Number.MAX_SAFE_INTEGER;
     return leftOrder - rightOrder || left.packageId.localeCompare(right.packageId);

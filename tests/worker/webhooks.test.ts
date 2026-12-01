@@ -29,7 +29,7 @@ import {
   updateWebhookSettings,
   webhookOverview,
 } from "@/server/webhooks/store";
-import {WEBHOOK_RETRY_DELAYS_SECONDS} from "@/shared/Webhooks";
+import {WEBHOOK_LIMITS, WEBHOOK_RETRY_DELAYS_SECONDS} from "@/shared/Webhooks";
 import {apiWebhookEventSchema} from "@/shared/ApiSchemas";
 import FeedDb from "@/server/feed/FeedDb";
 import FeedCrudManager from "@/server/feed/FeedCrudManager";
@@ -785,6 +785,43 @@ describe("webhook delivery policy", () => {
     expect(await env.FEED_DB.prepare(
       "SELECT COUNT(*) AS count FROM webhook_delivery_attempts WHERE delivery_id = ?",
     ).bind(deliveryId).first()).toEqual({count: 6});
+  });
+
+  it("times out a stalled delivery through the declarative signal and keeps its retry and diagnostic", async () => {
+    await insertEndpoint("timeout");
+    const deliveryId = await insertDelivery("timeout", "timeout");
+    const platformTimeout = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((delay) => {
+      expect(delay).toBe(WEBHOOK_LIMITS.timeoutMs);
+      return platformTimeout(5);
+    });
+    vi.stubGlobal("fetch", vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      })
+    ));
+    const queued = message(deliveryId);
+    try {
+      await processWebhookMessage(runtime(), queued);
+    } finally {
+      timeout.mockRestore();
+    }
+    expect(queued.retry).toHaveBeenCalledWith({
+      delaySeconds: WEBHOOK_RETRY_DELAYS_SECONDS[0],
+    });
+    expect(await env.FEED_DB.prepare(`
+      SELECT status, attempt_count, error FROM webhook_deliveries WHERE id = ?
+    `).bind(deliveryId).first()).toMatchObject({
+      attempt_count: 1,
+      error: expect.any(String),
+      status: "retrying",
+    });
+    expect(await env.FEED_DB.prepare(`
+      SELECT outcome, error FROM webhook_delivery_attempts WHERE delivery_id = ?
+    `).bind(deliveryId).first()).toMatchObject({
+      error: expect.any(String),
+      outcome: "network_error",
+    });
   });
 
   it("auto-pauses exactly at 10 terminal failures and cancels pending work", async () => {

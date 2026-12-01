@@ -133,27 +133,30 @@ other platforms work without theme JavaScript.
 ## Dedicated Search page
 
 The Search template receives `search.query`. Live results are rendered safely
-into the stable hooks by microfeed. Use a normal GET form so search still has a
-clear URL and submission behavior:
+into the stable hooks by microfeed. Wrap a normal GET form in the native
+`<search>` element so assistive technology announces a search landmark, and keep
+a clear URL and submission behavior:
 
 ```html
-<form action="/search/" method="get" role="search" data-microfeed-search-scope>
-  <label for="site-search">Search this site</label>
-  <input
-    id="site-search"
-    name="q"
-    type="search"
-    value="{{search.query}}"
-    autocomplete="off"
-    data-microfeed-search-input
-  >
-  <button type="submit">Search</button>
-  <div
-    aria-live="polite"
-    data-microfeed-search-results
-    data-microfeed-search-details
-  ></div>
-</form>
+<search data-microfeed-search-scope>
+  <form action="/search/" method="get">
+    <label for="site-search">Search this site</label>
+    <input
+      id="site-search"
+      name="q"
+      type="search"
+      value="{{search.query}}"
+      autocomplete="off"
+      data-microfeed-search-input
+    >
+    <button type="submit">Search</button>
+    <div
+      aria-live="polite"
+      data-microfeed-search-results
+      data-microfeed-search-details
+    ></div>
+  </form>
+</search>
 ```
 
 `data-microfeed-search-details` opts into a short publication date and a

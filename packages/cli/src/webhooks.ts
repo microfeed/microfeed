@@ -347,7 +347,7 @@ export async function scaffoldWebhookReceiver(
       output: entry.name === "gitignore" ? ".gitignore" : entry.name,
       source: entry.name,
     }))
-    .sort((left, right) => left.output.localeCompare(right.output));
+    .toSorted((left, right) => left.output.localeCompare(right.output));
   await mkdir(path.dirname(directory), {recursive: true});
   await mkdir(directory);
   try {

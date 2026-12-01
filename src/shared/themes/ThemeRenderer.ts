@@ -65,7 +65,7 @@ export function canonicalThemePackage(
   const orderedBundle = Object.fromEntries(Object.entries({
     ...bundle,
     assets: bundle.assets.map(({key: _key, ...asset}) => asset),
-  }).sort(([left], [right]) => left.localeCompare(right)));
+  }).toSorted(([left], [right]) => left.localeCompare(right)));
   return JSON.stringify({
     manifest,
     bundle: orderedBundle,
