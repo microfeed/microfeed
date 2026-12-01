@@ -14,20 +14,33 @@
     {{#contact_sent}}
     <p class="mf-contact-success" role="status">Thanks! Your message has been sent.</p>
     {{/contact_sent}}
+    {{#contact_error}}
+    <div class="mf-contact-error" role="alert">
+      <p>{{contact_error}}</p>
+      <ul>
+        {{#contact_name_error}}<li><a href="#mf-contact-name">{{contact_name_error}}</a></li>{{/contact_name_error}}
+        {{#contact_email_error}}<li><a href="#mf-contact-email">{{contact_email_error}}</a></li>{{/contact_email_error}}
+        {{#contact_message_error}}<li><a href="#mf-contact-message">{{contact_message_error}}</a></li>{{/contact_message_error}}
+      </ul>
+    </div>
+    {{/contact_error}}
     {{^contact_sent}}
-    <form action="/contact/submit/" class="mf-contact-form" method="post">
+    <form action="/contact/" class="mf-contact-form" method="post">
       <label class="mf-contact-field">
         <span>Name</span>
-        <input autocomplete="name" maxlength="100" name="name" required type="text">
+        <input{{#contact_name_error}} aria-describedby="mf-contact-name-error" aria-invalid="true"{{/contact_name_error}} autocomplete="name" id="mf-contact-name" maxlength="100" name="name" required type="text" value="{{contact_name}}">
       </label>
+      {{#contact_name_error}}<p class="mf-contact-field-error" id="mf-contact-name-error">{{contact_name_error}}</p>{{/contact_name_error}}
       <label class="mf-contact-field">
         <span>Email</span>
-        <input autocomplete="email" maxlength="254" name="email" required type="email">
+        <input{{#contact_email_error}} aria-describedby="mf-contact-email-error" aria-invalid="true"{{/contact_email_error}} autocomplete="email" id="mf-contact-email" maxlength="254" name="email" required type="email" value="{{contact_email}}">
       </label>
+      {{#contact_email_error}}<p class="mf-contact-field-error" id="mf-contact-email-error">{{contact_email_error}}</p>{{/contact_email_error}}
       <label class="mf-contact-field">
         <span>Message</span>
-        <textarea maxlength="5000" name="message" required rows="5"></textarea>
+        <textarea{{#contact_message_error}} aria-describedby="mf-contact-message-error" aria-invalid="true"{{/contact_message_error}} id="mf-contact-message" maxlength="5000" name="message" required rows="5">{{contact_message}}</textarea>
       </label>
+      {{#contact_message_error}}<p class="mf-contact-field-error" id="mf-contact-message-error">{{contact_message_error}}</p>{{/contact_message_error}}
       <button class="mf-contact-submit" type="submit">Send</button>
     </form>
     {{/contact_sent}}

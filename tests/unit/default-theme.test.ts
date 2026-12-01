@@ -206,7 +206,7 @@ describe("bundled theme packages", () => {
       formatVersion: 2,
       packageId: "microfeed.default",
       previewFixture: "fixtures/editorial.json",
-      version: "1.1.17",
+      version: "1.1.18",
     });
     expect(fixture.items[0]).toMatchObject({
       _microfeed: {is_audio: true},

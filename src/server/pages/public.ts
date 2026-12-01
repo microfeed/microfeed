@@ -1,4 +1,8 @@
 import {CODE_TYPES} from "@/shared/Constants";
+import {
+  contactFormThemeContext,
+  type ContactFormState,
+} from "@/shared/ContactMessage";
 import {DEFAULT_NOT_FOUND_PAGE_SLUG} from "@/shared/Pages";
 import {loadPublishedFeed, shouldHidePublicWeb} from "@/server/feed/feed";
 import Theme, {themeSupportsPagesAndSearch} from "@/server/themes/Theme";
@@ -39,6 +43,7 @@ export async function loadPublicPageRoute(
   runtimeEnv: Env,
   request: Request,
   slug: string,
+  contactForm?: ContactFormState,
 ): Promise<PublicPageRouteResult> {
   const loaded = await loadPublishedFeed(runtimeEnv, request, {
     includeActiveTheme: true,
@@ -99,6 +104,7 @@ export async function loadPublicPageRoute(
       bodyEnd: theme.getWebBodyEnd().html,
       bodyHtml: theme.getWebPage(resolved.page, navigation, {
         contact_sent: contactSent,
+        ...contactFormThemeContext(contactForm),
       }).html,
       bodyStart: theme.getWebBodyStart().html,
       ...(fallback ? {} : {canonicalUrl: resolved.page.url}),

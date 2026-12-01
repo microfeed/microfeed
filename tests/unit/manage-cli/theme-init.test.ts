@@ -335,13 +335,13 @@ describe("theme repository initialization", () => {
       packageId: "microfeed.default",
       sourceKind: "bundled",
       sourcePath: "bundled:default",
-      version: "1.1.17",
+      version: "1.1.18",
     });
     expect(stored.get("microfeed.default")).toMatchObject({
       package_id: "microfeed.default",
       source_kind: "bundled",
       source_path: "bundled:default",
-      version: "1.1.17",
+      version: "1.1.18",
     });
     expect([...stored.keys()]).toEqual(BUNDLED_THEME_CATALOG.map(
       ({packageId}) => packageId,
@@ -484,7 +484,7 @@ describe("theme repository initialization", () => {
       expect(stored.get("microfeed.default")).toMatchObject({
         package_id: "microfeed.default",
         source_kind: "bundled",
-        version: "1.1.17",
+        version: "1.1.18",
       });
       expect(queries.filter((sql) => sql.includes("INSERT INTO themes")))
         .toHaveLength(BUNDLED_THEME_CATALOG.length);

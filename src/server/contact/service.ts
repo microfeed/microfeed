@@ -1,18 +1,39 @@
 import {
+  CONTACT_FORM_ERROR_SUMMARY,
   CONTACT_MESSAGE_STATUSES,
+  contactFormHasErrors,
   normalizeContactEmail,
   normalizeContactMessage,
   normalizeContactName,
+  type ContactFormErrors,
+  type ContactFormValues,
   type ContactMessageInput,
   type ContactMessageRecord,
   type ContactMessageStatus,
-  validateContactEmail,
-  validateContactMessage,
-  validateContactName,
+  validateContactForm,
 } from "@/shared/ContactMessage";
 import {randomShortUUID} from "@/shared/StringUtils";
 
 export class ContactRequestError extends Error {}
+
+/**
+ * A rejected public submission. The per-field errors and normalized values
+ * let the contact Page explain the failure and keep what the visitor typed.
+ */
+export class ContactValidationError extends ContactRequestError {
+  readonly errors: ContactFormErrors;
+  readonly values: ContactFormValues;
+
+  constructor(errors: ContactFormErrors, values: ContactFormValues) {
+    super(
+      errors.name ?? errors.email ?? errors.message ??
+        CONTACT_FORM_ERROR_SUMMARY,
+    );
+    this.name = "ContactValidationError";
+    this.errors = errors;
+    this.values = values;
+  }
+}
 
 interface ContactMessageRow extends Record<string, unknown> {
   created_at: string;
@@ -36,21 +57,17 @@ function recordFromRow(row: ContactMessageRow): ContactMessageRecord {
   };
 }
 
-function validatedInput(input: ContactMessageInput): {
-  email: string;
-  message: string;
-  name: string;
-} {
-  const name = normalizeContactName(input.name ?? "");
-  const nameError = validateContactName(name);
-  if (nameError) throw new ContactRequestError(nameError);
-  const email = normalizeContactEmail(input.email ?? "");
-  const emailError = validateContactEmail(email);
-  if (emailError) throw new ContactRequestError(emailError);
-  const message = normalizeContactMessage(input.message ?? "");
-  const messageError = validateContactMessage(message);
-  if (messageError) throw new ContactRequestError(messageError);
-  return {email, message, name};
+function validatedValues(input: ContactMessageInput): ContactFormValues {
+  const values: ContactFormValues = {
+    email: normalizeContactEmail(input.email ?? ""),
+    message: normalizeContactMessage(input.message ?? ""),
+    name: normalizeContactName(input.name ?? ""),
+  };
+  const errors = validateContactForm(values);
+  if (contactFormHasErrors(errors)) {
+    throw new ContactValidationError(errors, values);
+  }
+  return values;
 }
 
 /**
@@ -62,7 +79,7 @@ export async function createContactMessage(
   database: D1Database,
   input: ContactMessageInput,
 ): Promise<ContactMessageRecord> {
-  const {email, message, name} = validatedInput(input);
+  const {email, message, name} = validatedValues(input);
   const id = randomShortUUID();
   const now = new Date().toISOString();
   await database.prepare(`

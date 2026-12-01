@@ -207,6 +207,13 @@ function contexts(
       page,
       is_contact_page: page.slug === "contact",
       contact_sent: false,
+      contact_error: "",
+      contact_name: "",
+      contact_email: "",
+      contact_message: "",
+      contact_name_error: "",
+      contact_email_error: "",
+      contact_message_error: "",
     },
     previewResults,
     searchContext: {

@@ -381,6 +381,38 @@
         "additionalProperties": {}
       }
     },
+    "contact_email": {
+      "description": "The email address from a rejected public contact form, so the Page can repopulate the field. Empty on a fresh form and on every other slot.",
+      "type": "string"
+    },
+    "contact_email_error": {
+      "description": "Why the email address from a rejected public contact form is invalid. Empty when the field is acceptable.",
+      "type": "string"
+    },
+    "contact_error": {
+      "description": "Summary shown on a rejected public contact form. Empty unless the Page is rendering a failed submission.",
+      "type": "string"
+    },
+    "contact_message": {
+      "description": "The message text from a rejected public contact form, so the Page can repopulate the field. Empty on a fresh form and on every other slot.",
+      "type": "string"
+    },
+    "contact_message_error": {
+      "description": "Why the message from a rejected public contact form is invalid. Empty when the field is acceptable.",
+      "type": "string"
+    },
+    "contact_name": {
+      "description": "The name from a rejected public contact form, so the Page can repopulate the field. Empty on a fresh form and on every other slot.",
+      "type": "string"
+    },
+    "contact_name_error": {
+      "description": "Why the name from a rejected public contact form is invalid. Empty when the field is acceptable.",
+      "type": "string"
+    },
+    "contact_sent": {
+      "description": "True when the contact Page is showing the success message after a stored submission.",
+      "type": "boolean"
+    },
     "current_year": {
       "type": "integer",
       "minimum": -9007199254740991,
@@ -992,6 +1024,10 @@
         ],
         "additionalProperties": {}
       }
+    },
+    "is_contact_page": {
+      "description": "True when the current Page is the standalone Contact Page, so the theme can render the contact form. False on every other slot.",
+      "type": "boolean"
     },
     "navigation_pages": {
       "description": "Ordered website navigation entries available to every public HTML theme slot. This array contains only Published Pages whose Show in navigation setting is enabled, in the order chosen in Admin. Draft and Unlisted Pages and the special 404 Page never appear. Navigation is website-only and does not add Pages to RSS or JSON Feed.",

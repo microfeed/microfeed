@@ -3,7 +3,9 @@ import {env} from "cloudflare:workers";
 
 import {isAdminPathname, normalizeAdminPath} from "@/shared/AdminPath";
 import PublicLayout from "@/layouts/PublicLayout.astro";
+import {submitContactForm} from "@/server/contact/submission";
 import {loadPublicPageRoute} from "@/server/pages/public";
+import type {ContactFormState} from "@/shared/ContactMessage";
 
 const pathname = Astro.url.pathname;
 const adminRequest = isAdminPathname(
@@ -16,6 +18,7 @@ const AdminShell = adminRequest
 const path = (Astro.params.path ?? "").replace(/^\/+|\/+$/gu, "");
 
 let publicPage;
+let contactForm: ContactFormState | undefined;
 
 if (adminRequest) {
   if (!Astro.locals.feedContent || !Astro.locals.onboardingResult) {
@@ -23,14 +26,26 @@ if (adminRequest) {
   }
   Astro.response.status = 404;
 } else {
-  publicPage = await loadPublicPageRoute(env, Astro.request, path);
+  // The bundled contact forms post back to the Page itself so a rejected
+  // submission can be rendered with its error message and the visitor's input.
+  if (path === "contact" && Astro.request.method === "POST") {
+    const submission = await submitContactForm(env, Astro.request);
+    if (submission.kind === "response") return submission.response;
+    contactForm = submission.form;
+  }
+  publicPage = await loadPublicPageRoute(
+    env,
+    Astro.request,
+    path,
+    contactForm,
+  );
   if (publicPage.kind === "redirect") {
     return Astro.redirect(publicPage.location, 301);
   }
   if (publicPage.kind === "not-found") {
     Astro.response.status = 404;
   } else if (publicPage.kind === "page") {
-    Astro.response.status = publicPage.status;
+    Astro.response.status = contactForm ? 400 : publicPage.status;
   }
 }
 ---

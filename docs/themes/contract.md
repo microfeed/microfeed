@@ -65,8 +65,9 @@ The render context begins with the public JSON Feed and adds:
 - `_theme.version`;
 - `_theme.asset_base_url`;
 - `navigation_pages` on public HTML views;
-- `page` on the Page slot; and
-- `search` on the Search slot.
+- `page` on the Page slot;
+- `search` on the Search slot; and
+- the optional contact-form keys described in [Render the contact Page](#render-the-contact-page).
 
 On item pages, use `items.0`. The `item` alias remains available only for
 compatibility with older themes.
@@ -96,6 +97,45 @@ Render the same navigation in feed, item, Page, and Search templates:
 The `webPage` slot also renders the protected default 404 Page. Check
 `page.is_not_found_page` only when the theme needs distinct 404 styling; the
 ordinary Page structure should otherwise work unchanged.
+
+## Render the contact Page
+
+The Page whose slug is `contact` also receives contact-form state. Post the
+form back to `/contact/` so a rejected submission can be rendered again with
+an explanation instead of a blank form. The keys are optional and empty on a
+fresh form, so a theme that ignores them still renders a working form.
+
+| Key | Meaning |
+| --- | --- |
+| `is_contact_page` | `true` only on the contact Page. |
+| `contact_sent` | `true` after a stored submission; show the success message. |
+| `contact_error` | Summary of a rejected submission; empty otherwise. |
+| `contact_name`, `contact_email`, `contact_message` | Values from the rejected submission, ready to repopulate the fields. |
+| `contact_name_error`, `contact_email_error`, `contact_message_error` | Why that field is invalid; empty when the field is acceptable. |
+
+Render the summary in an alert region, mark each affected field
+`aria-invalid="true"`, and point `aria-describedby` at the field's error text:
+
+```html
+{{#contact_error}}
+<div role="alert">
+  <p>{{contact_error}}</p>
+  <ul>
+    {{#contact_name_error}}<li>{{contact_name_error}}</li>{{/contact_name_error}}
+    {{#contact_email_error}}<li>{{contact_email_error}}</li>{{/contact_email_error}}
+    {{#contact_message_error}}<li>{{contact_message_error}}</li>{{/contact_message_error}}
+  </ul>
+</div>
+{{/contact_error}}
+<form action="/contact/" method="post">
+  <label for="contact-name">Name</label>
+  <input{{#contact_name_error}} aria-describedby="contact-name-error" aria-invalid="true"{{/contact_name_error}} id="contact-name" name="name" type="text" value="{{contact_name}}">
+  {{#contact_name_error}}<p id="contact-name-error">{{contact_name_error}}</p>{{/contact_name_error}}
+  <button type="submit">Send</button>
+</form>
+```
+
+Mustache escapes these values, so the visitor's text cannot inject markup.
 
 ## Connect public search
 
