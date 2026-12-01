@@ -1,7 +1,11 @@
 import {env} from "cloudflare:workers";
 import type {APIRoute} from "astro";
 
-import {submitContactForm} from "@/server/contact/submission";
+import {
+  contactReturnUrl,
+  redirectWithParam,
+  submitContactForm,
+} from "@/server/contact/submission";
 
 /**
  * Public contact-form submission endpoint. JSON clients get a JSON response.
@@ -11,11 +15,10 @@ import {submitContactForm} from "@/server/contact/submission";
  * be rendered with its error state instead.
  *
  * This route is public by design: it must never require admin authentication.
+ * It is a page-form endpoint, not part of the versioned `/api` contract.
  */
 export const POST: APIRoute = async ({request}) => {
   const result = await submitContactForm(env, request);
   if (result.kind === "response") return result.response;
-  const target = new URL(result.redirect);
-  target.searchParams.set("error", "1");
-  return Response.redirect(target.toString(), 303);
+  return redirectWithParam(contactReturnUrl(request), "error", "1");
 };

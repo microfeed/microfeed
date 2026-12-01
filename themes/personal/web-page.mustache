@@ -13,7 +13,7 @@
     <p class="mf-contact-success" role="status">Thanks! Your message has been sent.</p>
     {{/contact_sent}}
     {{#contact_error}}
-    <div class="mf-contact-error" role="alert">
+    <div class="mf-contact-error" id="mf-contact-error" role="alert" tabindex="-1">
       <p>{{contact_error}}</p>
       <ul>
         {{#contact_name_error}}<li><a href="#mf-contact-name">{{contact_name_error}}</a></li>{{/contact_name_error}}
@@ -21,6 +21,9 @@
         {{#contact_message_error}}<li><a href="#mf-contact-message">{{contact_message_error}}</a></li>{{/contact_message_error}}
       </ul>
     </div>
+    <script>
+      document.getElementById("mf-contact-error")?.focus();
+    </script>
     {{/contact_error}}
     {{^contact_sent}}
     <form action="/contact/" class="mf-contact-form" method="post">

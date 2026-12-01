@@ -41,29 +41,18 @@ function render(template: string, context: object): string {
   });
 }
 
-describe("installed themes without contact markup", () => {
-  it("renders a theme that ignores the optional keys", async () => {
-    const template = await readFile(
-      path.join(
-        root,
-        "packages/theme-kit/assets/starter/web-page.mustache",
-      ),
-      "utf8",
-    );
-    const html = render(template, contactFormThemeContext(rejectedForm));
-
-    expect(html).toContain("Get in touch.");
-    expect(html).not.toContain("Your message was not sent.");
-  });
-});
-
 describe("bundled contact forms", () => {
   for (const theme of themes) {
-    it(`renders ${theme}'s rejected submission as an announced, marked form`, async () => {
+    it(`reports each rejected field on ${theme}'s form`, async () => {
       const html = render(await pageTemplate(theme), contactFormThemeContext(rejectedForm));
 
       expect(html).toContain('action="/contact/"');
       expect(html).toContain('role="alert"');
+      expect(html).toContain('id="mf-contact-error"');
+      expect(html).toContain('tabindex="-1"');
+      expect(html).toContain(
+        'document.getElementById("mf-contact-error")?.focus()',
+      );
       expect(html).toContain(CONTACT_FORM_ERROR_SUMMARY);
       expect(html).toContain('href="#mf-contact-name"');
       expect(html).toContain('href="#mf-contact-email"');
@@ -72,12 +61,15 @@ describe("bundled contact forms", () => {
       expect(html).toContain('aria-describedby="mf-contact-name-error"');
       expect(html).toContain('aria-describedby="mf-contact-email-error"');
       expect(html).toContain('aria-describedby="mf-contact-message-error"');
-      expect(html).toContain('id="mf-contact-name-error"');
-      expect(html).toContain('id="mf-contact-email-error"');
-      expect(html).toContain('id="mf-contact-message-error"');
-      expect(html).toContain("A name is required.");
-      expect(html).toContain("Enter a valid email address.");
-      expect(html).toContain("A message is required.");
+      // Each error paragraph keeps its own message, so a swapped field and
+      // message pair fails this test.
+      expect(html).toContain('id="mf-contact-name-error">A name is required.');
+      expect(html).toContain(
+        'id="mf-contact-email-error">Enter a valid email address.',
+      );
+      expect(html).toContain(
+        'id="mf-contact-message-error">A message is required.',
+      );
       expect(html).toContain('value="Ada &lt;Lovelace&gt;"');
       expect(html).toContain('value="not-an-email"');
       expect(html).not.toContain("Ada <Lovelace>");

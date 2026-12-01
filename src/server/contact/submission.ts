@@ -20,7 +20,7 @@ export type ContactSubmissionResult =
   /** The page or endpoint can return this response as-is. */
   | {kind: "response"; response: Response}
   /** A form submission failed validation and should be rendered again. */
-  | {form: ContactFormState; kind: "invalid"; redirect: string};
+  | {form: ContactFormState; kind: "invalid"};
 
 function stringField(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -51,10 +51,11 @@ async function submissionValues(request: Request): Promise<ContactMessageInput> 
 }
 
 /**
- * The page a submission is returned to. Only same-origin referrers are
- * accepted so the form cannot be used as an open redirect.
+ * The page a submission is returned to when the caller does not know it. Only
+ * same-origin referrers are accepted so the form cannot be used as an open
+ * redirect.
  */
-function contactFormRedirect(request: Request): string {
+export function contactReturnUrl(request: Request): string {
   const url = new URL(request.url);
   const home = new URL("/", url).toString();
   const referrer = request.headers.get("referer");
@@ -69,7 +70,11 @@ function contactFormRedirect(request: Request): string {
   }
 }
 
-function redirectWithParam(location: string, key: string, value: string): Response {
+export function redirectWithParam(
+  location: string,
+  key: string,
+  value: string,
+): Response {
   const target = new URL(location);
   target.searchParams.set(key, value);
   return Response.redirect(target.toString(), 303);
@@ -79,7 +84,7 @@ function returnTarget(
   request: Request,
   options: ContactSubmissionOptions,
 ): string {
-  return options.returnTo ?? contactFormRedirect(request);
+  return options.returnTo ?? contactReturnUrl(request);
 }
 
 /**
@@ -109,7 +114,6 @@ export async function submitContactForm(
         : {
             form: {errors: error.errors, values: error.values},
             kind: "invalid",
-            redirect: returnTarget(request, options),
           };
     }
     throw error;

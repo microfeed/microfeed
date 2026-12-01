@@ -120,7 +120,10 @@ these features when updating from upstream. The plan lives in
   auth). Admin inbox under `[adminPath]/contact-messages/`; service
   `src/server/contact/service.ts`; submission contract
   `src/server/contact/submission.ts`; shared types
-  `src/shared/ContactMessage.ts`.
+  `src/shared/ContactMessage.ts`. Both routes are public page-form endpoints,
+  not part of the versioned `/api` contract, so they are intentionally absent
+  from `ApiSchemas.ts` and `OpenApiDocument.ts`; keep their runtime contract
+  covered by the Worker tests instead.
 - **Media manager** — global media library (`media_library` table, migration
   `0020`). Completed uploads are recorded in `src/server/media/library.ts`
   via the upload hook in `src/pages/media-upload/[...key].ts`. Admin library

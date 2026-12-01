@@ -30,9 +30,9 @@ export interface ContactMessageInput {
   name?: string;
 }
 
-export const CONTACT_FIELDS = ["name", "email", "message"] as const;
+const CONTACT_FIELDS = ["name", "email", "message"] as const;
 
-export type ContactField = typeof CONTACT_FIELDS[number];
+type ContactField = typeof CONTACT_FIELDS[number];
 
 /**
  * Shown above a rejected public contact form. Each invalid field also carries
@@ -58,17 +58,21 @@ export interface ContactFormState {
   values: ContactFormValues;
 }
 
+/**
+ * Normalization only tidies what the visitor typed. Length limits are enforced
+ * by validation so an over-long submission is explained instead of silently
+ * truncated.
+ */
 export function normalizeContactName(value: string): string {
-  return value.trim().replace(/\s+/gu, " ").slice(0, CONTACT_NAME_MAX_LENGTH);
+  return value.trim().replace(/\s+/gu, " ");
 }
 
 export function normalizeContactEmail(value: string): string {
-  return value.trim().toLocaleLowerCase("en-US")
-    .slice(0, CONTACT_EMAIL_MAX_LENGTH);
+  return value.trim().toLocaleLowerCase("en-US");
 }
 
 export function normalizeContactMessage(value: string): string {
-  return value.trim().slice(0, CONTACT_MESSAGE_MAX_LENGTH);
+  return value.trim();
 }
 
 export function validateContactName(value: string): string | null {
@@ -121,19 +125,36 @@ export function contactFormHasErrors(errors: ContactFormErrors): boolean {
 }
 
 /**
+ * The first field message, used where one line has to stand for the whole
+ * submission, such as a JSON error body.
+ */
+export function contactFormErrorMessage(errors: ContactFormErrors): string {
+  for (const field of CONTACT_FIELDS) {
+    const message = errors[field];
+    if (message) return message;
+  }
+  return CONTACT_FORM_ERROR_SUMMARY;
+}
+
+/**
  * Optional theme render-context keys for the contact Page. They are plain
  * strings so Mustache sections can both test and print them, and every key is
  * empty on a fresh form so installed themes never need to change.
  */
-export interface ContactFormThemeContext {
-  contact_email: string;
-  contact_email_error: string;
-  contact_error: string;
-  contact_message: string;
-  contact_message_error: string;
-  contact_name: string;
-  contact_name_error: string;
-}
+export const CONTACT_THEME_KEYS = [
+  "contact_email",
+  "contact_email_error",
+  "contact_error",
+  "contact_message",
+  "contact_message_error",
+  "contact_name",
+  "contact_name_error",
+] as const;
+
+export type ContactFormThemeContext = Record<
+  typeof CONTACT_THEME_KEYS[number],
+  string
+>;
 
 export function contactFormThemeContext(
   form?: ContactFormState,

@@ -141,6 +141,24 @@ describe("contact message service", () => {
     expect(await listContactMessages(env.FEED_DB)).toHaveLength(0);
   });
 
+  it("explains over-long fields instead of silently truncating them", async () => {
+    const error = await createContactMessage(env.FEED_DB, {
+      email: "reader@example.com",
+      message: "x".repeat(5001),
+      name: "N".repeat(101),
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ContactValidationError);
+    const validation = error as ContactValidationError;
+    expect(validation.errors).toEqual({
+      message: "Messages are limited to 5000 characters.",
+      name: "Names are limited to 100 characters.",
+    });
+    expect(validation.values.name).toHaveLength(101);
+    expect(validation.values.message).toHaveLength(5001);
+    expect(await listContactMessages(env.FEED_DB)).toHaveLength(0);
+  });
+
   it("marks a message read and deletes it", async () => {
     const created = await createContactMessage(env.FEED_DB, {
       email: "reader@example.com",
@@ -204,7 +222,6 @@ describe("contact submission contract", () => {
         },
       },
       kind: "invalid",
-      redirect: `${ORIGIN}/contact/`,
     });
     expect(await listContactMessages(env.FEED_DB)).toHaveLength(0);
   });
@@ -332,6 +349,11 @@ describe("contact Page route", () => {
 
     expect(page.status).toBe(400);
     expect(page.bodyHtml).toContain('role="alert"');
+    expect(page.bodyHtml).toContain('id="mf-contact-error"');
+    expect(page.bodyHtml).toContain('tabindex="-1"');
+    expect(page.bodyHtml).toContain(
+      'document.getElementById("mf-contact-error")?.focus()',
+    );
     expect(page.bodyHtml).toContain(CONTACT_FORM_ERROR_SUMMARY);
     expect(page.bodyHtml).toContain("Enter a valid email address.");
     expect(page.bodyHtml).toContain('id="mf-contact-email-error"');
@@ -408,6 +430,20 @@ describe("contact Page route", () => {
       .toBe(`${ORIGIN}/contact/?sent=1`);
   });
 
+  it("shows the success state for the redirect target", async () => {
+    const result = await handlePublicPageRequest(
+      env,
+      new Request(`${ORIGIN}/contact/?sent=1`),
+      "contact",
+    );
+    const page = renderedPage(result);
+
+    expect(page.status).toBe(200);
+    expect(page.bodyHtml).toContain("Thanks! Your message has been sent.");
+    expect(page.bodyHtml).not.toContain('action="/contact/"');
+    expect(page.bodyHtml).not.toContain('role="alert"');
+  });
+
   it("renders the plain form for a Page visit", async () => {
     const result = await handlePublicPageRequest(
       env,
@@ -436,7 +472,7 @@ describe("installed theme without contact keys", () => {
         webFeed: "<main>{{title}}</main>",
         webHeader: "",
         webItem: "<main>{{items.0.title}}</main>",
-        webPage: "<main>{{page.title}}</main>",
+        webPage: "<main><h1>{{page.title}}</h1><form action=\"/contact/submit/\" method=\"post\"><input name=\"name\"><button type=\"submit\">Send</button></form></main>",
         webSearch: "<main>Search</main>",
       },
       manifest: {
@@ -462,7 +498,13 @@ describe("installed theme without contact keys", () => {
     };
   }
 
+  let previousThemeId: string | null = null;
+
   beforeAll(async () => {
+    const previous = await env.FEED_DB.prepare(
+      "SELECT active_theme_id FROM theme_state WHERE id = 'current'",
+    ).first<{active_theme_id: string | null}>();
+    previousThemeId = previous?.active_theme_id ?? null;
     const store = new ThemeStore(env.FEED_DB);
     const installed = await store.installVersion({
       ...themePackage(),
@@ -475,13 +517,13 @@ describe("installed theme without contact keys", () => {
   afterAll(async () => {
     await env.FEED_DB.batch([
       env.FEED_DB.prepare(
-        "UPDATE theme_state SET active_theme_id = NULL WHERE id = 'current'",
-      ),
+        "UPDATE theme_state SET active_theme_id = ? WHERE id = 'current'",
+      ).bind(previousThemeId),
       env.FEED_DB.prepare("DELETE FROM themes WHERE id = ?").bind(THEME_ID),
     ]);
   });
 
-  it("renders a rejected submission in a theme that ignores the new keys", async () => {
+  it("keeps an installed theme's own form rendering after a rejection", async () => {
     const result = await handlePublicPageRequest(
       env,
       formRequest("/contact/", {
@@ -494,7 +536,11 @@ describe("installed theme without contact keys", () => {
     expect(result.kind).toBe("page");
     if (result.kind !== "page") throw new Error("expected the contact Page");
     expect(result.status).toBe(400);
-    expect(result.layout.bodyHtml).toBe("<main>Contact</main>");
+    expect(result.layout.bodyHtml).toContain("<h1>Contact</h1>");
+    expect(result.layout.bodyHtml).toContain(
+      'action="/contact/submit/" method="post"',
+    );
+    expect(result.layout.bodyHtml).toContain('name="name"');
     expect(await listContactMessages(env.FEED_DB)).toHaveLength(0);
   });
 });

@@ -114,11 +114,14 @@ fresh form, so a theme that ignores them still renders a working form.
 | `contact_name_error`, `contact_email_error`, `contact_message_error` | Why that field is invalid; empty when the field is acceptable. |
 
 Render the summary in an alert region, mark each affected field
-`aria-invalid="true"`, and point `aria-describedby` at the field's error text:
+`aria-invalid="true"`, and point `aria-describedby` at the field's error text.
+A live region that is already in the document on load is not reliably
+announced, so give the summary an `id` and `tabindex="-1"` and move focus to it
+once it renders:
 
 ```html
 {{#contact_error}}
-<div role="alert">
+<div id="contact-error" role="alert" tabindex="-1">
   <p>{{contact_error}}</p>
   <ul>
     {{#contact_name_error}}<li>{{contact_name_error}}</li>{{/contact_name_error}}
@@ -126,6 +129,9 @@ Render the summary in an alert region, mark each affected field
     {{#contact_message_error}}<li>{{contact_message_error}}</li>{{/contact_message_error}}
   </ul>
 </div>
+<script>
+  document.getElementById("contact-error")?.focus();
+</script>
 {{/contact_error}}
 <form action="/contact/" method="post">
   <label for="contact-name">Name</label>

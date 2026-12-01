@@ -1,6 +1,6 @@
 import {
-  CONTACT_FORM_ERROR_SUMMARY,
   CONTACT_MESSAGE_STATUSES,
+  contactFormErrorMessage,
   contactFormHasErrors,
   normalizeContactEmail,
   normalizeContactMessage,
@@ -25,10 +25,7 @@ export class ContactValidationError extends ContactRequestError {
   readonly values: ContactFormValues;
 
   constructor(errors: ContactFormErrors, values: ContactFormValues) {
-    super(
-      errors.name ?? errors.email ?? errors.message ??
-        CONTACT_FORM_ERROR_SUMMARY,
-    );
+    super(contactFormErrorMessage(errors));
     this.name = "ContactValidationError";
     this.errors = errors;
     this.values = values;
