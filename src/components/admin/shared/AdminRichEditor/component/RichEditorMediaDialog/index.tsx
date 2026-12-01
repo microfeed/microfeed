@@ -14,6 +14,9 @@ import {
 import Requests from "@/client/requests";
 import {showToast} from "@/client/ToastUtils";
 import {Button} from "@/components/ui/button";
+import AdminMediaLibraryPicker, {
+  mediaLibraryEntryUrl,
+} from "@/components/admin/shared/AdminMediaLibraryPicker";
 import {
   applyRichEditorMediaEmbedDefaults,
   richEditorMediaEmbedFormat,
@@ -196,6 +199,10 @@ export default class RichEditorMediaDialog extends React.Component<any, any> {
                 disabled: !mediaStorageReady,
               },
               {
+                label: 'From library',
+                value: 'library',
+              },
+              {
                 label: 'From URL',
                 value: 'url',
               },
@@ -213,6 +220,17 @@ export default class RichEditorMediaDialog extends React.Component<any, any> {
               uploading={uploading}
               progressText={progressText}
               onFileUpload={this.onFileUpload}
+            /> : mode === 'library' ? <AdminMediaLibraryPicker
+              kind={mediaType}
+              onSelect={(entry: any) => {
+                this.setState({
+                  url: mediaLibraryEntryUrl(entry, this.props.extra?.publicBucketUrl),
+                }, () => {
+                  this.insertMedia();
+                  setIsOpen(false);
+                });
+              }}
+              publicBucketUrl={this.props.extra?.publicBucketUrl}
             /> : <FromUrl
               url={url}
               onChange={(e: any) => this.setState({url: e.target.value})}
