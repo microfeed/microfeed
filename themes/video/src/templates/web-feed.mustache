@@ -1,4 +1,4 @@
-<main class="vid-main">
+<main id="main-content" tabindex="-1" class="vid-main">
   <section class="vid-intro"><div><p class="vid-eyebrow">Independent films · New releases</p><h1>{{title}}</h1></div><div>{{#description}}<div class="vid-description">{{{description}}}</div>{{/description}}<p class="vid-byline">{{#authors}}Films by {{name}}{{/authors}}</p><div class="vid-subscribe">{{#_microfeed.subscribe_methods}}<a href="{{url}}">{{name}}</a>{{/_microfeed.subscribe_methods}}</div></div></section>
   <section class="vid-library" aria-labelledby="vid-latest"><div class="vid-section-title"><h2 id="vid-latest">Now showing</h2><span>Open a film for theater view</span></div>
     {{^items.length}}<div class="vid-empty"><span aria-hidden="true">□</span><h3>The screen is quiet</h3><p>New films will appear here when published.</p></div>{{/items.length}}
