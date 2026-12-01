@@ -91,6 +91,38 @@ describe("admin items list", () => {
     expect(output).toContain(">Actions</th>");
   });
 
+  it("names the table, scopes its headers, and labels the scroll region", () => {
+    const output = renderItemsList();
+
+    expect(output).toContain(">Published items</caption>");
+    expect(output.match(/scope="col"/gu)).toHaveLength(6);
+    expect(output).toContain('role="region"');
+    expect(output).toContain('aria-label="Items table"');
+    expect(output).toContain('tabindex="0"');
+    expect(output).toContain('aria-sort="descending"');
+  });
+
+  it("keeps every sort control reachable in both layouts", () => {
+    const output = renderItemsList();
+
+    expect(output.match(/aria-label="Sort items"/gu)).toHaveLength(1);
+    expect(output.match(/href="\?status=published&amp;sort=updated_at&amp;order=asc"/gu))
+      .toHaveLength(2);
+  });
+
+  it("labels every cell for the stacked narrow layout", () => {
+    const output = renderItemsList();
+
+    expect(output.match(/class="admin-items-table-cell-label"/gu)).toHaveLength(
+      12,
+    );
+    expect(output).toContain(">Published at</span>");
+    expect(output).toContain(">Created at</span>");
+    expect(output).toContain(">Updated at</span>");
+    expect(output).toContain(">Media</span>");
+    expect(output).toContain(">Actions</span>");
+  });
+
   it("keeps the active filter visibly selected in dark mode", () => {
     const output = renderItemsList(
       "?status=unlisted&sort=updated_at&order=desc",

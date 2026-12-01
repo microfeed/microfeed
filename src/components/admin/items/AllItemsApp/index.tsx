@@ -35,6 +35,12 @@ import {
   STATUSES,
 } from "@/shared/Constants";
 import {
+  ITEM_TABLE_SCROLL_LABEL,
+  itemStatusFilterLabel,
+  itemsTableCaption,
+  itemTableColumnLabel,
+} from "@/shared/ItemTable";
+import {
   buildItemsListUrl,
   ITEM_STATUS_FILTERS,
   type ItemStatusFilter,
@@ -85,13 +91,6 @@ type ListNavigationHandler = (
   event: MouseEvent<HTMLAnchorElement>,
   href: string,
 ) => void;
-
-const FILTER_LABELS: Record<ItemStatusFilter, string> = {
-  all: "All items",
-  published: "Published",
-  unlisted: "Unlisted",
-  unpublished: "Unpublished",
-};
 
 const STATUS_CLASSES: Record<number, string> = {
   [STATUSES.PUBLISHED]:
@@ -288,7 +287,7 @@ function ItemStatusFilters({
             key={statusFilter}
             onClick={(event) => navigate(event, href)}
           >
-            {FILTER_LABELS[statusFilter]}
+            {itemStatusFilterLabel(statusFilter)}
           </a>
         );
       })}
@@ -456,8 +455,24 @@ export function ItemListTable({
         order={order}
         sort={sort.sort}
       />
-      <div className="overflow-x-auto rounded-[14px] border bg-card">
-        <table className="w-full min-w-[64rem] table-fixed border-collapse text-sm">
+      <div
+        aria-label={ITEM_TABLE_SCROLL_LABEL}
+        className="admin-items-table-region overflow-x-auto rounded-[14px] border bg-card"
+        role="region"
+        tabIndex={0}
+      >
+        <nav aria-label="Sort items" className="admin-items-table-sort">
+          <span aria-hidden="true" className="admin-items-table-sort-label">
+            Sort by
+          </span>
+          {sortableHeader(ITEM_SORTS.PUBLISHED_AT, "Published at")}
+          {sortableHeader(ITEM_SORTS.CREATED_AT, "Created at")}
+          {sortableHeader(ITEM_SORTS.UPDATED_AT, "Updated at")}
+        </nav>
+        <table className="admin-items-table w-full min-w-[64rem] table-fixed border-collapse text-sm">
+          <caption className="sr-only">
+            {itemsTableCaption(activeFilter)}
+          </caption>
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
@@ -480,6 +495,7 @@ export function ItemListTable({
                       header.column.id === "actions" && "w-[20%]",
                     )}
                     key={header.id}
+                    scope="col"
                   >
                     {header.isPlaceholder
                       ? null
@@ -521,6 +537,9 @@ export function ItemListTable({
                     )}
                     key={cell.id}
                   >
+                    <span className="admin-items-table-cell-label">
+                      {itemTableColumnLabel(cell.column.id)}
+                    </span>
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>
                 ))}

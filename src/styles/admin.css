@@ -144,6 +144,113 @@ a {
 }
 
 /*
+  Items table
+ */
+/* The region is the container query root as well as the scroll box, so the
+   stacked layout follows the space the dashboard gives the table instead of
+   the viewport width. */
+.admin-items-table-region {
+  container: items-table / inline-size;
+}
+
+.admin-items-table-region:focus-visible {
+  @apply outline-2 outline-offset-2 outline-ring;
+}
+
+/* Cell labels only carry meaning once the header row is gone, so they are out
+   of the layout and out of the accessibility tree while the table is a table. */
+.admin-items-table-cell-label {
+  display: none;
+}
+
+/* The sort links live in the header row, which the stacked layout hides, so the
+   stacked layout gets its own sort bar to keep sorting reachable. */
+.admin-items-table-sort {
+  display: none;
+}
+
+@container items-table (max-width: 64rem) {
+  .admin-items-table {
+    display: block;
+    min-width: 0;
+  }
+
+  .admin-items-table thead {
+    display: none;
+  }
+
+  .admin-items-table tbody,
+  .admin-items-table tr,
+  .admin-items-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .admin-items-table tr {
+    border: 0;
+  }
+
+  .admin-items-table tr + tr {
+    border-top: 1px solid var(--border);
+  }
+
+  .admin-items-table td {
+    padding: 0.5rem 1rem;
+  }
+
+  .admin-items-table td:first-child {
+    padding-top: 1rem;
+  }
+
+  .admin-items-table td:last-child {
+    padding-bottom: 1rem;
+  }
+
+  /* The title column no longer has a width to trade against, so a long title
+     wraps instead of ending in an ellipsis with no way to read the rest. */
+  .admin-items-table td:first-child a {
+    overflow: visible;
+    white-space: normal;
+  }
+
+  .admin-items-table-cell-label {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .admin-items-table-sort {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .admin-items-table-sort-label {
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .admin-items-table-sort a {
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--background);
+    font-size: 0.75rem;
+    text-decoration: none;
+  }
+}
+
+/*
   Images / Audio
  */
 .lh-upload-image-size {
