@@ -249,7 +249,7 @@ async function fixtureEntries(directory: string): Promise<Array<[string, Record<
   const entries = Object.entries(BUILT_IN_FIXTURES);
   const fixtureDirectory = path.join(directory, "fixtures");
   const files = await readdir(fixtureDirectory).catch(() => []);
-  for (const filename of files.filter((value) => value.endsWith(".json")).sort()) {
+  for (const filename of files.filter((value) => value.endsWith(".json")).toSorted()) {
     entries.push([`package:${filename}`, JSON.parse(await readFile(path.join(fixtureDirectory, filename), "utf8"))]);
   }
   return entries;

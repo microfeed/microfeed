@@ -339,8 +339,8 @@ export function parseSnapshotManifest(value: unknown): SnapshotManifest {
   for (const [table, count] of Object.entries(database.rowCounts)) {
     rowCounts[table] = requiredNonNegativeInteger(count, `${table} row count`);
   }
-  const expectedRowCountTables = [...tables.durable].sort();
-  const actualRowCountTables = Object.keys(rowCounts).sort();
+  const expectedRowCountTables = tables.durable.toSorted();
+  const actualRowCountTables = Object.keys(rowCounts).toSorted();
   if (JSON.stringify(actualRowCountTables) !== JSON.stringify(expectedRowCountTables)) {
     throw new Error(
       "Invalid snapshot manifest: durable row counts do not match the durable table list.",
@@ -415,7 +415,7 @@ export async function repositoryMigrations(
 ): Promise<SnapshotMigration[]> {
   const filenames = (await readdir(migrationsDirectory))
     .filter((filename) => filename.endsWith(".sql"))
-    .sort((left, right) => left.localeCompare(right));
+    .toSorted((left, right) => left.localeCompare(right));
   if (filenames.length === 0) {
     throw new Error("No D1 migration files were found in this checkout.");
   }
@@ -588,7 +588,7 @@ export function assertClassifiedTables(
       assigned.set(table, category);
     }
   }
-  const unknown = tables.filter((table) => !assigned.has(table)).sort();
+  const unknown = tables.filter((table) => !assigned.has(table)).toSorted();
   if (unknown.length > 0) {
     throw new Error(
       "Snapshot creation refused unclassified application tables: " +
@@ -607,7 +607,7 @@ export function applicationTablesFromSqlite(tables: readonly string[]): string[]
     !ITEM_SEARCH_VIRTUAL_TABLE_PREFIXES.some((prefix) =>
       table === prefix || table.startsWith(`${prefix}_`)
     )
-  ).sort((left, right) => left.localeCompare(right));
+  ).toSorted((left, right) => left.localeCompare(right));
 }
 
 export function assertSafeArchivePath(entryPath: string): void {
@@ -769,7 +769,7 @@ export function buildRestoreSql(input: {
     ...input.currentApplicationTables,
     ...input.snapshotApplicationTables,
     "d1_migrations",
-  ])].sort((left, right) => right.localeCompare(left));
+  ])].toSorted((left, right) => right.localeCompare(left));
   return [
     // D1 and Wrangler wrap SQL-file imports in a managed transaction. Explicit
     // transaction statements are rejected by remote D1 imports.

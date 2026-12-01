@@ -51,7 +51,7 @@ const SCALAR_LAYOUT_CSS = `
 export function interactiveApiDocument(
   document: Record<string, unknown>,
 ): Record<string, unknown> {
-  const copy = JSON.parse(JSON.stringify(document)) as {
+  const copy = structuredClone(document) as {
     components?: {securitySchemes?: Record<string, unknown>};
     paths?: Record<string, Record<string, {security?: Record<string, unknown>[]}>>;
   };

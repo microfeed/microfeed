@@ -183,26 +183,29 @@ typeahead behavior. Do not copy that dialog or script into the theme. Add
 </button>
 ```
 
-The `webSearch` slot owns the surrounding layout for `/search/`. Use
-`search.query` and the stable input and results hooks:
+The `webSearch` slot owns the surrounding layout for `/search/`. Wrap a normal
+GET form in the native `<search>` element and use `search.query` and the stable
+input and results hooks:
 
 ```html
-<form action="/search/" method="get" role="search">
-  <label for="site-search">Search this site</label>
-  <input
-    id="site-search"
-    name="q"
-    type="search"
-    value="{{search.query}}"
-    data-microfeed-search-input
-  >
-  <button type="submit">Search</button>
-  <div
-    aria-live="polite"
-    data-microfeed-search-results
-    data-microfeed-search-details
-  ></div>
-</form>
+<search>
+  <form action="/search/" method="get">
+    <label for="site-search">Search this site</label>
+    <input
+      id="site-search"
+      name="q"
+      type="search"
+      value="{{search.query}}"
+      data-microfeed-search-input
+    >
+    <button type="submit">Search</button>
+    <div
+      aria-live="polite"
+      data-microfeed-search-results
+      data-microfeed-search-details
+    ></div>
+  </form>
+</search>
 ```
 
 The optional details hook adds a short date and excerpt to each result. The

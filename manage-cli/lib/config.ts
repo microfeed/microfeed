@@ -412,7 +412,7 @@ export async function listLocalInstances(
           !validateLocalInstanceName(entry.name),
       )
       .map((entry) => entry.name)
-      .sort((left, right) => left.localeCompare(right));
+      .toSorted((left, right) => left.localeCompare(right));
   } catch (error) {
     if (
       error instanceof Error &&

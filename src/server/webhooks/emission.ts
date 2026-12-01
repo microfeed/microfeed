@@ -36,12 +36,14 @@ export function changedWebhookFields(
   after: Record<string, unknown>,
 ): string[] {
   const ignored = new Set(["date_modified", "updatedAt", "updated_at"]);
-  if (!before) return Object.keys(after).filter((field) => !ignored.has(field)).sort();
+  if (!before) {
+    return Object.keys(after).filter((field) => !ignored.has(field)).toSorted();
+  }
   const fields = new Set([...Object.keys(before), ...Object.keys(after)]);
   return [...fields].filter((field) =>
     !ignored.has(field) &&
     JSON.stringify(before[field]) !== JSON.stringify(after[field])
-  ).sort();
+  ).toSorted();
 }
 
 function visibilityEvent(

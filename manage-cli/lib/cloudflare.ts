@@ -365,7 +365,7 @@ function activeProfileFromProfiles(
         ? [{binding: nodePath.resolve(binding), name}]
         : [];
     })
-  ).sort((left, right) => right.binding.length - left.binding.length)[0];
+  ).toSorted((left, right) => right.binding.length - left.binding.length)[0];
   return activeBinding?.name ?? (profiles.some(({name}) => name === "default")
     ? "default"
     : null);
@@ -846,7 +846,7 @@ export class CloudflareClient {
         id: domain.id,
         service: domain.service,
       }];
-    }).sort((left, right) => left.hostname.localeCompare(right.hostname));
+    }).toSorted((left, right) => left.hostname.localeCompare(right.hostname));
   }
 
   async deleteWorker(accountId: string, name: string): Promise<void> {
@@ -978,7 +978,7 @@ export class CloudflareClient {
                 variables.get("MICROFEED_ADMIN_PATH"),
               ),
               customDomains: (domainsByWorker.get(workerName) ?? [])
-                .sort((left, right) => left.localeCompare(right)),
+                .toSorted((left, right) => left.localeCompare(right)),
               d1: {id: d1Id, name: d1Name},
               deploymentEnvironment:
                 variables.get("DEPLOYMENT_ENVIRONMENT") === "preview"
@@ -1016,7 +1016,7 @@ export class CloudflareClient {
     const compatible = candidates.filter(
       (candidate): candidate is DiscoveredMicrofeedWorker =>
         candidate !== null,
-    ).sort((left, right) => left.workerName.localeCompare(right.workerName));
+    ).toSorted((left, right) => left.workerName.localeCompare(right.workerName));
     if (compatible.length === 0 && inspectionErrors.length > 0) {
       throw new Error(
         "Cloudflare did not allow microfeed to inspect Worker settings:\n" +
@@ -1202,7 +1202,7 @@ export class CloudflareClient {
         ? nextCursor
         : undefined;
     } while (cursor);
-    return objects.sort((left, right) => left.key.localeCompare(right.key));
+    return objects.toSorted((left, right) => left.key.localeCompare(right.key));
   }
 
   async r2ObjectResponse(
@@ -1583,7 +1583,7 @@ export class CloudflareClient {
         : [];
     return schedules.flatMap(({cron}) =>
       typeof cron === "string" ? [cron] : []
-    ).sort((left, right) => left.localeCompare(right));
+    ).toSorted((left, right) => left.localeCompare(right));
   }
 
   async replaceWorkerSchedules(

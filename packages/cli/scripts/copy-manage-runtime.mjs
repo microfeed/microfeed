@@ -66,7 +66,7 @@ const files = trackedOutput
   .toString("utf8")
   .split("\0")
   .filter(Boolean)
-  .sort();
+  .toSorted();
 const sourceCommit = commitOutput.trim().toLowerCase();
 if (!/^[0-9a-f]{40}$/u.test(sourceCommit)) {
   throw new Error("Could not determine the deployment source commit.");

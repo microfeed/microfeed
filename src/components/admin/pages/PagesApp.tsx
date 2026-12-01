@@ -176,7 +176,7 @@ export function PagesList({
 }) {
   const initialNavigationPages = pages
     .filter((page) => page.show_in_navigation && !page.is_not_found_page)
-    .sort((left, right) =>
+    .toSorted((left, right) =>
       left.navigation_order - right.navigation_order ||
       left.title.localeCompare(right.title) ||
       left.id.localeCompare(right.id)
