@@ -5,6 +5,7 @@ import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
 import AdminDialog from "@/components/admin/shared/AdminDialog";
+import AdminConfirmDialog from "@/components/admin/shared/AdminConfirmDialog";
 import {showToast} from "@/client/ToastUtils";
 import {ADMIN_URLS} from "@/shared/StringUtils";
 import {
@@ -38,6 +39,7 @@ export default function CategoriesApp({categories: initialCategories}: Props) {
   const [busy, setBusy] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<CategoryRecord | null>(null);
+  const [deleting, setDeleting] = useState<CategoryRecord | null>(null);
   const [form, setForm] = useState<CategoryFormState>(emptyForm());
 
   const openCreate = () => {
@@ -101,12 +103,6 @@ export default function CategoriesApp({categories: initialCategories}: Props) {
   };
 
   const remove = async (category: CategoryRecord) => {
-    if (!window.confirm(
-      `Delete the category \`${category.name}\`? Items keep their content but ` +
-        "lose this category.",
-    )) {
-      return;
-    }
     setBusy(true);
     try {
       await responseJson(await fetch(
@@ -165,7 +161,7 @@ export default function CategoriesApp({categories: initialCategories}: Props) {
               </Button>
               <Button
                 disabled={busy}
-                onClick={() => void remove(category)}
+                onClick={() => setDeleting(category)}
                 size="sm"
                 type="button"
                 variant="ghost"
@@ -232,6 +228,18 @@ export default function CategoriesApp({categories: initialCategories}: Props) {
           </div>
         </div>
       </AdminDialog>
+      <AdminConfirmDialog
+        confirmLabel="Delete category"
+        description={`Items keep their content but lose the “${deleting?.name ?? ""}” category.`}
+        onConfirm={() => {
+          if (deleting) void remove(deleting);
+        }}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null);
+        }}
+        open={deleting !== null}
+        title={`Delete the “${deleting?.name ?? ""}” category?`}
+      />
     </div>
   );
 }

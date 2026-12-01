@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import {Input} from "@/components/ui/input";
+import {shouldIgnoreEnter} from "@/client/ImeInput";
 import {
   ADMIN_SETTINGS_SECTIONS,
   filterAdminSettingsSections,
@@ -147,6 +148,8 @@ export default function AdminSettingsSidebar({data, onNavigate}: Props) {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
+            // Enter belongs to the IME while a candidate is being composed.
+            if (shouldIgnoreEnter(event)) return;
             if (event.key === "Enter" && visibleSections[0]) {
               event.preventDefault();
               openSection(visibleSections[0]);

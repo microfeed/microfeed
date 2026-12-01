@@ -6,6 +6,7 @@ import {
   type ApiKeyRecord,
   type ApiKeyScope,
   updateApiAccessEnabled,
+  validateApiKeyName,
 } from "@/shared/Api";
 
 interface ApiKeyRow {
@@ -54,12 +55,8 @@ function normalizeApiKeyScopes(scopes: unknown): ApiKeyScope[] {
 
 function normalizeApiKeyName(name: string): string {
   const normalized = name.trim();
-  if (!normalized) {
-    throw new TypeError("Enter a name for this API key.");
-  }
-  if (normalized.length > 80) {
-    throw new TypeError("API key names must be 80 characters or fewer.");
-  }
+  const problem = validateApiKeyName(normalized);
+  if (problem) throw new TypeError(problem);
   return normalized;
 }
 

@@ -2,6 +2,7 @@ import {useState} from "react";
 import {CheckIcon, MailOpenIcon, Trash2Icon} from "lucide-react";
 
 import {Button} from "@/components/ui/button";
+import AdminConfirmDialog from "@/components/admin/shared/AdminConfirmDialog";
 import {showToast} from "@/client/ToastUtils";
 import {ADMIN_URLS} from "@/shared/StringUtils";
 import {
@@ -31,6 +32,7 @@ function formatDate(value: string): string {
 export default function ContactMessagesApp({messages: initialMessages}: Props) {
   const [messages, setMessages] = useState(initialMessages);
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState<ContactMessageRecord | null>(null);
 
   const markRead = async (message: ContactMessageRecord) => {
     if (message.status === CONTACT_MESSAGE_STATUSES.READ) return;
@@ -55,11 +57,6 @@ export default function ContactMessagesApp({messages: initialMessages}: Props) {
   };
 
   const remove = async (message: ContactMessageRecord) => {
-    if (!window.confirm(
-      `Delete the message from \`${message.name}\`? This cannot be undone.`,
-    )) {
-      return;
-    }
     setBusy(true);
     try {
       await responseJson(await fetch(
@@ -132,7 +129,7 @@ export default function ContactMessagesApp({messages: initialMessages}: Props) {
                 </Button>
                 <Button
                   disabled={busy}
-                  onClick={() => void remove(message)}
+                  onClick={() => setDeleting(message)}
                   size="sm"
                   type="button"
                   variant="ghost"
@@ -156,6 +153,18 @@ export default function ContactMessagesApp({messages: initialMessages}: Props) {
           </div>
         ))}
       </div>
+      <AdminConfirmDialog
+        confirmLabel="Delete message"
+        description={`The message from “${deleting?.name ?? ""}” is removed permanently.`}
+        onConfirm={() => {
+          if (deleting) void remove(deleting);
+        }}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null);
+        }}
+        open={deleting !== null}
+        title={`Delete the message from “${deleting?.name ?? ""}”?`}
+      />
     </div>
   );
 }

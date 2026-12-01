@@ -1,6 +1,7 @@
 import {useEffect, useMemo, useState} from "react";
 
 import AdminCodeEditor from "@/components/admin/shared/AdminCodeEditor";
+import AdminConfirmDialog from "@/components/admin/shared/AdminConfirmDialog";
 import AdminSectionCard from "@/components/admin/shared/AdminSectionCard";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -77,6 +78,7 @@ export default function WebhookEventExplorerApp({
   const [view, setView] = useState<ViewName>("payload");
   const [busy, setBusy] = useState(false);
   const [deliveryId, setDeliveryId] = useState<string>();
+  const [sendConfirmOpen, setSendConfirmOpen] = useState(false);
   const definition = WEBHOOK_EVENT_DEFINITIONS.find((event) => event.type === eventType)!;
   const endpoint = endpoints.find((entry) => entry.id === endpointId);
   const needsSubject = ["item", "page", "site_file", "theme"].includes(
@@ -158,14 +160,6 @@ export default function WebhookEventExplorerApp({
   };
   const send = async () => {
     if (!endpoint) return;
-    const warning = [
-      `Send ${eventType} to ${endpoint.name}?`,
-      endpoint.url,
-      "This is a signed test delivery and must not cause production side effects.",
-      `It reserves one delivery from the daily budget (${Math.max(dailyLimit - deliveriesToday, 0).toLocaleString("en-US")} currently available) and may retry.`,
-      ...(subscriptionMismatch ? ["The endpoint is not subscribed to this event; Event Explorer will bypass that subscription."] : []),
-    ].join("\n\n");
-    if (!window.confirm(warning)) return;
     setBusy(true);
     try {
       const result = await requestJson("send", {
@@ -273,7 +267,7 @@ export default function WebhookEventExplorerApp({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button disabled={busy || !endpoint || endpoint.status === "disabled" || !preview} onClick={send} type="button">Send test delivery</Button>
+            <Button disabled={busy || !endpoint || endpoint.status === "disabled" || !preview} onClick={() => setSendConfirmOpen(true)} type="button">Send test delivery</Button>
             {localPrintAvailable && <Button disabled={busy || !preview} onClick={print} type="button" variant="outline">Print in local development</Button>}
           </div>
           <p className="text-xs text-muted-foreground">Sending reserves 1 delivery from the {dailyLimit.toLocaleString("en-US")}-delivery daily budget and can retry. Previewing, copying, and local printing are free and side-effect-free.</p>
@@ -307,6 +301,34 @@ export default function WebhookEventExplorerApp({
           />
         </div>
       </AdminSectionCard>
+      <AdminConfirmDialog
+        confirmLabel="Send test delivery"
+        description={
+          <span className="grid gap-2">
+            <span className="break-all">{endpoint?.url}</span>
+            <span>
+              This is a signed test delivery and must not cause production
+              side effects.
+            </span>
+            <span>
+              It reserves one delivery from the daily budget (
+              {Math.max(dailyLimit - deliveriesToday, 0).toLocaleString("en-US")}{" "}
+              currently available) and may retry.
+            </span>
+            {subscriptionMismatch && (
+              <span>
+                The endpoint is not subscribed to this event; Event Explorer
+                bypasses that subscription for this test.
+              </span>
+            )}
+          </span>
+        }
+        destructive={false}
+        onConfirm={() => void send()}
+        onOpenChange={setSendConfirmOpen}
+        open={sendConfirmOpen}
+        title={`Send ${eventType} to ${endpoint?.name ?? "this endpoint"}?`}
+      />
     </div>
   );
 }

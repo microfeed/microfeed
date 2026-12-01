@@ -2,6 +2,7 @@ import {useState} from "react";
 import {ImageIcon, Trash2Icon} from "lucide-react";
 
 import {Button} from "@/components/ui/button";
+import AdminConfirmDialog from "@/components/admin/shared/AdminConfirmDialog";
 import {showToast} from "@/client/ToastUtils";
 import {ADMIN_URLS, humanFileSize, urlJoinWithRelative} from "@/shared/StringUtils";
 import type {MediaLibraryRecord} from "@/shared/MediaLibrary";
@@ -26,15 +27,9 @@ function absoluteUrl(url: string, publicBucketUrl: string): string {
 export default function MediaLibraryApp({entries: initialEntries, publicBucketUrl = "/media/"}: Props) {
   const [entries, setEntries] = useState(initialEntries);
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState<MediaLibraryRecord | null>(null);
 
   const remove = async (entry: MediaLibraryRecord) => {
-    if (!window.confirm(
-      `Delete \`${entry.filename}\` from the media library? This permanently ` +
-        "removes the uploaded file. Posts that already use this image keep " +
-        "their current copy but the file will stop loading.",
-    )) {
-      return;
-    }
     setBusy(true);
     try {
       await responseJson(await fetch(
@@ -101,7 +96,7 @@ export default function MediaLibraryApp({entries: initialEntries, publicBucketUr
                 <Button
                   className="mt-2 w-full text-destructive hover:bg-destructive/10 hover:text-destructive"
                   disabled={busy}
-                  onClick={() => void remove(entry)}
+                  onClick={() => setDeleting(entry)}
                   size="sm"
                   type="button"
                   variant="ghost"
@@ -113,6 +108,18 @@ export default function MediaLibraryApp({entries: initialEntries, publicBucketUr
           ))}
         </div>
       )}
+      <AdminConfirmDialog
+        confirmLabel="Delete image"
+        description="The uploaded file is removed permanently. Posts that already use it keep their current copy, but the file stops loading."
+        onConfirm={() => {
+          if (deleting) void remove(deleting);
+        }}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null);
+        }}
+        open={deleting !== null}
+        title={`Delete “${deleting?.filename ?? ""}” from the media library?`}
+      />
     </div>
   );
 }

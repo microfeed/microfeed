@@ -11,14 +11,18 @@ import {
 
 import {authClient} from "@/client/auth-client";
 import {showToast} from "@/client/ToastUtils";
-import type {
-  AccountPasskeySummary,
-  AccountSessionSummary,
+import {
+  type AccountPasskeySummary,
+  type AccountSessionSummary,
+  PASSKEY_NAME_MAX_LENGTH,
+  validatePasskeyName,
 } from "@/shared/Account";
 import type {OAuthApplicationAccessSummary} from "@/shared/OAuth";
 import {OAUTH_SCOPE_DESCRIPTIONS} from "@/shared/OAuth";
 import {adminUrl, browserAdminPath} from "@/shared/AdminPath";
 import {Button} from "@/components/ui/button";
+import AdminConfirmDialog from "@/components/admin/shared/AdminConfirmDialog";
+import AdminNameDialog from "@/components/admin/shared/AdminNameDialog";
 import {
   Card,
   CardContent,
@@ -54,6 +58,17 @@ interface Confirmation {
   name?: string;
   passkey?: AccountPasskeySummary;
 }
+
+type PendingRevocation =
+  | {kind: "session"; session: AccountSessionSummary}
+  | {kind: "other-sessions"}
+  | {
+      applicationName: string;
+      clientId: string;
+      connectionId: string | null;
+      kind: "connection";
+    }
+  | {applicationName: string; clientId: string; kind: "application"};
 
 type CredentialDialog = "email" | "password";
 
@@ -135,6 +150,11 @@ export default function AccountSettingsApp(props: Props) {
   const [confirmationPassword, setConfirmationPassword] = useState("");
   const [confirmationBusy, setConfirmationBusy] = useState(false);
   const [passkeyName, setPasskeyName] = useState("");
+  const [renamingPasskey, setRenamingPasskey] =
+    useState<AccountPasskeySummary | null>(null);
+  const [renameBusy, setRenameBusy] = useState(false);
+  const [pendingRevocation, setPendingRevocation] =
+    useState<PendingRevocation | null>(null);
 
   const accountAjax = (path: string) =>
     adminUrl(`ajax/account/${path}`, browserAdminPath());
@@ -208,24 +228,31 @@ export default function AccountSettingsApp(props: Props) {
     }
   }
 
-  async function renamePasskey(passkey: AccountPasskeySummary) {
-    const name = window.prompt("Passkey name", passkey.name)?.trim();
-    if (!name || name === passkey.name) return;
-    if (Array.from(name).length > 64 || /[\p{Cc}\p{Cf}]/u.test(name)) {
-      showToast("Passkey names must contain 1–64 printable characters.", "error");
+  async function renamePasskey(name: string) {
+    const passkey = renamingPasskey;
+    if (!passkey) return;
+    if (name === passkey.name) {
+      setRenamingPasskey(null);
       return;
     }
-    const result = await authClient.passkey.updatePasskey({id: passkey.id, name});
-    if (result.error) {
-      showToast(result.error.message || "Unable to rename passkey.", "error");
-      return;
+    setRenameBusy(true);
+    try {
+      const result = await authClient.passkey.updatePasskey({
+        id: passkey.id,
+        name,
+      });
+      if (result.error) {
+        throw new Error(result.error.message || "Unable to rename passkey.");
+      }
+      showToast("Passkey renamed.", "success");
+      setRenamingPasskey(null);
+      window.location.reload();
+    } finally {
+      setRenameBusy(false);
     }
-    showToast("Passkey renamed.", "success");
-    window.location.reload();
   }
 
   async function revokeSession(session: AccountSessionSummary) {
-    if (!window.confirm(`Sign out ${deviceLabel(session.userAgent)}?`)) return;
     const response = await fetch(accountAjax(`sessions/${encodeURIComponent(session.id)}`), {method: "DELETE"});
     if (!response.ok) return showToast("Unable to revoke that session.", "error");
     setSessions((current) => current.filter(({id}) => id !== session.id));
@@ -233,14 +260,12 @@ export default function AccountSettingsApp(props: Props) {
   }
 
   async function revokeOthers() {
-    if (!window.confirm("Sign out every other dashboard session?")) return;
     await requestJson(accountAjax("sessions/revoke-others"), {body: "{}", method: "POST"});
     setSessions((current) => current.filter(({current}) => current));
     showToast("Other sessions revoked.", "success");
   }
 
-  async function revokeConnection(clientId: string, connectionId: string | null, name: string) {
-    if (!window.confirm(`Revoke the “${name}” connection?`)) return;
+  async function revokeConnection(clientId: string, connectionId: string | null) {
     const id = connectionId ?? "legacy";
     const response = await fetch(accountAjax(`app-access/${encodeURIComponent(clientId)}/${encodeURIComponent(id)}`), {method: "DELETE"});
     if (!response.ok) return showToast("Unable to revoke that connection.", "error");
@@ -250,13 +275,51 @@ export default function AccountSettingsApp(props: Props) {
     showToast("Connection revoked.", "success");
   }
 
-  async function revokeApplication(clientId: string, name: string) {
-    if (!window.confirm(`Revoke every connection for “${name}”?`)) return;
+  async function revokeApplication(clientId: string) {
     const response = await fetch(accountAjax(`app-access/${encodeURIComponent(clientId)}`), {method: "DELETE"});
     if (!response.ok) return showToast("Unable to revoke application access.", "error");
     setApplications((current) => current.filter((app) => app.clientId !== clientId));
     showToast("All application connections revoked.", "success");
   }
+
+  function confirmRevocation(pending: PendingRevocation) {
+    if (pending.kind === "session") void revokeSession(pending.session);
+    else if (pending.kind === "other-sessions") void revokeOthers();
+    else if (pending.kind === "connection") {
+      void revokeConnection(pending.clientId, pending.connectionId);
+    } else void revokeApplication(pending.clientId);
+  }
+
+  const revocationCopy = (() => {
+    if (!pendingRevocation) return null;
+    switch (pendingRevocation.kind) {
+      case "session":
+        return {
+          confirmLabel: "Sign out session",
+          description: `${deviceLabel(pendingRevocation.session.userAgent)} will need to sign in again.`,
+          title: "Sign out this session?",
+        };
+      case "other-sessions":
+        return {
+          confirmLabel: "Sign out other sessions",
+          description:
+            "Every other browser signed in with the built-in login will need to sign in again. This browser stays signed in.",
+          title: "Sign out every other session?",
+        };
+      case "connection":
+        return {
+          confirmLabel: "Revoke connection",
+          description: `The “${pendingRevocation.applicationName}” connection stops working immediately. Other connections stay active.`,
+          title: `Revoke “${pendingRevocation.applicationName}”?`,
+        };
+      case "application":
+        return {
+          confirmLabel: "Revoke all connections",
+          description: `Every connection for “${pendingRevocation.applicationName}” stops working immediately.`,
+          title: `Revoke every “${pendingRevocation.applicationName}” connection?`,
+        };
+    }
+  })();
 
   return (
     <div className="mx-auto grid max-w-5xl gap-8">
@@ -300,11 +363,11 @@ export default function AccountSettingsApp(props: Props) {
                 {props.passkeys.length ? <ul className="divide-y">{props.passkeys.map((passkey) => (
                   <li className="flex flex-wrap items-center justify-between gap-4 p-5 sm:px-6" key={passkey.id}>
                     <div><p className="font-medium">{passkey.name}</p><p className="mt-1 text-sm text-muted-foreground">{passkey.provider || passkey.deviceType || "Authenticator"} · {passkey.backedUp ? "Synced" : "Device-bound"} · Added {dateLabel(passkey.createdAt)}</p></div>
-                    <div className="flex gap-2"><Button onClick={() => void renamePasskey(passkey)} size="sm" type="button" variant="outline">Rename</Button><Button onClick={() => { setConfirmationPassword(""); setConfirmation({action: "delete", passkey}); }} size="sm" type="button" variant="destructive"><Trash2Icon aria-hidden="true" /> Delete</Button></div>
+                    <div className="flex gap-2"><Button onClick={() => setRenamingPasskey(passkey)} size="sm" type="button" variant="outline">Rename</Button><Button onClick={() => { setConfirmationPassword(""); setConfirmation({action: "delete", passkey}); }} size="sm" type="button" variant="destructive"><Trash2Icon aria-hidden="true" /> Delete</Button></div>
                   </li>
                 ))}</ul> : <p className="p-6 text-sm text-muted-foreground">No passkeys have been added.</p>}
                 <CardFooter className="flex-col items-start gap-3 border-t p-5 sm:px-6">
-                  <div className="flex w-full flex-wrap gap-2"><Input aria-label="New passkey name" className="max-w-xs" maxLength={64} onChange={(event) => setPasskeyName(event.target.value)} placeholder="e.g. MacBook Touch ID" value={passkeyName} /><Button disabled={!passkeyName.trim()} onClick={() => { setConfirmationPassword(""); setConfirmation({action: "add", name: passkeyName.trim()}); }} type="button">Add passkey</Button></div>
+                  <div className="flex w-full flex-wrap gap-2"><Input aria-label="New passkey name" className="max-w-xs" onChange={(event) => setPasskeyName(event.target.value)} placeholder="e.g. MacBook Touch ID" value={passkeyName} /><Button disabled={!passkeyName.trim()} onClick={() => { const problem = validatePasskeyName(passkeyName); if (problem) { showToast(problem, "error"); return; } setConfirmationPassword(""); setConfirmation({action: "add", name: passkeyName.trim()}); }} type="button">Add passkey</Button></div>
                   <p className="text-sm text-muted-foreground">Passkeys are tied to <strong className="text-foreground">{props.hostname}</strong>. If the site address changes, use your password to recover access and add a new passkey.</p>
                 </CardFooter>
               </>
@@ -319,11 +382,11 @@ export default function AccountSettingsApp(props: Props) {
             {props.builtInEmail && sessions.length ? <ul className="divide-y">{sessions.map((session) => (
               <li className="flex flex-wrap items-center justify-between gap-4 p-5 sm:px-6" key={session.id}>
                 <div className="flex gap-3"><LaptopIcon aria-hidden="true" className="mt-1 size-5 text-muted-foreground" /><div><p className="font-medium">{deviceLabel(session.userAgent)} {session.current && <span className="ml-2 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-700 dark:text-emerald-400">Current</span>}</p><p className="mt-1 text-sm text-muted-foreground">IP {session.ipAddress || "unavailable"} · Started {dateLabel(session.createdAt)} · Last refreshed {dateLabel(session.updatedAt)} · Expires {dateLabel(session.expiresAt)}</p></div></div>
-                {!session.current && <Button onClick={() => void revokeSession(session)} size="sm" type="button" variant="outline">Revoke</Button>}
+                {!session.current && <Button onClick={() => setPendingRevocation({kind: "session", session})} size="sm" type="button" variant="outline">Revoke</Button>}
               </li>
             ))}</ul> : <p className="p-6 text-sm text-muted-foreground">{props.cloudflareAccessDetected && !props.builtInEmail ? "Cloudflare Access sessions are managed externally." : "No active built-in sessions."}</p>}
           </CardContent>
-          {props.builtInEmail && sessions.some(({current}) => !current) && <CardFooter className="border-t p-5 sm:px-6"><Button onClick={() => void revokeOthers()} type="button" variant="outline">Revoke all other sessions</Button></CardFooter>}
+          {props.builtInEmail && sessions.some(({current}) => !current) && <CardFooter className="border-t p-5 sm:px-6"><Button onClick={() => setPendingRevocation({kind: "other-sessions"})} type="button" variant="outline">Revoke all other sessions</Button></CardFooter>}
         </SectionCard>
       </section>
 
@@ -332,12 +395,12 @@ export default function AccountSettingsApp(props: Props) {
           <CardContent className="p-0">
             {props.builtInEmail ? applications.length ? <div className="divide-y">{applications.map((application) => (
               <div className="p-5 sm:p-6" key={application.clientId}>
-                <div className="flex flex-wrap items-start justify-between gap-4"><div><h3 className="font-semibold">{application.name}</h3><p className="mt-1 text-sm text-muted-foreground">{application.connections.length} {application.connections.length === 1 ? "connection" : "connections"}</p></div>{application.connections.length > 1 && <Button onClick={() => void revokeApplication(application.clientId, application.name)} size="sm" type="button" variant="destructive">Revoke all connections</Button>}</div>
+                <div className="flex flex-wrap items-start justify-between gap-4"><div><h3 className="font-semibold">{application.name}</h3><p className="mt-1 text-sm text-muted-foreground">{application.connections.length} {application.connections.length === 1 ? "connection" : "connections"}</p></div>{application.connections.length > 1 && <Button onClick={() => setPendingRevocation({applicationName: application.name, clientId: application.clientId, kind: "application"})} size="sm" type="button" variant="destructive">Revoke all connections</Button>}</div>
                 <ul className="mt-4 grid gap-3">{application.connections.map((connection) => {
                   const status = !props.apiEnabled && connection.active ? "Suspended" : connection.active ? "Active" : "Inactive";
-                  return <li className="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4" key={connection.id ?? "legacy"}><div><p className="font-medium">{connection.name}</p><p className="mt-1 text-sm text-muted-foreground">{status} · Connected {dateLabel(connection.connectedAt)} · Last used {dateLabel(connection.lastUsedAt)}</p><ul className="mt-2 flex flex-wrap gap-1.5">{connection.scopes.map((scope) => <li className="rounded-full bg-muted px-2 py-1 text-xs" key={scope}>{OAUTH_SCOPE_DESCRIPTIONS[scope] ?? scope}</li>)}</ul></div><Button onClick={() => void revokeConnection(application.clientId, connection.id, connection.name)} size="sm" type="button" variant="outline">Revoke</Button></li>;
+                  return <li className="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4" key={connection.id ?? "legacy"}><div><p className="font-medium">{connection.name}</p><p className="mt-1 text-sm text-muted-foreground">{status} · Connected {dateLabel(connection.connectedAt)} · Last used {dateLabel(connection.lastUsedAt)}</p><ul className="mt-2 flex flex-wrap gap-1.5">{connection.scopes.map((scope) => <li className="rounded-full bg-muted px-2 py-1 text-xs" key={scope}>{OAUTH_SCOPE_DESCRIPTIONS[scope] ?? scope}</li>)}</ul></div><Button onClick={() => setPendingRevocation({applicationName: application.name, clientId: application.clientId, connectionId: connection.id, kind: "connection"})} size="sm" type="button" variant="outline">Revoke</Button></li>;
                 })}</ul>
-                {application.connections.length === 1 && <Button className="mt-4" onClick={() => void revokeApplication(application.clientId, application.name)} size="sm" type="button" variant="destructive">Revoke all connections</Button>}
+                {application.connections.length === 1 && <Button className="mt-4" onClick={() => setPendingRevocation({applicationName: application.name, clientId: application.clientId, kind: "application"})} size="sm" type="button" variant="destructive">Revoke all connections</Button>}
               </div>
             ))}</div> : <p className="p-6 text-sm text-muted-foreground">No applications are authorized. Connect with <code>microfeed login</code> to add microfeed CLI.</p> : <p className="p-6 text-sm text-muted-foreground">App access requires the built-in login. <BuiltInLoginGuideLink /></p>}
           </CardContent>
@@ -417,6 +480,32 @@ export default function AccountSettingsApp(props: Props) {
           <DialogFooter><Button disabled={confirmationBusy} onClick={() => setConfirmation(null)} type="button" variant="outline">Cancel</Button><Button disabled={confirmationBusy || !confirmationPassword} onClick={() => void confirmPasskey()} type="button">{confirmationBusy && <LoaderCircleIcon aria-hidden="true" className="animate-spin" />} {confirmation?.action === "add" ? "Confirm and add" : "Confirm and delete"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+      <AdminNameDialog
+        busy={renameBusy}
+        description={`Use up to ${PASSKEY_NAME_MAX_LENGTH} printable characters.`}
+        initialValue={renamingPasskey?.name ?? ""}
+        label="Passkey name"
+        onOpenChange={(open) => {
+          if (!open && !renameBusy) setRenamingPasskey(null);
+        }}
+        onSubmit={renamePasskey}
+        open={renamingPasskey !== null}
+        submitLabel="Save name"
+        title="Rename passkey"
+        validate={validatePasskeyName}
+      />
+      <AdminConfirmDialog
+        confirmLabel={revocationCopy?.confirmLabel ?? "Continue"}
+        description={revocationCopy?.description ?? ""}
+        onConfirm={() => {
+          if (pendingRevocation) confirmRevocation(pendingRevocation);
+        }}
+        onOpenChange={(open) => {
+          if (!open) setPendingRevocation(null);
+        }}
+        open={pendingRevocation !== null}
+        title={revocationCopy?.title ?? "Confirm action"}
+      />
     </div>
   );
 }
