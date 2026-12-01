@@ -1,7 +1,11 @@
 import cloudflare from "@astrojs/cloudflare";
 import react from "@astrojs/react";
+import type {AstroIntegration} from "astro";
 import {defineConfig, sessionDrivers} from "astro/config";
+import {readFile, writeFile} from "node:fs/promises";
 import type {Connect, Plugin} from "vite";
+
+import {mergeStaticAssetHeadersFile} from "./src/shared/SecurityHeaders";
 
 const THEME_PREVIEW_ASSET_DESTINATIONS = new Set([
   "audio",
@@ -60,6 +64,27 @@ function allowSandboxedThemePreviewAssets(): Plugin {
   };
 }
 
+function applyStaticAssetSecurityHeaders(): AstroIntegration {
+  return {
+    hooks: {
+      async "astro:build:done"({dir}) {
+        // Static assets are served by Cloudflare without running the Worker,
+        // so the middleware's policy reaches them through `_headers`. The
+        // Cloudflare adapter writes its own rules first; append the baseline
+        // set from the single shared source.
+        const headersFile = new URL("./_headers", dir);
+        const existing = await readFile(headersFile, "utf-8")
+          .catch(() => "");
+        await writeFile(
+          headersFile,
+          mergeStaticAssetHeadersFile(existing),
+        );
+      },
+    },
+    name: "microfeed-static-asset-security-headers",
+  };
+}
+
 function optimizeWorkerDependencies(): Plugin {
   return {
     name: "microfeed-optimize-worker-dependencies",
@@ -84,7 +109,7 @@ export default defineConfig({
       ? {path: process.env.MICROFEED_LOCAL_STATE}
       : true,
   }),
-  integrations: [react()],
+  integrations: [react(), applyStaticAssetSecurityHeaders()],
   output: "server",
   prefetch: {
     prefetchAll: false,

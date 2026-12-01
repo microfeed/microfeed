@@ -652,6 +652,15 @@ describe("versioned theme storage", () => {
     expect(preview.headers.get("content-security-policy")).toContain("sandbox allow-scripts");
     expect(preview.headers.get("content-security-policy")).not.toContain("allow-same-origin");
     expect(preview.headers.get("content-security-policy")).toContain(
+      "object-src 'none'",
+    );
+    expect(preview.headers.get("content-security-policy")).toContain(
+      "base-uri 'self'",
+    );
+    expect(preview.headers.get("content-security-policy")).toContain(
+      "form-action 'self'",
+    );
+    expect(preview.headers.get("content-security-policy")).toContain(
       "img-src http://localhost:4321 https: data: blob:",
     );
     const previewHtml = await preview.text();
