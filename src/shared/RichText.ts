@@ -9,9 +9,10 @@ type Element = DefaultTreeAdapterTypes.Element;
 type ParentNode = DefaultTreeAdapterTypes.ParentNode;
 
 /**
- * One allowlist for every stored rich-text field. Items and Pages call
- * `sanitizeRichTextHtml` on write, and the result is trusted on read, so the
- * public render paths, JSON Feed, and RSS do not sanitise again.
+ * One allowlist for every stored rich-text field. Newly written items and
+ * Pages pass through `sanitizeRichTextHtml`; the stored result is trusted on
+ * read, so the public render paths, JSON Feed, and RSS do not sanitise again.
+ * Existing rows are sanitised the next time they are written.
  */
 
 const ALLOWED_TAGS = new Set([
@@ -86,13 +87,17 @@ const DROPPED_TAGS = new Set([
   "link",
   "math",
   "meta",
+  "noembed",
+  "noframes",
   "noscript",
   "object",
+  "plaintext",
   "script",
   "style",
   "svg",
   "template",
   "title",
+  "xmp",
 ]);
 
 const GLOBAL_ATTRIBUTES = new Set(["class", "dir", "lang", "role", "style", "title"]);
@@ -321,6 +326,10 @@ function sanitizeChildren(parent: ParentNode): void {
   for (const child of parent.childNodes) {
     childNodes.push(...sanitizeNode(child));
   }
+  // An unwrapped element's children keep a stale parentNode, and parse5
+  // serialises raw-text parents (script, xmp, plaintext, and similar) without
+  // escaping. Reparent every kept node so escaping follows its new parent.
+  for (const child of childNodes) child.parentNode = parent;
   parent.childNodes = childNodes;
 }
 

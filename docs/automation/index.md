@@ -168,6 +168,12 @@ async function dispatch(event: MicrofeedEvent) {
 }
 ```
 
+Content writes, including item and Page `content_html`, pass through the
+site's rich-text allowlist. Scripts, event handlers, unsafe URLs, and unsafe
+inline styles are removed, while supported editor markup and `data-*`
+automation markers are preserved. Read the saved content back when a later
+step depends on the exact stored HTML.
+
 Use `npx @microfeed/cli webhook sample <event> --json` or Admin Event Explorer to
 inspect the exact input while building each example. Event Explorer sends count
 toward the daily delivery budget; previews and local terminal prints do not.

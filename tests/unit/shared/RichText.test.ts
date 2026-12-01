@@ -56,6 +56,22 @@ describe("rich text write allowlist", () => {
     ].join(""));
   });
 
+  it("drops obsolete raw-text containers instead of unwrapping them", () => {
+    for (const input of [
+      '<xmp><script>alert(1)</script></xmp>',
+      '<noembed><script>alert(1)</script></noembed>',
+      '<noframes><script>alert(1)</script></noframes>',
+      '<plaintext><script>alert(1)</script>',
+      '<div><xmp><img src=x onerror=alert(1)></xmp></div>',
+    ]) {
+      const clean = sanitizeRichTextHtml(input);
+      expect(clean).not.toContain("<script");
+      expect(clean).not.toContain("onerror");
+      expect(clean).not.toContain("<img");
+      expect(sanitizeRichTextHtml(clean)).toBe(clean);
+    }
+  });
+
   it("preserves headings, lists, quotes, links, code, and editor media", () => {
     const html = [
       "<h2>Heading</h2>",
@@ -205,13 +221,15 @@ describe("rich text write allowlist", () => {
   });
 
   it("leaves valid existing fixture markup unchanged", async () => {
-    for (const input of [
+    const fixtures = [
       ...await fixtureContentHtml("themes/default/fixtures/editorial.json"),
       ...await fixtureContentHtml("themes/personal/fixtures/custom.json"),
       ...await fixtureContentHtml(
         "packages/theme-kit/assets/starter/fixtures/custom.json",
       ),
-    ]) {
+    ];
+    expect(fixtures.length).toBeGreaterThanOrEqual(10);
+    for (const input of fixtures) {
       expect(sanitizeRichTextHtml(input)).toBe(input);
     }
   });

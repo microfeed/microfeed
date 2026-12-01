@@ -92,7 +92,9 @@ export const apiItemInputSchema = z.object({
   attachments: z.array(apiAttachmentSchema).max(1).optional().meta({
     description: "Zero or one main media attachment. This is distinct from the item cover image and becomes the RSS enclosure.",
   }),
-  content_html: z.string().optional(),
+  content_html: z.string().optional().meta({
+    description: "The item body as rich-text HTML. It is sanitised against the stored rich-text allowlist before saving; scripts, event handlers, unsafe URLs, and unsafe inline styles are removed.",
+  }),
   date_published: z.iso.datetime().optional(),
   date_published_ms: z.number().int().nonnegative().optional(),
   guid: z.string().optional(),
@@ -142,7 +144,7 @@ const PAGE_VISIBILITY_DESCRIPTION =
 
 export const apiPageInputSchema = z.object({
   content_html: z.string().optional().meta({
-    description: "The Page body as sanitized rich-text HTML.",
+    description: "The Page body as rich-text HTML. It is sanitised against the stored rich-text allowlist before saving; scripts, event handlers, unsafe URLs, and unsafe inline styles are removed.",
   }),
   meta_description: z.string().max(PAGE_META_DESCRIPTION_MAX_LENGTH)
     .nullable().optional().meta({
@@ -579,7 +581,9 @@ export const apiWebhookItemSnapshotSchema = z.object({
   language: languageOverrideSchema.nullable().optional(),
   authors: z.array(identitySchema.pick({name: true, url: true})).optional(),
   attachments: z.array(apiAttachmentOutputSchema).max(1).optional(),
-  content_html: z.string().optional(),
+  content_html: z.string().optional().meta({
+    description: "The stored item body as sanitised rich-text HTML.",
+  }),
   content_text: z.string(),
   date_modified: z.iso.datetime().optional(),
   date_published: z.iso.datetime().optional(),

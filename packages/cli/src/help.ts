@@ -68,7 +68,10 @@ const apiAccessDetails = [
 
 const itemInputOptions = [
   option("--title <text>", "Set the item title."),
-  option("--content-html <html>", "Set the HTML body."),
+  option(
+    "--content-html <html>",
+    "Set the HTML body. The site saves it through the rich-text allowlist, which removes scripts, event handlers, unsafe URLs, and unsafe inline styles.",
+  ),
   option(
     "--date-published <datetime>",
     "Set an ISO 8601 date and time, such as 2026-08-07T16:30:00Z.",

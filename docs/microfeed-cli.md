@@ -464,7 +464,7 @@ Do not combine the two input forms.
 | Common flag | API field | Meaning |
 | --- | --- | --- |
 | `--title <text>` | `title` | Item title. |
-| `--content-html <html>` | `content_html` | HTML body. |
+| `--content-html <html>` | `content_html` | HTML body. The site saves it through the rich-text allowlist, removing scripts, event handlers, unsafe URLs, and unsafe inline styles. |
 | `--date-published <datetime>` | `date_published` | ISO 8601 publication date and time. |
 | `--attachment-file <path>` | `attachments[0]` | Upload one local main media attachment, which becomes the JSON Feed attachment and RSS enclosure. Do not combine with `--input`. |
 | `--image <url>` | `image` | An already-hosted absolute item cover-image URL. This is not a local file path or media attachment. |

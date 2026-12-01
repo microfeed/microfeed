@@ -90,7 +90,7 @@ Format v2 adds two required slots:
 
 | Slot | Context | Responsibility |
 | --- | --- | --- |
-| `webPage` | `page` and `navigation_pages` | Render one standalone Page, including the editable default 404 Page. `page.content_html` is trusted owner-authored rich text. |
+| `webPage` | `page` and `navigation_pages` | Render one standalone Page, including the editable default 404 Page. `page.content_html` is owner-authored rich text that is sanitised against a fixed allowlist when saved; themes render it as trusted HTML. |
 | `webSearch` | `search` and `navigation_pages` | Render the dedicated `/search/` page and its search input/results container. |
 
 The 404 uses the ordinary `webPage` slot, so existing format v2 themes work

@@ -12,6 +12,7 @@ const ITEM_ID = "richtext-item-0001";
 const PAGE_SLUG = "richtext-page";
 const HOSTILE_HTML =
   '<p>Safe</p><script>alert(1)</script>' +
+  '<xmp><script>alert(2)</script></xmp>' +
   '<img src="x.png" onerror="alert(1)">';
 const SANITIZED_HTML = '<p>Safe</p><img src="x.png">';
 
