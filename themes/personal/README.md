@@ -4,6 +4,10 @@ A clean, minimal, writing-first personal website theme for microfeed
 (`personal.minimal@0.1.0`).
 
 - Editorial serif typography with a warm paper palette and generous whitespace.
+- Follows the reader's colour-scheme preference with a dark palette derived from
+  the light tokens. There is no theme toggle; the theme uses CSS only.
+- Links, chips, series notes, and button text keep WCAG AA contrast in both
+  schemes.
 - Writing-first feed: date, title, excerpt, category chips, and series notes.
 - Podcast support: audio items render an inline player; video, document,
   image, and external-url items keep their native presentation.

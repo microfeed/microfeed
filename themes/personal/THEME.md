@@ -16,7 +16,10 @@ owner explicitly requests them.
 - **Typography**: Georgia serif for body and headings; system sans-serif for
   the search control. Comfortable reading measure (42rem) and 1.7 line height.
 - **Palette**: warm paper background, warm ink text, terracotta accent, using
-  the `--mf-*` design tokens so Admin color changes apply.
+  the `--mf-*` design tokens so Admin color changes apply. A dark token set is
+  derived from the same tokens under `prefers-color-scheme: dark`; there is no
+  theme toggle, and the accent keeps WCAG AA contrast on the background and
+  surface in both schemes.
 - **Layout**: single column, generous whitespace, minimal chrome. Navigation
   and search live in the header; the footer carries only the copyright line.
 

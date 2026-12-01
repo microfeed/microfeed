@@ -35,7 +35,7 @@ const themeOptions: Array<{
 ];
 
 export default function AdminThemeMenu() {
-  const [theme, setThemeState] = useState<AdminTheme>("light");
+  const [theme, setThemeState] = useState<AdminTheme>("system");
 
   useEffect(() => {
     const update = () => setThemeState(currentAdminTheme());
@@ -48,7 +48,7 @@ export default function AdminThemeMenu() {
     };
   }, []);
 
-  const ActiveIcon = themeOptions.find((option) => option.value === theme)?.icon ?? SunIcon;
+  const ActiveIcon = themeOptions.find((option) => option.value === theme)?.icon ?? MonitorIcon;
 
   return (
     <DropdownMenu>

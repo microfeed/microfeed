@@ -1,15 +1,28 @@
 <title>{{title}}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light dark" />
 <style>
   :root {
-    --mf-accent: #9a6b4f;
+    --mf-accent: #8e6249;
     --mf-background: #fcfbf7;
     --mf-surface: #f4f1ea;
     --mf-text: #292420;
     --mf-muted: #6f675e;
     --mf-border: #e5dfd3;
-    color-scheme: light;
+    color-scheme: light dark;
     font-family: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, serif;
+  }
+  /* Derived from the light tokens: the accent lightens and the paper darkens
+     so links, chips, series notes, and button text keep AA contrast. */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --mf-accent: #d3a07a;
+      --mf-background: #1a1713;
+      --mf-surface: #231f1a;
+      --mf-text: #f1ece3;
+      --mf-muted: #a9a096;
+      --mf-border: #3a342c;
+    }
   }
   * { box-sizing: border-box; }
   html {

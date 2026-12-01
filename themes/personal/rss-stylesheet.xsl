@@ -7,12 +7,23 @@
         <title><xsl:value-of select="rss/channel/title"/></title>
         <style>
           :root {
-            --mf-accent: #9a6b4f;
+            --mf-accent: #8e6249;
             --mf-background: #fcfbf7;
             --mf-surface: #f4f1ea;
             --mf-text: #292420;
             --mf-muted: #6f675e;
             --mf-border: #e5dfd3;
+            color-scheme: light dark;
+          }
+          @media (prefers-color-scheme: dark) {
+            :root {
+              --mf-accent: #d3a07a;
+              --mf-background: #1a1713;
+              --mf-surface: #231f1a;
+              --mf-text: #f1ece3;
+              --mf-muted: #a9a096;
+              --mf-border: #3a342c;
+            }
           }
           * { box-sizing: border-box; }
           body {

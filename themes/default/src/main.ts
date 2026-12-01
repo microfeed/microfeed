@@ -8,7 +8,7 @@ type ThemePreference = typeof themePreferences[number];
 function parseThemePreference(value: string | null): ThemePreference {
   return themePreferences.includes(value as ThemePreference)
     ? value as ThemePreference
-    : "light";
+    : "system";
 }
 
 function applyTheme(preference: ThemePreference): void {

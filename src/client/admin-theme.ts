@@ -11,7 +11,7 @@ export function currentAdminTheme(): AdminTheme {
   try {
     return parseAdminTheme(window.localStorage.getItem(ADMIN_THEME_STORAGE_KEY));
   } catch {
-    return "light";
+    return parseAdminTheme(null);
   }
 }
 
