@@ -211,6 +211,9 @@ const themeItemExtraSchema = z.object({
   date_published_short: z.string().optional(),
   duration_hhmmss: z.string().optional(),
   guid: z.string().optional(),
+  is_first_image: z.boolean().optional().meta({
+    description: "This is the first item in the rendered list that has an image. Load that image eagerly with high fetch priority and leave every other image lazy.",
+  }),
   is_audio: z.boolean().optional(),
   is_document: z.boolean().optional(),
   is_external_url: z.boolean().optional(),

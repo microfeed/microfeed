@@ -28,6 +28,7 @@
         }
       ],
       "_microfeed": {
+        "is_first_image": true,
         "date_published_short": "Aug 20, 2026",
         "duration_hhmmss": "00:31",
         "is_audio": true,

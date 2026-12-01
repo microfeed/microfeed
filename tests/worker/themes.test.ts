@@ -141,7 +141,7 @@ describe("versioned theme storage", () => {
       id: "bundled-default-v2",
       packageId: "microfeed.default",
       sourceKind: "bundled",
-      version: "1.1.20",
+      version: "1.1.21",
     });
     expect(loaded.content.themeMigrationCompleted).toBe(true);
   });
@@ -379,7 +379,7 @@ describe("versioned theme storage", () => {
     });
     expect(searched.builtInGroups[0]).toMatchObject({
       catalogKey: "default",
-      currentVersion: "1.1.20",
+      currentVersion: "1.1.21",
       packageId: "microfeed.default",
       source: "bundled:default",
     });

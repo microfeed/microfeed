@@ -72,6 +72,15 @@ The render context begins with the public JSON Feed and adds:
 On item pages, use `items.0`. The `item` alias remains available only for
 compatibility with older themes.
 
+Microfeed marks the first item in a rendered list that has an image with
+`_microfeed.is_first_image`. Load that image eagerly with
+`loading="eager" fetchpriority="high"` and keep every later image on
+`loading="lazy"`, so the first meaningful image starts immediately without
+spending a visitor's data on images they never reach. An item's `image` is the
+cover or thumbnail; it is not guaranteed to have known dimensions, so reserve
+space with a CSS `aspect-ratio` box or a capped `max-height` rather than
+inventing `width` and `height` numbers.
+
 Mustache remains logicless: variables, escaped and unescaped values, sections,
 inverted sections, and iteration are supported. Owner-authored rich HTML such
 as item or Page `content_html` is intended for triple-brace rendering. Escape

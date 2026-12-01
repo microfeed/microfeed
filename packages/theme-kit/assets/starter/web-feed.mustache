@@ -3,6 +3,9 @@
   {{#description}}<p>{{description}}</p>{{/description}}
   {{^items}}<p>No posts yet.</p>{{/items}}
   {{#items}}
-    <article><h2><a href="{{_microfeed.web_url}}">{{title}}</a></h2>{{{content_html}}}</article>
+    <article>
+      {{#image}}<a href="{{_microfeed.web_url}}">{{#_microfeed.is_first_image}}<img class="mf-thumb" src="{{image}}" alt="" loading="eager" fetchpriority="high" />{{/_microfeed.is_first_image}}{{^_microfeed.is_first_image}}<img class="mf-thumb" src="{{image}}" alt="" loading="lazy" />{{/_microfeed.is_first_image}}</a>{{/image}}
+      <h2><a href="{{_microfeed.web_url}}">{{title}}</a></h2>{{{content_html}}}
+    </article>
   {{/items}}
 </main>

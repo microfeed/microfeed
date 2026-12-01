@@ -55,7 +55,7 @@
         Watch:
       </div>
       {{#items.0.attachments}}
-      <video controls preload="metadata" class="w-full">
+      <video controls preload="metadata" class="mf-media-frame w-full"{{#items.0.image}} poster="{{items.0.image}}"{{/items.0.image}}>
         <source src="{{url}}" type="{{mime_type}}"/>
         Your browser does not support the video element.
       </video>
@@ -77,7 +77,7 @@
       {{#items.0._microfeed.is_image}}
       {{#items.0.attachments}}
       <a href="{{url}}" target="_blank">
-        <img src="{{url}}" width="80%" loading="lazy" />
+        <img class="mf-item-media" src="{{url}}" alt="{{items.0.title}}" loading="eager" fetchpriority="high" />
       </a>
       {{/items.0.attachments}}
       {{/items.0._microfeed.is_image}}
@@ -109,7 +109,12 @@
       {{#items.0.image}}
       <div class="mb-4">
         <a href="{{items.0.image}}" target="_blank">
-          <img src={{items.0.image}} width="250" height="250" loading="lazy"/>
+          {{#items.0._microfeed.is_image}}
+          <img class="mf-item-cover" src="{{items.0.image}}" alt="{{items.0.title}}" loading="lazy"/>
+          {{/items.0._microfeed.is_image}}
+          {{^items.0._microfeed.is_image}}
+          <img class="mf-item-cover" src="{{items.0.image}}" alt="{{items.0.title}}" loading="eager" fetchpriority="high"/>
+          {{/items.0._microfeed.is_image}}
         </a>
       </div>
       {{/items.0.image}}

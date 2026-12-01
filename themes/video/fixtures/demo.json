@@ -18,7 +18,7 @@
       "date_published": "2026-08-20T18:00:00Z",
       "authors": [{"name": "Inez Park"}],
       "attachments": [{"url":"https://upload.wikimedia.org/wikipedia/commons/d/de/RunningWater.webm","mime_type":"video/webm","size_in_bytes":1915000,"duration_in_seconds":3}],
-      "_microfeed": {"date_published_short":"Aug 20, 2026","duration_hhmmss":"00:03","is_video":true,"json_url":"https://example.test/json/items/night-water/","rss_url":"https://example.test/rss/items/night-water/","status":"published","web_url":"https://example.test/i/night-water/"}
+      "_microfeed": {"is_first_image": true,"date_published_short":"Aug 20, 2026","duration_hhmmss":"00:03","is_video":true,"json_url":"https://example.test/json/items/night-water/","rss_url":"https://example.test/rss/items/night-water/","status":"published","web_url":"https://example.test/i/night-water/"}
     },
     {
       "id": "city-blue-hour",

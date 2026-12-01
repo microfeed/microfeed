@@ -4,7 +4,7 @@
   <article>
     {{#image}}
     <div class="mf-item-cover">
-      <img src="{{.}}" alt="{{title}}" />
+      <img src="{{.}}" alt="{{title}}" loading="eager" fetchpriority="high" />
     </div>
     {{/image}}
     <h1 class="mf-item-title">{{title}}</h1>
@@ -44,7 +44,7 @@
     {{#_microfeed.is_video}}
     <div class="mf-player">
       {{#attachments}}
-      <video controls preload="metadata">
+      <video controls preload="metadata"{{#image}} poster="{{image}}"{{/image}}>
         <source src="{{url}}" type="{{mime_type}}" />
         Your browser does not support the video element.
       </video>
@@ -72,7 +72,12 @@
     <div class="mf-player">
       {{#attachments}}
       <a href="{{url}}" target="_blank">
-        <img src="{{url}}" alt="{{title}}" loading="lazy" />
+        {{#image}}
+        <img class="mf-player-image" src="{{url}}" alt="{{title}}" loading="lazy" />
+        {{/image}}
+        {{^image}}
+        <img class="mf-player-image" src="{{url}}" alt="{{title}}" loading="eager" fetchpriority="high" />
+        {{/image}}
       </a>
       {{/attachments}}
     </div>

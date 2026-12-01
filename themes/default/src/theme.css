@@ -485,6 +485,41 @@ html .mf-public-search::backdrop {
   line-height: 1.6;
 }
 
+.mf-rich-content img {
+  height: auto;
+  max-height: 30em;
+  border-radius: 0.4em;
+  object-fit: contain;
+}
+
+/* Media reserves its box so text does not jump while images and video load. */
+.mf-media-frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.4em;
+  background: var(--mf-surface);
+  object-fit: contain;
+}
+
+.mf-item-media {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  max-height: 26em;
+  border-radius: 0.4em;
+  background: var(--mf-surface);
+  object-fit: contain;
+}
+
+.mf-item-cover {
+  display: block;
+  max-width: 15em;
+  aspect-ratio: 1;
+  border-radius: 0.4em;
+  object-fit: cover;
+}
+
 .mf-rich-content > * {
   margin-block: 0;
 }
@@ -647,8 +682,10 @@ pre code {
 
 .img-lg {
   max-width: 7.5em;
+  aspect-ratio: 1;
   border-radius: 0.8em;
   box-shadow: 0.2em 0.2em 0.2em var(--mf-border);
+  object-fit: cover;
 }
 
 .img-md {
@@ -773,35 +810,6 @@ pre code {
 
 .icon-arrow-right::before {
   content: "→";
-}
-
-@keyframes background-color-palette {
-  0%,
-  100% {
-    background: var(--mf-border);
-  }
-
-  25%,
-  75% {
-    background: color-mix(in srgb, var(--mf-border) 85%, var(--mf-muted));
-  }
-
-  50% {
-    background: var(--mf-muted);
-  }
-}
-
-.loader {
-  width: 100%;
-  height: 20em;
-  background-color: var(--mf-border);
-  animation: background-color-palette 10s infinite alternate;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .loader {
-    animation: none;
-  }
 }
 
 /* RSS keeps the familiar card presentation while sharing this

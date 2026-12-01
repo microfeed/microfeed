@@ -18,6 +18,7 @@
       "image": "https://upload.wikimedia.org/wikipedia/commons/5/54/Architecture_photography.jpg",
       "authors": [{"name": "Nora Bell"}],
       "_microfeed": {
+        "is_first_image": true,
         "date_published_short": "Aug 19, 2026",
         "json_url": "https://example.test/json/items/architecture-of-attention/",
         "rss_url": "https://example.test/rss/items/architecture-of-attention/",

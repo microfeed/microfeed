@@ -18,7 +18,7 @@
       {{#items}}
       <article class="photo-tile{{^image}} photo-tile-text{{/image}}">
         <a href="{{_microfeed.web_url}}" aria-label="View {{title}}">
-          {{#image}}<img src="{{image}}" alt="" loading="lazy" />{{/image}}
+          {{#image}}{{#_microfeed.is_first_image}}<img src="{{image}}" alt="" loading="eager" fetchpriority="high" />{{/_microfeed.is_first_image}}{{^_microfeed.is_first_image}}<img src="{{image}}" alt="" loading="lazy" />{{/_microfeed.is_first_image}}{{/image}}
           {{^image}}<span class="photo-tile-symbol" aria-hidden="true">{{#_microfeed.is_audio}}∿{{/_microfeed.is_audio}}{{#_microfeed.is_video}}▶{{/_microfeed.is_video}}{{#_microfeed.is_document}}↧{{/_microfeed.is_document}}{{#_microfeed.is_external_url}}↗{{/_microfeed.is_external_url}}{{^_microfeed.is_audio}}{{^_microfeed.is_video}}{{^_microfeed.is_document}}{{^_microfeed.is_external_url}}¶{{/_microfeed.is_external_url}}{{/_microfeed.is_document}}{{/_microfeed.is_video}}{{/_microfeed.is_audio}}</span>{{/image}}
           <span class="photo-tile-caption">
             <strong>{{title}}</strong>
