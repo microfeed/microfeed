@@ -144,6 +144,22 @@ a {
 }
 
 /*
+  Bypass link
+ */
+/* The first tab stop in the admin shell. Fixed positioning keeps it out of the
+   layout until keyboard focus reaches it, so revealing it never shifts the
+   dashboard. */
+.admin-skip-link {
+  @apply fixed top-3 left-3 z-[100] rounded-md border bg-background px-3 py-2 text-sm font-semibold text-foreground shadow-md no-underline;
+  transform: translateY(calc(-100% - 1rem));
+}
+
+.admin-skip-link:focus {
+  @apply outline-2 outline-offset-2 outline-ring;
+  transform: none;
+}
+
+/*
   Items table
  */
 /* The region is the container query root as well as the scroll box, so the

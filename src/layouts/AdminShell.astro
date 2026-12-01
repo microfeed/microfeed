@@ -209,6 +209,7 @@ const webhookSidebar: AdminWebhookSidebarData | undefined = webhookNavigation
     <ClientRouter fallback="swap" />
   </head>
   <body class="lg:h-full lg:overflow-hidden">
+    <a class="admin-skip-link" href="#admin-page-content">Skip to main content</a>
     <div class="min-h-svh bg-admin-canvas lg:flex lg:h-svh lg:min-h-0 lg:gap-3 lg:overflow-hidden">
       <aside
         class:list={[
@@ -247,6 +248,7 @@ const webhookSidebar: AdminWebhookSidebarData | undefined = webhookNavigation
         <main
           class="min-h-0 w-full lg:flex-1 lg:overscroll-contain lg:overflow-y-auto"
           id="admin-page-content"
+          tabindex="-1"
         >
           <div class="mx-auto w-full max-w-[90rem] p-4 sm:p-6 xl:p-8">
             <slot />
@@ -272,6 +274,8 @@ const webhookSidebar: AdminWebhookSidebarData | undefined = webhookNavigation
       } from "@/shared/AdminPath";
       import {nativeWebMcpAvailable} from
         "@/client/webmcp/feature-detection";
+      import {createAdminNavigationFocus} from
+        "@/client/AdminNavigationFocus";
 
       type WebMcpAdminModule = typeof import("@/client/webmcp/admin-tools");
 
@@ -318,6 +322,20 @@ const webhookSidebar: AdminWebhookSidebarData | undefined = webhookNavigation
           error,
         ));
       });
+
+      // Announce client-side admin navigations: after a swap lands, focus the
+      // new page heading. First loads, the full login load, and history
+      // traversal are left alone.
+      if (document.documentElement.dataset.adminNavigationFocus !== "ready") {
+        document.documentElement.dataset.adminNavigationFocus = "ready";
+        const adminNavigationFocus = createAdminNavigationFocus();
+        document.addEventListener("astro:before-swap", (event) => {
+          adminNavigationFocus.onBeforeSwap(event.navigationType);
+        });
+        document.addEventListener("astro:page-load", () => {
+          adminNavigationFocus.onPageLoad(document);
+        });
+      }
     </script>
   </body>
 </html>

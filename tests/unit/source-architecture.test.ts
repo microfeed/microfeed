@@ -406,7 +406,7 @@ describe("source architecture", () => {
     );
     expect(topBar).toContain("truncate text-center text-lg");
     expect(topBar.indexOf("<AdminMobileNavigation")).toBeLessThan(
-      topBar.indexOf("lg:hidden\">{pageTitle}"),
+      topBar.search(/lg:hidden[^>]*>\{pageTitle\}/u),
     );
     expect(headerActions).not.toContain("MenuIcon");
     expect(mobileNavigation).toContain('aria-label="Open admin navigation"');
