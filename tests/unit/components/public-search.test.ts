@@ -9,6 +9,7 @@ import {
 function inlineFunction(
   source: string,
   name: string,
+  context: Record<string, unknown> = {},
 ): (...args: unknown[]) => unknown {
   const start = source.indexOf(`function ${name}(`);
   const braceStart = source.indexOf("{", start);
@@ -23,6 +24,7 @@ function inlineFunction(
     return runInNewContext(`(${functionSource})`, {
       URL,
       window: {location: {origin: "https://feed.example.com"}},
+      ...context,
     }) as (...args: unknown[]) => unknown;
   }
   throw new Error(`Unclosed ${name}.`);
@@ -62,19 +64,116 @@ describe("public search modal", () => {
     expect(source).toContain("dialog.showModal()");
   });
 
-  it("locks background scrolling while the modal is open", () => {
+  it("contains scrolling inside the dialog instead of the page behind", () => {
     const source = publicSearchHtml();
 
-    expect(source).toContain("function lockBackgroundScroll(scrollPosition)");
-    expect(source).toContain('document.body.style.position = "fixed"');
+    expect(source).toMatch(/\.mf-public-search\s*\{[\s\S]*?overscroll-behavior: contain;/u);
+    expect(source).toMatch(/\.mf-public-search__panel\s*\{[\s\S]*?overscroll-behavior: contain;/u);
+    expect(source).toMatch(/\.mf-public-search__results\s*\{[\s\S]*?overflow: auto;[\s\S]*?overscroll-behavior: contain;/u);
+    expect(source).toContain("function startScrollContainment()");
+    expect(source).toContain('[\"wheel\", containWheel, {passive: false}]');
+    expect(source).toContain('[\"touchmove\", containTouchMove, {passive: false}]');
     expect(source).toContain(
-      'document.body.style.top = "-" + scrollPosition + "px"',
+      "for (const [type, listener] of scrollContainmentListeners)",
     );
-    expect(source).toContain("lockBackgroundScroll(scrollPosition)");
+    expect(source).toContain("startScrollContainment();");
     expect(source).toContain(
-      'dialog?.addEventListener("close", unlockBackgroundScroll)',
+      'dialog?.addEventListener("close", stopScrollContainment)',
     );
-    expect(source).toContain("window.scrollTo(0, scrollPosition)");
+  });
+
+  it("leaves page and root scroll styles untouched", () => {
+    const source = publicSearchHtml();
+
+    expect(source).not.toContain("document.body.style");
+    expect(source).not.toContain("document.documentElement.style");
+    expect(source).not.toContain("document.body.classList");
+    expect(source).not.toContain("document.documentElement.classList");
+    expect(source).not.toContain("window.scrollTo");
+    expect(source).not.toContain("lockBackgroundScroll");
+  });
+
+  it("lets a gesture move only a region inside the dialog that can scroll", () => {
+    const source = publicSearchHtml();
+    class FakeElement {
+      clientHeight = 0;
+      overflowY = "auto";
+      parentElement: FakeElement | null = null;
+      scrollHeight = 0;
+      scrollTop = 0;
+      contains(candidate: unknown): boolean {
+        let element = candidate as FakeElement | null;
+        while (element) {
+          if (element === this) return true;
+          element = element.parentElement;
+        }
+        return false;
+      }
+    }
+    const scrollContainerFor = inlineFunction(source, "scrollContainerFor", {
+      Element: FakeElement,
+      getComputedStyle: (element: FakeElement) => ({
+        overflowY: element.overflowY,
+      }),
+    }) as (
+      target: unknown,
+      deltaY: number,
+      boundary: unknown,
+    ) => FakeElement | null;
+    const boundary = new FakeElement();
+    const results = new FakeElement();
+    Object.assign(results, {
+      clientHeight: 200,
+      parentElement: boundary,
+      scrollHeight: 600,
+      scrollTop: 100,
+    });
+    const result = new FakeElement();
+    result.parentElement = results;
+    const header = new FakeElement();
+    header.parentElement = boundary;
+    const hidden = new FakeElement();
+    Object.assign(hidden, {
+      clientHeight: 200,
+      overflowY: "hidden",
+      parentElement: boundary,
+      scrollHeight: 600,
+    });
+    const hiddenChild = new FakeElement();
+    hiddenChild.parentElement = hidden;
+    const page = new FakeElement();
+    Object.assign(page, {clientHeight: 800, scrollHeight: 5000});
+
+    expect(scrollContainerFor(result, 120, boundary)).toBe(results);
+    expect(scrollContainerFor(result, -120, boundary)).toBe(results);
+    expect(scrollContainerFor(header, 120, boundary)).toBe(null);
+    expect(scrollContainerFor(hiddenChild, 120, boundary)).toBe(null);
+    expect(scrollContainerFor(page, 120, boundary)).toBe(null);
+
+    results.scrollTop = 0;
+    expect(scrollContainerFor(result, -120, boundary)).toBe(null);
+    expect(scrollContainerFor(result, 120, boundary)).toBe(results);
+
+    results.scrollTop = 400;
+    expect(scrollContainerFor(result, 120, boundary)).toBe(null);
+    expect(scrollContainerFor(result, -120, boundary)).toBe(results);
+  });
+
+  it("dismisses from the backdrop but keeps a press that starts inside", () => {
+    const source = publicSearchHtml();
+
+    expect(source).toContain('closedby="any"');
+    expect(source).toContain('"closedBy" in HTMLDialogElement.prototype');
+    expect(source).toContain(
+      'addEventListener("pointerdown", (event) => {',
+    );
+    expect(source).toContain(
+      "pressStartedOnBackdrop = event.target === dialog",
+    );
+    expect(source).toContain(
+      "pressStartedOnBackdrop && event.target === dialog",
+    );
+    expect(source).toContain('addEventListener("pointercancel"');
   });
 
   it("opens from focused, pointer, and keyboard-activated search fields", () => {

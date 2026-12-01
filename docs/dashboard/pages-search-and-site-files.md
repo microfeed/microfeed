@@ -71,8 +71,11 @@ Word searches in other scripts keep their existing prefix and title-typo
 matching. Search waits until Chinese or Japanese input composition finishes.
 
 microfeed supplies the search dialog, keyboard behavior, request cancellation,
-and safe result rendering. The active theme supplies a button that opens the
-dialog and the surrounding Search page layout. Theme authors can follow the
+and safe result rendering. Scrolling stays inside the dialog, so the page behind
+it does not move and closing returns the visitor to the same place. Escape, the
+close button, and a press outside the dialog dismiss it. The active theme
+supplies a button that opens the dialog and the surrounding Search page layout.
+Theme authors can follow the
 [theme contract and rendering guide](/themes/contract/#connect-public-search)
 for the stable hooks and render context.
 
