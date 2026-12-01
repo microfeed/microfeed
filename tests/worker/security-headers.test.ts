@@ -4,10 +4,44 @@ import {beforeEach, describe, expect, it} from "vitest";
 
 import {onRequest} from "@/middleware";
 import {updateApiAccessSettings} from "@/server/api/api-keys";
-import {securityHeaders} from "@/shared/SecurityHeaders";
 
 const ORIGIN = "https://feed.example.com";
 const middleware = onRequest as MiddlewareHandler;
+
+/**
+ * The fixed baseline contract, written out instead of imported from
+ * `@/shared/SecurityHeaders`. The middleware and the shared module could
+ * otherwise drop the same header together and leave these tests green.
+ */
+const CONTENT_POLICY =
+  "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss:; frame-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'";
+const CONTENT_POLICY_DEVELOPMENT =
+  "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https: 'unsafe-eval'; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss: ws:; frame-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'";
+const CONTENT_POLICY_REPORT_ONLY =
+  "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; worker-src 'self' blob:; manifest-src 'self'";
+const CONTENT_POLICY_REPORT_ONLY_DEVELOPMENT =
+  "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws:; frame-src 'self'; worker-src 'self' blob:; manifest-src 'self'";
+
+const PERMISSIONS_POLICY =
+  "accelerometer=(), autoplay=(self), camera=(), clipboard-write=(self), display-capture=(), encrypted-media=(self), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), publickey-credentials-create=(self), publickey-credentials-get=(self), screen-wake-lock=(), serial=(), usb=(), xr-spatial-tracking=()";
+
+function expectedHeaders(): Record<string, string> {
+  // Astro's dev and test pipeline sets `import.meta.env.DEV`; production
+  // builds set it false. Both answers are pinned here.
+  const development = import.meta.env.DEV;
+  return {
+    "Content-Security-Policy": development
+      ? CONTENT_POLICY_DEVELOPMENT
+      : CONTENT_POLICY,
+    "Content-Security-Policy-Report-Only": development
+      ? CONTENT_POLICY_REPORT_ONLY_DEVELOPMENT
+      : CONTENT_POLICY_REPORT_ONLY,
+    "Permissions-Policy": PERMISSIONS_POLICY,
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+  };
+}
 
 function context(pathname: string, init?: RequestInit): APIContext {
   const request = new Request(`${ORIGIN}${pathname}`, init);
@@ -33,16 +67,9 @@ async function respondThroughMiddleware(
 }
 
 function expectBaselineHeaders(response: Response): void {
-  // Match the exact set the middleware builds for this environment, so a
-  // dropped or inverted `development` signal fails here as well as in the
-  // policy unit tests.
-  for (const [name, value] of securityHeaders({
-    development: import.meta.env.DEV,
-  })) {
+  for (const [name, value] of Object.entries(expectedHeaders())) {
     expect(response.headers.get(name)).toBe(value);
   }
-  expect(response.headers.get("content-security-policy"))
-    .toContain("object-src 'none'");
 }
 
 beforeEach(async () => {
@@ -94,7 +121,10 @@ describe("middleware security headers", () => {
     expectBaselineHeaders(response);
   });
 
-  it("adds the baseline set to a static file response", async () => {
+  it("adds the baseline set to a Worker-served media response", async () => {
+    // Cloudflare serves build-time static assets without the Worker; the
+    // `_headers` file covers those, and the unit test pins its contents. R2
+    // media still travels through the Worker, so it is asserted here.
     const response = await respondThroughMiddleware(
       "/media/episode.mp3",
       new Response("audio", {

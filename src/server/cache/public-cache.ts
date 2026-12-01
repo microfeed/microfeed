@@ -8,6 +8,7 @@ import {
   ITEM_ORDERS,
   ITEM_SORTS,
 } from "@/shared/ItemPagination";
+import {replaceResponseHeaders} from "@/shared/ResponseHeaders";
 import {getIdFromSlug} from "@/shared/StringUtils";
 import type {FeedContent, ImageMetadataTarget} from "@/types";
 
@@ -215,18 +216,6 @@ function isPublicCacheableResponse(
     validPaginationQuery(url);
 }
 
-function responseWithCacheHeaders(
-  response: Response,
-  headers: Headers,
-): Response {
-  if (response.status === 101) return response;
-  return new Response(response.body, {
-    headers,
-    status: response.status,
-    statusText: response.statusText,
-  });
-}
-
 export function applyWorkerCachePolicy(
   request: Request,
   response: Response,
@@ -245,7 +234,7 @@ export function applyWorkerCachePolicy(
     if (!publicAsset) {
       headers.set("Cache-Control", PRIVATE_CACHE_CONTROL);
     }
-    return responseWithCacheHeaders(response, headers);
+    return replaceResponseHeaders(response, headers);
   }
 
   headers.set("Cache-Control", PUBLIC_CACHE_BROWSER_CONTROL);
@@ -254,7 +243,7 @@ export function applyWorkerCachePolicy(
     "Cache-Tag",
     publicCacheTagsForPath(new URL(request.url).pathname).join(","),
   );
-  return responseWithCacheHeaders(response, headers);
+  return replaceResponseHeaders(response, headers);
 }
 
 export function publicCacheTagsForFeedUpdate(

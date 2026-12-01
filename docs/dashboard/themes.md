@@ -42,11 +42,18 @@ keys, Cloudflare tokens, dashboard credentials, private setup links, or other
 secrets. Remove a snippet if it interferes with navigation, readability, feed
 metadata, or the active theme.
 
-Every page sends a content security policy. Inline scripts and styles work as
-before, and external scripts, styles, images, media, and fonts load when they
-use `https://`. Pages cannot embed plugin content such as `object` or `embed`,
-point the document base at another site, or submit a form to another site, so a
-third-party widget that posts a form to its own endpoint needs a link instead.
+Every page sends the same baseline security headers. Inline scripts and styles
+work as before, and external scripts, styles, images, media, and fonts load
+when they use `https://`. Pages cannot embed plugin content such as `object` or
+`embed`, change the document base at all, submit a form to another site, or be
+framed by another site, so a third-party widget that posts a form to its own
+endpoint needs a link instead. The browser also receives a stricter
+report-only policy: it blocks nothing, but reports in the developer console
+which third-party sources a tighter policy would break, and it needs no
+reporting endpoint. `Permissions-Policy` and `Referrer-Policy` limit device
+access and cross-site referrer detail, and static assets served directly by
+Cloudflare carry the same set. HTTPS enforcement is not set by microfeed; add
+a Cloudflare zone rule or HSTS setting when you want it.
 
 ## Manage versioned themes
 

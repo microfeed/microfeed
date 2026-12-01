@@ -655,7 +655,10 @@ describe("versioned theme storage", () => {
       "object-src 'none'",
     );
     expect(preview.headers.get("content-security-policy")).toContain(
-      "base-uri 'self'",
+      "base-uri 'none'",
+    );
+    expect(preview.headers.get("content-security-policy")).toContain(
+      "frame-ancestors 'self'",
     );
     expect(preview.headers.get("content-security-policy")).toContain(
       "form-action 'self'",
