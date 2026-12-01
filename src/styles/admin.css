@@ -567,17 +567,42 @@ a {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  ::before,
-  ::after {
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-  }
-
   .theme-preview-button {
     animation: none !important;
+  }
+
+  .animate-spin,
+  .animate-pulse {
+    animation: none !important;
+  }
+
+  /*
+   * Keep colour, background, and opacity feedback so hover and focus still
+   * read, while dropping the moving parts of a transition: hover lifts,
+   * sliding toggles, and panels that travel into place.
+   */
+  .transition,
+  .transition-all,
+  .transition-transform {
+    transition-property:
+      color, background-color, border-color, outline-color,
+      text-decoration-color, fill, stroke, opacity, box-shadow;
+  }
+
+  /*
+   * Base UI popups and dialogs keep their fade but lose the zoom and slide
+   * travel that tw-animate-css builds from these variables.
+   */
+  [data-open],
+  [data-closed] {
+    --tw-enter-rotate: 0deg;
+    --tw-enter-scale: 1;
+    --tw-enter-translate-x: 0;
+    --tw-enter-translate-y: 0;
+    --tw-exit-rotate: 0deg;
+    --tw-exit-scale: 1;
+    --tw-exit-translate-x: 0;
+    --tw-exit-translate-y: 0;
   }
 }
 
