@@ -10,15 +10,17 @@
  * documented product feature, and the media themes can embed. It is deliberately
  * not an injected-script defence: `'unsafe-inline'` and operator-chosen `https:`
  * scripts must keep working. Its value is constraining framing, sniffing,
- * referrer leakage, and capability use, and blocking object embedding, `<base>`
- * rewriting (including to another origin), and cross-origin form posts. A
- * stricter policy is sent report-only so an operator can see, in the browser
- * console, which third-party sources a tighter policy would break, without a
- * reporting endpoint or a nonce that would break the shared code editor.
+ * referrer leakage, and capability use, and blocking object embedding, every
+ * `<base>` rewrite, and cross-origin form posts. A stricter policy is sent
+ * report-only so an operator can see, in the browser console, which third-party
+ * sources a tighter policy would break, without a reporting endpoint or a nonce
+ * that would break the shared code editor.
  *
  * HSTS is not emitted here: it belongs to the Cloudflare zone, where an operator
  * can add it without locking local or IP-based deployments to HTTPS.
  */
+
+import {replaceResponseHeaders} from "./ResponseHeaders";
 
 export interface SecurityHeaderOptions {
   /**
@@ -54,6 +56,46 @@ const PERMISSIONS_POLICY = [
 const REFERRER_POLICY = "strict-origin-when-cross-origin";
 
 /**
+ * Build one content policy. `thirdParty` adds the operator-chosen `https:` and
+ * `wss:` sources the enforced policy allows; omitting it produces the stricter
+ * report-only policy from the same directive list.
+ */
+function contentPolicy(
+  thirdParty: boolean,
+  options: SecurityHeaderOptions,
+): string {
+  const development = options.development === true;
+  return [
+    "default-src 'self'",
+    "base-uri 'none'",
+    "object-src 'none'",
+    "frame-ancestors 'self'",
+    "form-action 'self'",
+    [
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+      thirdParty ? "https:" : "",
+      development ? "'unsafe-eval'" : "",
+    ].filter(Boolean).join(" "),
+    ["style-src 'self' 'unsafe-inline'", thirdParty ? "https:" : ""]
+      .filter(Boolean).join(" "),
+    ["img-src 'self' data: blob:", thirdParty ? "https:" : ""]
+      .filter(Boolean).join(" "),
+    ["media-src 'self' data: blob:", thirdParty ? "https:" : ""]
+      .filter(Boolean).join(" "),
+    ["font-src 'self' data:", thirdParty ? "https:" : ""]
+      .filter(Boolean).join(" "),
+    [
+      "connect-src 'self'",
+      thirdParty ? "https: wss:" : "",
+      development ? "ws:" : "",
+    ].filter(Boolean).join(" "),
+    ["frame-src 'self'", thirdParty ? "https:" : ""].filter(Boolean).join(" "),
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+  ].join("; ");
+}
+
+/**
  * The enforced policy. `https:` sources cover operator-chosen analytics,
  * embeds, fonts, and media, including an R2 bucket served from its own domain;
  * `wss:` covers realtime widgets. `'wasm-unsafe-eval'` keeps the AVIF encoder
@@ -63,25 +105,7 @@ const REFERRER_POLICY = "strict-origin-when-cross-origin";
 export function contentSecurityPolicy(
   options: SecurityHeaderOptions = {},
 ): string {
-  const development = options.development === true;
-  return [
-    "default-src 'self'",
-    "base-uri 'self'",
-    "object-src 'none'",
-    "frame-ancestors 'self'",
-    "form-action 'self'",
-    `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https:${
-      development ? " 'unsafe-eval'" : ""
-    }`,
-    "style-src 'self' 'unsafe-inline' https:",
-    "img-src 'self' data: blob: https:",
-    "media-src 'self' data: blob: https:",
-    "font-src 'self' data: https:",
-    `connect-src 'self' https: wss:${development ? " ws:" : ""}`,
-    "frame-src 'self' https:",
-    "worker-src 'self' blob:",
-    "manifest-src 'self'",
-  ].join("; ");
+  return contentPolicy(true, options);
 }
 
 /**
@@ -92,25 +116,7 @@ export function contentSecurityPolicy(
 export function contentSecurityPolicyReportOnly(
   options: SecurityHeaderOptions = {},
 ): string {
-  const development = options.development === true;
-  return [
-    "default-src 'self'",
-    "base-uri 'self'",
-    "object-src 'none'",
-    "frame-ancestors 'self'",
-    "form-action 'self'",
-    `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${
-      development ? " 'unsafe-eval'" : ""
-    }`,
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    "media-src 'self' data: blob:",
-    "font-src 'self' data:",
-    `connect-src 'self'${development ? " ws:" : ""}`,
-    "frame-src 'self'",
-    "worker-src 'self' blob:",
-    "manifest-src 'self'",
-  ].join("; ");
+  return contentPolicy(false, options);
 }
 
 /**
@@ -134,11 +140,11 @@ export function securityHeaders(
 }
 
 /**
- * Apply the baseline set without overriding a policy a route already owns.
- * The sandboxed theme preview sets its own content policy and `no-referrer`,
- * and the password-setup page sets `no-referrer`; a route that sets a header
- * keeps its value. That is a trust assumption for first-party routes, not a
- * strength comparison.
+ * Apply the baseline set. A route that sets its own enforced content policy
+ * keeps it, because the sandboxed theme preview owns a policy narrower than the
+ * baseline; that is a trust assumption for first-party routes, not a strength
+ * comparison. The report-only policy is informational, so it is still added:
+ * a route that owns an enforced policy has not answered the stricter one.
  */
 export function applySecurityHeaders(
   response: Response,
@@ -146,21 +152,13 @@ export function applySecurityHeaders(
 ): Response {
   if (response.status === 101) return response;
   const headers = new Headers(response.headers);
-  const routeOwnsContentPolicy = headers.has("content-security-policy");
+  const routeOwnsEnforcedPolicy = headers.has("content-security-policy");
   for (const [name, value] of securityHeaders(options)) {
-    if (
-      routeOwnsContentPolicy &&
-      name.toLowerCase().startsWith("content-security-policy")
-    ) {
-      continue;
-    }
+    const enforcedPolicy = name === "Content-Security-Policy";
+    if (enforcedPolicy && routeOwnsEnforcedPolicy) continue;
     if (!headers.has(name)) headers.set(name, value);
   }
-  return new Response(response.body, {
-    headers,
-    status: response.status,
-    statusText: response.statusText,
-  });
+  return replaceResponseHeaders(response, headers);
 }
 
 /**

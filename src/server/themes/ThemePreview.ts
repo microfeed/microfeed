@@ -55,9 +55,10 @@ function previewHeaders(
     "content-security-policy": [
       "sandbox allow-scripts",
       // The preview document is untrusted theme code, so it needs the same
-      // framing, object, base, and form constraints as a published page.
-      "base-uri 'self'",
+      // base, object, framing, and form constraints as a published page.
+      "base-uri 'none'",
       "object-src 'none'",
+      "frame-ancestors 'self'",
       "form-action 'self'",
       `default-src ${requestOrigin} https: data: blob:`,
       `img-src ${requestOrigin} https: data: blob:`,

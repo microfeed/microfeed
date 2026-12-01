@@ -5,7 +5,10 @@ import {defineConfig, sessionDrivers} from "astro/config";
 import {readFile, writeFile} from "node:fs/promises";
 import type {Connect, Plugin} from "vite";
 
-import {mergeStaticAssetHeadersFile} from "./src/shared/SecurityHeaders";
+import {
+  mergeStaticAssetHeadersFile,
+  STATIC_ASSET_HEADERS_MARKER,
+} from "./src/shared/SecurityHeaders";
 
 const THEME_PREVIEW_ASSET_DESTINATIONS = new Set([
   "audio",
@@ -67,22 +70,44 @@ function allowSandboxedThemePreviewAssets(): Plugin {
 function applyStaticAssetSecurityHeaders(): AstroIntegration {
   return {
     hooks: {
-      async "astro:build:done"({dir}) {
+      async "astro:build:done"({dir, logger}) {
         // Static assets are served by Cloudflare without running the Worker,
         // so the middleware's policy reaches them through `_headers`. The
         // Cloudflare adapter writes its own rules first; append the baseline
         // set from the single shared source.
         const headersFile = new URL("./_headers", dir);
-        const existing = await readFile(headersFile, "utf-8")
-          .catch(() => "");
-        await writeFile(
-          headersFile,
-          mergeStaticAssetHeadersFile(existing),
-        );
+        const existing = await readStaticHeadersFile(headersFile);
+        const merged = mergeStaticAssetHeadersFile(existing);
+        await writeFile(headersFile, merged);
+        // Read back instead of trusting the write: a missing or truncated
+        // file ships static assets with no policy and no visible failure.
+        const written = await readFile(headersFile, "utf-8");
+        if (!written.includes(STATIC_ASSET_HEADERS_MARKER) ||
+          !written.includes("Content-Security-Policy:") ||
+          written !== merged) {
+          throw new Error(
+            "Static asset security headers were not written to `_headers`.",
+          );
+        }
+        logger.info("Appended baseline security headers to _headers.");
       },
     },
     name: "microfeed-static-asset-security-headers",
   };
+}
+
+/**
+ * Read the adapter's `_headers` rules, treating only an absent file as empty.
+ * Any other read failure would otherwise be replaced by a fresh file, silently
+ * dropping the adapter's immutable cache rule for fingerprinted assets.
+ */
+async function readStaticHeadersFile(headersFile: URL): Promise<string> {
+  try {
+    return await readFile(headersFile, "utf-8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
+    throw error;
+  }
 }
 
 function optimizeWorkerDependencies(): Plugin {

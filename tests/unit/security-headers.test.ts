@@ -9,6 +9,29 @@ import {
   staticAssetHeadersFileContent,
 } from "@/shared/SecurityHeaders";
 
+/**
+ * The fixed contract, written out rather than derived from the module under
+ * test: dropping or weakening a directive must fail here even though the
+ * implementation generates both the response headers and the `_headers` file.
+ */
+const PRODUCTION_HEADERS: Record<string, string> = {
+  "Content-Security-Policy":
+    "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss:; frame-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'",
+  "Content-Security-Policy-Report-Only":
+    "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; worker-src 'self' blob:; manifest-src 'self'",
+  "Permissions-Policy":
+    "accelerometer=(), autoplay=(self), camera=(), clipboard-write=(self), display-capture=(), encrypted-media=(self), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), publickey-credentials-create=(self), publickey-credentials-get=(self), screen-wake-lock=(), serial=(), usb=(), xr-spatial-tracking=()",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "SAMEORIGIN",
+};
+
+const DEVELOPMENT_CONTENT_POLICY =
+  "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https: 'unsafe-eval'; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss: ws:; frame-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'";
+
+const DEVELOPMENT_CONTENT_POLICY_REPORT_ONLY =
+  "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws:; frame-src 'self'; worker-src 'self' blob:; manifest-src 'self'";
+
 function directives(policy: string): Map<string, string> {
   return new Map(
     policy.split(";").map((directive) => {
@@ -19,70 +42,59 @@ function directives(policy: string): Map<string, string> {
 }
 
 describe("baseline security headers", () => {
-  it("sends one fixed header set with conventional casing", () => {
-    expect(securityHeaders().map(([name]) => name)).toEqual([
-      "Content-Security-Policy",
-      "Content-Security-Policy-Report-Only",
-      "Permissions-Policy",
-      "Referrer-Policy",
-      "X-Content-Type-Options",
-      "X-Frame-Options",
-    ]);
-    expect(Object.fromEntries(securityHeaders())).toMatchObject({
-      "Permissions-Policy": expect.stringContaining("camera=()"),
-      "Referrer-Policy": "strict-origin-when-cross-origin",
-      "X-Content-Type-Options": "nosniff",
-      "X-Frame-Options": "SAMEORIGIN",
-    });
+  it("sends exactly the fixed production header set", () => {
+    expect(Object.fromEntries(securityHeaders())).toEqual(PRODUCTION_HEADERS);
   });
 
-  it("allows first-party and operator code while blocking dangerous sinks", () => {
+  it("adds development-only sources without widening production", () => {
+    expect(contentSecurityPolicy({development: true}))
+      .toBe(DEVELOPMENT_CONTENT_POLICY);
+    expect(contentSecurityPolicyReportOnly({development: true}))
+      .toBe(DEVELOPMENT_CONTENT_POLICY_REPORT_ONLY);
+  });
+
+  it("enforces framing, sniffing, referrer, and capability limits", () => {
     const policy = directives(contentSecurityPolicy());
 
-    expect(policy.get("default-src")).toBe("'self'");
-    expect(policy.get("script-src")).toContain("'self'");
-    expect(policy.get("script-src")).toContain("'unsafe-inline'");
-    expect(policy.get("script-src")).toContain("https:");
-    expect(policy.get("script-src")).toContain("'wasm-unsafe-eval'");
-    expect(policy.get("style-src")).toContain("'unsafe-inline'");
-    expect(policy.get("img-src")).toContain("https:");
-    expect(policy.get("media-src")).toContain("https:");
-    expect(policy.get("connect-src")).toContain("wss:");
-    expect(policy.get("object-src")).toBe("'none'");
-    expect(policy.get("base-uri")).toBe("'self'");
-    expect(policy.get("form-action")).toBe("'self'");
     expect(policy.get("frame-ancestors")).toBe("'self'");
-  });
-
-  it("keeps development-only tooling out of the production policy", () => {
-    const production = directives(contentSecurityPolicy());
-    const development = directives(contentSecurityPolicy({
-      development: true,
-    }));
-
-    expect(production.get("script-src")).not.toContain("'unsafe-eval'");
-    expect(production.get("connect-src")).not.toContain("ws:");
-    expect(development.get("script-src")).toContain("'unsafe-eval'");
-    expect(development.get("connect-src")).toContain("ws:");
+    expect(policy.get("object-src")).toBe("'none'");
+    expect(policy.get("base-uri")).toBe("'none'");
+    expect(policy.get("form-action")).toBe("'self'");
+    expect(securityHeaders()).toContainEqual([
+      "X-Content-Type-Options",
+      "nosniff",
+    ]);
+    expect(securityHeaders()).toContainEqual([
+      "Referrer-Policy",
+      "strict-origin-when-cross-origin",
+    ]);
+    expect(securityHeaders()).toContainEqual([
+      "Permissions-Policy",
+      expect.stringContaining("camera=()"),
+    ]);
   });
 
   it("reports a stricter policy that narrows content to first-party sources", () => {
     const enforced = directives(contentSecurityPolicy());
     const reportOnly = directives(contentSecurityPolicyReportOnly());
 
-    expect(reportOnly.get("default-src")).toBe(enforced.get("default-src"));
-    expect(reportOnly.get("object-src")).toBe("'none'");
-    expect(reportOnly.get("base-uri")).toBe("'self'");
-    expect(reportOnly.get("form-action")).toBe("'self'");
+    for (const directive of [
+      "default-src",
+      "base-uri",
+      "object-src",
+      "frame-ancestors",
+      "form-action",
+      "worker-src",
+      "manifest-src",
+    ]) {
+      expect(reportOnly.get(directive)).toBe(enforced.get(directive));
+    }
     expect(reportOnly.get("script-src")).not.toContain("https:");
-    expect(reportOnly.get("script-src")).toContain("'wasm-unsafe-eval'");
+    expect(reportOnly.get("style-src")).not.toContain("https:");
     expect(reportOnly.get("img-src")).not.toContain("https:");
-    expect(reportOnly.get("img-src")).toContain("blob:");
-    expect(reportOnly.get("media-src")).toContain("blob:");
     expect(reportOnly.get("connect-src")).not.toContain("https:");
     expect(reportOnly.get("connect-src")).not.toContain("wss:");
     expect(reportOnly.get("frame-src")).not.toContain("https:");
-    expect(reportOnly.get("worker-src")).toContain("blob:");
   });
 });
 
@@ -94,7 +106,7 @@ describe("applySecurityHeaders", () => {
 
     expect(response.status).toBe(404);
     expect(await response.text()).toBe("missing");
-    for (const [name, value] of securityHeaders()) {
+    for (const [name, value] of Object.entries(PRODUCTION_HEADERS)) {
       expect(response.headers.get(name)).toBe(value);
     }
   });
@@ -110,10 +122,12 @@ describe("applySecurityHeaders", () => {
       expect(response.headers.get("x-content-type-options")).toBe("nosniff");
       expect(response.headers.get("content-security-policy"))
         .toContain("default-src 'self'");
+      expect(response.headers.get("content-security-policy-report-only"))
+        .toContain("default-src 'self'");
     }
   });
 
-  it("leaves a route-owned content policy and referrer policy untouched", () => {
+  it("leaves a route-owned enforced policy and referrer policy untouched", () => {
     const previewPolicy = "sandbox allow-scripts; default-src 'self'";
     const response = applySecurityHeaders(new Response("preview", {
       headers: {
@@ -125,8 +139,9 @@ describe("applySecurityHeaders", () => {
     expect(response.headers.get("content-security-policy")).toBe(
       previewPolicy,
     );
-    expect(response.headers.has("content-security-policy-report-only"))
-      .toBe(false);
+    expect(response.headers.get("content-security-policy-report-only")).toBe(
+      PRODUCTION_HEADERS["Content-Security-Policy-Report-Only"],
+    );
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
     expect(response.headers.get("x-frame-options")).toBe("SAMEORIGIN");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
@@ -143,14 +158,19 @@ describe("applySecurityHeaders", () => {
 });
 
 describe("static asset header rules", () => {
-  it("writes the same baseline set for static assets", () => {
+  it("writes the fixed header set for static assets", () => {
     const content = staticAssetHeadersFileContent();
     const lines = content.trim().split("\n");
 
-    expect(lines).toContain("/*");
-    for (const [name, value] of securityHeaders()) {
+    expect(lines.slice(0, 3)).toEqual([
+      "# Baseline security headers for static assets.",
+      "# Generated from src/shared/SecurityHeaders.ts during the build.",
+      "/*",
+    ]);
+    for (const [name, value] of Object.entries(PRODUCTION_HEADERS)) {
       expect(lines).toContain(`  ${name}: ${value}`);
     }
+    expect(lines).toHaveLength(3 + Object.keys(PRODUCTION_HEADERS).length);
     expect(content.endsWith("\n")).toBe(true);
   });
 
@@ -160,7 +180,7 @@ describe("static asset header rules", () => {
     const twice = mergeStaticAssetHeadersFile(once);
 
     expect(once.startsWith(adapterRules)).toBe(true);
-    expect(once).toContain("Content-Security-Policy:");
+    expect(once).toBe(`${adapterRules}${staticAssetHeadersFileContent()}`);
     expect(twice).toBe(once);
     expect(twice.match(/Content-Security-Policy:/gu)).toHaveLength(1);
   });

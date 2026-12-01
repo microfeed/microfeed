@@ -473,7 +473,7 @@ async function preview(args: Arguments): Promise<void> {
     const view = url.searchParams.get("view") ?? "feed";
     const {context} = contexts(selectedFixture, theme.manifest);
     response.setHeader("cache-control", "no-store");
-    response.setHeader("content-security-policy", "sandbox allow-scripts; default-src 'self' https: data: blob:; img-src 'self' https: data: blob:; font-src 'self' https: data:; script-src 'self' https: 'unsafe-inline' 'unsafe-eval'; style-src 'self' https: data: 'unsafe-inline'; connect-src https:");
+    response.setHeader("content-security-policy", "sandbox allow-scripts; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; default-src 'self' https: data: blob:; img-src 'self' https: data: blob:; font-src 'self' https: data:; script-src 'self' https: 'unsafe-inline' 'unsafe-eval'; style-src 'self' https: data: 'unsafe-inline'; connect-src https:");
     response.setHeader("content-type", "text/html; charset=utf-8");
     if (view === "rss") {
       response.end(themeRssPreviewDocument(
