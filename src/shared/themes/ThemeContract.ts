@@ -343,6 +343,30 @@ export const themeContextSchema = z.object({
   _microfeed: themeFeedExtraSchema.optional(),
   _theme: themeRuntimeMetadataSchema,
   authors: z.array(identitySchema.pick({name: true, url: true}).loose()).optional(),
+  contact_email: z.string().optional().meta({
+    description: "The email address from a rejected public contact form, so the Page can repopulate the field. Empty on a fresh form and on every other slot.",
+  }),
+  contact_email_error: z.string().optional().meta({
+    description: "Why the email address from a rejected public contact form is invalid. Empty when the field is acceptable.",
+  }),
+  contact_error: z.string().optional().meta({
+    description: "Summary shown on a rejected public contact form. Empty unless the Page is rendering a failed submission.",
+  }),
+  contact_message: z.string().optional().meta({
+    description: "The message text from a rejected public contact form, so the Page can repopulate the field. Empty on a fresh form and on every other slot.",
+  }),
+  contact_message_error: z.string().optional().meta({
+    description: "Why the message from a rejected public contact form is invalid. Empty when the field is acceptable.",
+  }),
+  contact_name: z.string().optional().meta({
+    description: "The name from a rejected public contact form, so the Page can repopulate the field. Empty on a fresh form and on every other slot.",
+  }),
+  contact_name_error: z.string().optional().meta({
+    description: "Why the name from a rejected public contact form is invalid. Empty when the field is acceptable.",
+  }),
+  contact_sent: z.boolean().optional().meta({
+    description: "True when the contact Page is showing the success message after a stored submission.",
+  }),
   current_year: z.number().int(),
   description: z.string().optional(),
   expired: z.boolean().optional(),
@@ -352,6 +376,9 @@ export const themeContextSchema = z.object({
   icon: z.string().optional(),
   item: themeItemSchema.optional(),
   items: z.array(themeItemSchema),
+  is_contact_page: z.boolean().optional().meta({
+    description: "True when the current Page is the standalone Contact Page, so the theme can render the contact form. False on every other slot.",
+  }),
   navigation_pages: z.array(themeNavigationPageSchema).optional().meta({
     description: "Ordered website navigation entries available to every public HTML theme slot. This array contains only Published Pages whose Show in navigation setting is enabled, in the order chosen in Admin. Draft and Unlisted Pages and the special 404 Page never appear. Navigation is website-only and does not add Pages to RSS or JSON Feed.",
   }),

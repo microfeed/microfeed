@@ -39,9 +39,13 @@ when relevant. Items expose `categories` (array of `{id, name, slug}`) and
 features. On item pages, use `items.0`; the old `item` alias is deprecated.
 
 The contact form renders on a Page whose slug is `contact` (the platform sets
-`is_contact_page`). It POSTs `name`, `email`, and `message` to
-`/contact/submit/`; the platform redirects back with `?sent=1` on success and
-`?error=1` on validation failure.
+`is_contact_page`). It POSTs `name`, `email`, and `message` back to `/contact/`.
+A stored submission redirects with `?sent=1`. A rejected submission is
+rendered again at the same address with `contact_error`, the per-field
+`contact_name_error`, `contact_email_error`, and `contact_message_error`
+messages, and the `contact_name`, `contact_email`, and `contact_message` values
+the visitor typed. Those keys are optional and empty on a fresh form, so a
+theme that ignores them still renders the form.
 
 Keep shared navigation in Body start when it should render once across Feed,
 Item, Page, and Search. Keep a shared footer and progressive enhancements in

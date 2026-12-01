@@ -9,7 +9,8 @@ A clean, minimal, writing-first personal website theme for microfeed
   image, and external-url items keep their native presentation.
 - Categories and series render on the feed and item pages.
 - A contact form (name / email / message) appears on a Page whose slug is
-  `contact` and submits to the platform's `/contact/submit/` endpoint.
+  `contact` and submits back to `/contact/`. A rejected submission is rendered
+  again with an announced explanation, marked fields, and the visitor's text.
 - Platform navigation, search popup, dedicated Search page, and the special
   404 Page follow the public-site contract.
 

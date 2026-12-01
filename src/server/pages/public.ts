@@ -1,5 +1,10 @@
 import {CODE_TYPES} from "@/shared/Constants";
+import {
+  contactFormThemeContext,
+  type ContactFormState,
+} from "@/shared/ContactMessage";
 import {DEFAULT_NOT_FOUND_PAGE_SLUG} from "@/shared/Pages";
+import {submitContactForm} from "@/server/contact/submission";
 import {loadPublishedFeed, shouldHidePublicWeb} from "@/server/feed/feed";
 import Theme, {themeSupportsPagesAndSearch} from "@/server/themes/Theme";
 import {themeAssetBaseUrl} from "@/server/themes/ThemeAssets";
@@ -33,12 +38,17 @@ interface PublicPageLayoutData {
 export type PublicPageRouteResult =
   | {kind: "not-found"}
   | {kind: "redirect"; location: string}
-  | {kind: "page"; layout: PublicPageLayoutData; status: 200 | 404};
+  | {kind: "page"; layout: PublicPageLayoutData; status: 200 | 400 | 404};
+
+export type PublicPageRequestResult =
+  | {kind: "response"; response: Response}
+  | PublicPageRouteResult;
 
 export async function loadPublicPageRoute(
   runtimeEnv: Env,
   request: Request,
   slug: string,
+  contactForm?: ContactFormState,
 ): Promise<PublicPageRouteResult> {
   const loaded = await loadPublishedFeed(runtimeEnv, request, {
     includeActiveTheme: true,
@@ -99,6 +109,7 @@ export async function loadPublicPageRoute(
       bodyEnd: theme.getWebBodyEnd().html,
       bodyHtml: theme.getWebPage(resolved.page, navigation, {
         contact_sent: contactSent,
+        ...contactFormThemeContext(contactForm),
       }).html,
       bodyStart: theme.getWebBodyStart().html,
       ...(fallback ? {} : {canonicalUrl: resolved.page.url}),
@@ -116,6 +127,36 @@ export async function loadPublicPageRoute(
     },
     status: fallback || resolved.page.is_not_found_page ? 404 : 200,
   };
+}
+
+/**
+ * The public catch-all Page request. The contact Page's own form posts here so
+ * a rejected submission can be rendered again with its error state, keeping
+ * the visitor on the same address instead of putting their input in a URL.
+ */
+export async function handlePublicPageRequest(
+  runtimeEnv: Env,
+  request: Request,
+  slug: string,
+): Promise<PublicPageRequestResult> {
+  if (slug !== "contact" || request.method !== "POST") {
+    return await loadPublicPageRoute(runtimeEnv, request, slug);
+  }
+  const contactPage = new URL(request.url);
+  contactPage.search = "";
+  const submission = await submitContactForm(runtimeEnv, request, {
+    returnTo: contactPage.toString(),
+  });
+  if (submission.kind === "response") {
+    return {kind: "response", response: submission.response};
+  }
+  const page = await loadPublicPageRoute(
+    runtimeEnv,
+    request,
+    slug,
+    submission.form,
+  );
+  return page.kind === "page" ? {...page, status: 400} : page;
 }
 
 export async function loadPublicNotFoundPageRoute(

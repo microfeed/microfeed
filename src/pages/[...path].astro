@@ -3,7 +3,7 @@ import {env} from "cloudflare:workers";
 
 import {isAdminPathname, normalizeAdminPath} from "@/shared/AdminPath";
 import PublicLayout from "@/layouts/PublicLayout.astro";
-import {loadPublicPageRoute} from "@/server/pages/public";
+import {handlePublicPageRequest} from "@/server/pages/public";
 
 const pathname = Astro.url.pathname;
 const adminRequest = isAdminPathname(
@@ -23,7 +23,8 @@ if (adminRequest) {
   }
   Astro.response.status = 404;
 } else {
-  publicPage = await loadPublicPageRoute(env, Astro.request, path);
+  publicPage = await handlePublicPageRequest(env, Astro.request, path);
+  if (publicPage.kind === "response") return publicPage.response;
   if (publicPage.kind === "redirect") {
     return Astro.redirect(publicPage.location, 301);
   }
