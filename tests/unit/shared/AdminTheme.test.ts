@@ -7,10 +7,10 @@ import {
 } from "@/shared/AdminTheme";
 
 describe("admin theme preference", () => {
-  it("defaults first visits and invalid stored values to light", () => {
+  it("defaults first visits and invalid stored values to the system preference", () => {
     expect(ADMIN_THEME_STORAGE_KEY).toBe("microfeed-admin-theme");
-    expect(parseAdminTheme(null)).toBe("light");
-    expect(parseAdminTheme("sepia")).toBe("light");
+    expect(parseAdminTheme(null)).toBe("system");
+    expect(parseAdminTheme("sepia")).toBe("system");
   });
 
   it.each(["light", "dark", "system"] as const)(

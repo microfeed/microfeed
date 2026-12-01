@@ -8,7 +8,7 @@ export type ResolvedAdminTheme = Exclude<AdminTheme, "system">;
 export function parseAdminTheme(value: string | null): AdminTheme {
   return ADMIN_THEMES.includes(value as AdminTheme)
     ? value as AdminTheme
-    : "light";
+    : "system";
 }
 
 export function resolveAdminTheme(

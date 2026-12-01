@@ -1,14 +1,15 @@
+<meta name="color-scheme" content="light dark" />
 <script>
   (() => {
     const storageKey = "microfeed-public-theme";
     const supportedThemes = ["system", "light", "dark"];
-    let preference = "light";
+    let preference = "system";
 
     try {
       const savedPreference = window.localStorage.getItem(storageKey);
       if (supportedThemes.includes(savedPreference)) preference = savedPreference;
     } catch {
-      // Keep the light default when storage is unavailable.
+      // Keep following the operating system when storage is unavailable.
     }
 
     const isDark = preference === "dark" || (

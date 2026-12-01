@@ -6,9 +6,9 @@
     const preference = () => {
       try {
         const stored = localStorage.getItem(storageKey);
-        return allowed.has(stored) ? stored : "light";
+        return allowed.has(stored) ? stored : "system";
       } catch {
-        return "light";
+        return "system";
       }
     };
     const apply = () => {
