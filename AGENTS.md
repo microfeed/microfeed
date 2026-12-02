@@ -98,6 +98,7 @@ upstream microfeed. They are NOT part of upstream `microfeed/microfeed` and
 must be preserved when syncing upstream changes. Do not remove or "clean up"
 these features when updating from upstream. The plan lives in
 `docs/plans/personal-site-cms.md`.
+Every change is sent to my fork not to the main repo
 
 - **Categories** — managed list in the DB (`categories`, `item_categories`
   tables, migration `0017`). Admin page under `[adminPath]/categories/`;
