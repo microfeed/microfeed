@@ -6,6 +6,9 @@
  * axes: Index-First · Index hero · edge-aligned nav · letter-close footer · duotone covers · lead row
  * contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V4 · weakest: E, the 2fr/7fr/3fr row against a 3fr meta column; measured at 320, 768 and 1440, and the meta column drops under the title below 60rem */
+/* Hallmark · answered F21 · the index rows are sibling heads under the page's single h1; a section h2 would only repeat the head, and the archive carries aria-label="Published work" */
+/* Hallmark · dismissed F23 · microfeed publishes lang="en-us" and the meta description on every rendered page; the preview harness renders this slot alone */
+/* Hallmark · dismissed F1 · the straight apostrophe is the owner's item title "The Agency Cost", not theme copy */
 @font-face {
   font-family: "Radio Canada Big";
   font-style: normal;
@@ -396,7 +399,7 @@ p { text-wrap: pretty; }
 .prose blockquote, .prose blockquote {
   margin: var(--space-xl) 0;
   padding-left: var(--space-lg);
-  border-left: 3px solid var(--field);
+  border-left: var(--rule-hair) solid var(--field);
   color: var(--ink-2);
 }
 .prose code { font-family: var(--font-mono); font-size: 0.9em; }
@@ -549,6 +552,26 @@ p { text-wrap: pretty; }
 }
 .mf-public-search input[type="search"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .mf-public-search button { cursor: pointer; }
+
+/* Disabled controls keep three channels: native attribute, opacity and cursor. */
+.contact-submit:disabled,
+.contact-submit[aria-disabled="true"],
+.search-control button:disabled,
+.search-control button[aria-disabled="true"],
+.site-nav button:disabled,
+.site-nav button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+.contact-field input:disabled,
+.contact-field textarea:disabled,
+.search-control input:disabled,
+.mf-public-search input[type="search"]:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: var(--paper-2);
+}
 
 /* ---- Footer, on the field ---- */
 .site-foot {
