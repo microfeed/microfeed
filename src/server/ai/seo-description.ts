@@ -10,10 +10,11 @@ import {
   fitDescription,
   isWithinSeoRange,
 } from "@/shared/AiSettings";
-import {AiRequestError, AiUnavailableError, type AiConnection} from "./settings";
+import {chat, type AiChatMessage} from "./client";
+import {AiRequestError, AiUnavailableError} from "./errors";
+import type {AiConnection} from "./settings";
 
 const MAX_ATTEMPTS = 3;
-const REQUEST_TIMEOUT_MS = 25_000;
 
 function systemPrompt(extra: string): string {
   return [
@@ -22,62 +23,6 @@ function systemPrompt(extra: string): string {
     "No quotation marks, no hashtags, no emojis, no labels, no explanation, and no markdown. Do not invent facts.",
     extra ? `Author preferences: ${extra}` : "",
   ].filter(Boolean).join(" ");
-}
-
-async function chat(
-  connection: AiConnection,
-  messages: {content: string; role: string}[],
-  fetcher: typeof fetch,
-): Promise<string> {
-  let response: Response;
-  try {
-    response = await fetcher(`${connection.baseUrl}/api/chat`, {
-      body: JSON.stringify({
-        messages,
-        model: connection.model,
-        options: {temperature: 0.4},
-        stream: false,
-      }),
-      headers: {
-        authorization: `Bearer ${connection.apiKey}`,
-        "content-type": "application/json",
-      },
-      method: "POST",
-      // Workers does not support "error"; refuse redirects below so the key never follows one.
-      redirect: "manual",
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-  } catch (error) {
-    const reason = error instanceof Error && error.name === "TimeoutError"
-      ? `no answer within ${REQUEST_TIMEOUT_MS / 1000} seconds`
-      : error instanceof Error ? error.message : "unknown error";
-    console.error("AI request failed", connection.baseUrl, reason);
-    throw new AiUnavailableError(
-      `Could not reach ${new URL(connection.baseUrl).host} (${reason}). Check the address in Settings → AI assistant.`,
-    );
-  }
-  if (response.status >= 300 && response.status < 400) {
-    throw new AiUnavailableError("The AI service redirected the request. Use its final address in Settings → AI assistant.");
-  }
-  if (response.status === 401 || response.status === 403) {
-    throw new AiUnavailableError("The AI service rejected the API key. Update it in Settings → AI assistant.");
-  }
-  if (response.status === 404) {
-    throw new AiUnavailableError("The AI service does not know that model. Check the model name in Settings → AI assistant.");
-  }
-  if (response.status === 429) {
-    throw new AiUnavailableError("The AI service is rate limiting requests. Try again shortly.");
-  }
-  if (!response.ok) {
-    throw new AiUnavailableError(`The AI service returned an error (${response.status}).`);
-  }
-  const data = await response.json().catch(() => null) as
-    {message?: {content?: unknown}} | null;
-  const content = data?.message?.content;
-  if (typeof content !== "string" || !content.trim()) {
-    throw new AiUnavailableError("The AI service returned an empty answer. Try again.");
-  }
-  return content;
 }
 
 export async function generateSeoDescription(
@@ -91,14 +36,18 @@ export async function generateSeoDescription(
   if (!content && !title) {
     throw new AiRequestError("Add a title or some content first.");
   }
-  const messages = [
+  const messages: AiChatMessage[] = [
     {content: systemPrompt(connection.extraInstructions), role: "system"},
     {content: `Title: ${title || "(none)"}\n\nContent:\n${content || "(none)"}`, role: "user"},
   ];
   let best = "";
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const candidate = cleanGeneratedDescription(
-      await chat(connection, messages, fetcher),
+      await chat(connection, {
+        messages,
+        model: connection.model,
+        temperature: 0.4,
+      }, fetcher),
     );
     const length = characterLength(candidate);
     if (isWithinSeoRange(candidate)) return {description: candidate, length};

@@ -8,9 +8,8 @@ import {
   type AiSettingsInput,
   type AiSettingsView,
 } from "@/shared/AiSettings";
-
-export class AiRequestError extends Error {}
-export class AiUnavailableError extends Error {}
+import type {AiTransport} from "./client";
+import {AiRequestError, AiUnavailableError} from "./errors";
 
 interface AiRow extends Record<string, unknown> {
   api_key_ciphertext: string | null;
@@ -126,9 +125,11 @@ export async function saveAiSettings(
   return getAiSettingsView(runtimeEnv);
 }
 
-export interface AiConnection {
-  apiKey: string;
-  baseUrl: string;
+/**
+ * The saved connection with the policy fields the AI adapters need. The
+ * transport sees only the address and key from `AiTransport`.
+ */
+export interface AiConnection extends AiTransport {
   extraInstructions: string;
   model: string;
 }
