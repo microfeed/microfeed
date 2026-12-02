@@ -3,7 +3,7 @@
 <link rel="preload" href="{{{_theme.asset_base_url}}}fonts/radio-canada-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* Hallmark · shape: Index-First · genre: editorial · theme: grid · job: read · idea: "the archive is the page" · vibe: "swiss sheet, writing first" · hero: Index · nav: edge-aligned · footer: letter close on the field · imagery: the owner's covers, printed duotone · signature: the newest essay at section scale beside its printed cover · draw: 6565ae
- * axes: Index-First · Index hero · edge-aligned nav · letter-close footer · duotone covers · lead row
+ * axes: Index-First · Index hero · edge-aligned nav · letter-close footer · duotone covers · lead row · copy: verbatim
  * contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V4 · weakest: E, the 2fr/7fr/3fr row against a 3fr meta column; measured at 320, 768 and 1440, and the meta column drops under the title below 60rem */
 /* Hallmark · answered F21 · the index rows are sibling heads under the page's single h1; a section h2 would only repeat the head, and the archive carries aria-label="Published work" */
@@ -238,13 +238,15 @@ p { text-wrap: pretty; }
   letter-spacing: -0.045em;
   line-height: 0.94;
 }
-.masthead-line {
-  max-width: 60ch;
+.masthead-note {
+  max-width: 62ch;
   margin: var(--space-lg) 0 0;
   color: var(--ink-2);
-  font-size: var(--text-lead);
-  line-height: 1.42;
+  font-size: var(--text-md);
+  line-height: 1.62;
 }
+.masthead-note p { margin: 0; }
+.masthead-note p + p { margin-top: var(--space-sm); }
 
 /* ---- The archive ---- */
 .archive { padding-bottom: var(--space-3xl); }
@@ -605,7 +607,7 @@ p { text-wrap: pretty; }
   .entry-cover { aspect-ratio: 16 / 9; }
   .entry-meta { gap: var(--space-2xs); }
   .masthead { padding-block: var(--space-xl) var(--space-lg); }
-  .masthead-line { font-size: var(--text-md); }
+  .masthead-note { margin-top: var(--space-md); }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 1ms !important; }

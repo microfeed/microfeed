@@ -3,7 +3,7 @@
   "formatVersion": 2,
   "packageId": "local.index",
   "name": "Index",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": "Kiran Brahma",
   "license": "AGPL-3.0",
   "description": "A Swiss-sheet archive for written work. Poster-scale grotesk, hairline specimen rows, duotone covers, categories and series parts.",

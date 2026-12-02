@@ -1,7 +1,7 @@
 {
   "version": "https://jsonfeed.org/version/1.1",
   "title": "Kiran Brahma",
-  "description": "I share my thoughts, ideas, and observations from running a manpower services business in India, using this site as an archive for future.",
+  "description": "<p>Welcome to my personal website. I currently run my own business in Manpower services in India. This website serves as my digital archive of my thoughts, ideas, learning and observations. Writing helps in clarifying thoughts in my head. Every article (including those with AI assistance) is written to aid me in my future</p><p><em>I am currently migrating my content across multiple platforms into this website. Certain content (o9x build logs) will be broken. I hope to complete the transition in the next few weeks</em></p>",
   "home_page_url": "https://cms.kiranbrahma.com/",
   "feed_url": "https://cms.kiranbrahma.com/feed.json",
   "items": [
