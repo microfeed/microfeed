@@ -113,6 +113,16 @@ export async function chooseAdminAuthSetup(): Promise<"built-in" | "none"> {
   }));
 }
 
+export async function askChoice(
+  message: string,
+  options: ReadonlyArray<{hint?: string; label: string; value: string}>,
+): Promise<string> {
+  return unwrap(await prompts.select({
+    message,
+    options: options.map(({hint, label, value}) => ({hint, label, value})),
+  }));
+}
+
 export async function chooseAccount(accounts: Account[]): Promise<Account> {
   if (accounts.length === 1) {
     return accounts[0]!;

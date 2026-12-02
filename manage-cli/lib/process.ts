@@ -121,12 +121,13 @@ export function runYarnScript(
   runner: CommandRunner,
   script: string,
   options: RunOptions = {},
+  argumentsAfterScript: readonly string[] = [],
 ): Promise<CommandResult> {
   const yarnJavaScript = (
     options.env?.MICROFEED_YARN_JAVASCRIPT ??
     process.env.MICROFEED_YARN_JAVASCRIPT
   )?.trim() || packageBinaryJavaScript("@yarnpkg/cli-dist", "yarn");
-  return runner(yarnJavaScript, [script], {
+  return runner(yarnJavaScript, [script, ...argumentsAfterScript], {
     cwd: repositoryRoot,
     ...options,
   });
