@@ -30,7 +30,7 @@ describe("repository management command", () => {
     expect(packageJson.scripts.microfeed)
       .toBe("yarn workspace @microfeed/cli microfeed");
     expect(packageJson.scripts.dev).toBe("yarn manage dev");
-    expect(packageJson.scripts.deploy).toBeUndefined();
+    expect(packageJson.scripts.deploy).toBe("yarn manage deploy-site");
     expect(packageJson.cloudflare).toBeUndefined();
   });
 
