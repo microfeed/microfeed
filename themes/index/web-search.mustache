@@ -1,0 +1,15 @@
+<main id="main-content" tabindex="-1" class="shell">
+  <section class="search-page">
+    <h1 class="search-page-title">Search</h1>
+    <search data-microfeed-search-scope>
+      <form action="/search/" method="get">
+        <label class="mf-visually-hidden" for="site-search">Search this site</label>
+        <div class="search-control">
+          <input id="site-search" name="q" type="search" value="{{search.query}}" autocomplete="off" data-microfeed-search-input>
+          <button type="submit">Search</button>
+        </div>
+        <div aria-live="polite" data-microfeed-search-results data-microfeed-search-details></div>
+      </form>
+    </search>
+  </section>
+</main>

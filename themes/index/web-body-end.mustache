@@ -1,0 +1,22 @@
+<footer class="site-foot">
+  <div class="site-foot-inner shell">
+    <p class="site-foot-wordmark">{{title}}</p>
+    <div class="site-foot-links">
+      {{#navigation_pages}}
+      <a href="{{url}}">{{navigation_label}}</a>
+      {{/navigation_pages}}
+      {{#feed_url}}
+      <a href="{{feed_url}}">Subscribe</a>
+      {{/feed_url}}
+      <a href="/search/">Search</a>
+    </div>
+    <p class="site-foot-legal">
+      {{#_microfeed.copyright}}
+      {{_microfeed.copyright}}
+      {{/_microfeed.copyright}}
+      {{^_microfeed.copyright}}
+      © {{current_year}} {{title}}
+      {{/_microfeed.copyright}}
+    </p>
+  </div>
+</footer>
