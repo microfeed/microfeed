@@ -1,0 +1,190 @@
+{
+  "version": "https://jsonfeed.org/version/1.1",
+  "title": "Kiran Brahma",
+  "description": "I share my thoughts, ideas, and observations from running a manpower services business in India, using this site as an archive for future.",
+  "home_page_url": "https://cms.kiranbrahma.com/",
+  "feed_url": "https://cms.kiranbrahma.com/feed.json",
+  "items": [
+    {
+      "id": "the-jobs-i-may-never-create",
+      "title": "The Jobs I May Never Create",
+      "url": "https://cms.kiranbrahma.com/i/the-jobs-i-may-never-create/",
+      "image": "https://media.kiranbrahma.com/production/images/item-34edf4ddd0c65e341b35bba144db7613.avif",
+      "content_html": "<p>Every business I have run has hired for the work that existed. The work I could have made, I did not, because nobody was standing there to do it.</p>\n<p>This is a note about the jobs a small company in India never writes down, and what happens to the work when they stay unwritten.</p>",
+      "content_text": "Every business I have run has hired for the work that existed. The work I could have made, I did not, because nobody was standing there to do it.",
+      "date_published": "2026-11-02T10:00:00.000Z",
+      "categories": [
+        {
+          "id": "cat-essays",
+          "name": "Personal Essays",
+          "slug": "essays",
+          "url": "https://cms.kiranbrahma.com/category/essays/"
+        },
+        {
+          "id": "cat-ai",
+          "name": "Understanding AI",
+          "slug": "ai",
+          "url": "https://cms.kiranbrahma.com/category/ai/"
+        }
+      ],
+      "_microfeed": {
+        "web_url": "https://cms.kiranbrahma.com/i/the-jobs-i-may-never-create/",
+        "is_first_image": true,
+        "date_published_short": "Mon Nov 02 2026"
+      }
+    },
+    {
+      "id": "pedagogy-in-the-times-of-ai",
+      "title": "Pedagogy in the Times of AI",
+      "url": "https://cms.kiranbrahma.com/i/pedagogy-in-the-times-of-ai/",
+      "image": "https://media.kiranbrahma.com/production/images/item-5f5191b52022c5dda867fc38a5fd7dfb.avif",
+      "content_html": "<p>Teaching was already a slow trade. The tools changed, the attention did not.</p>",
+      "content_text": "Teaching was already a slow trade. The tools changed, the attention did not.",
+      "date_published": "2026-10-22T10:00:00.000Z",
+      "categories": [
+        {
+          "id": "cat-musings",
+          "name": "Personal Musings",
+          "slug": "musings",
+          "url": "https://cms.kiranbrahma.com/category/musings/"
+        },
+        {
+          "id": "cat-ai",
+          "name": "Understanding AI",
+          "slug": "ai",
+          "url": "https://cms.kiranbrahma.com/category/ai/"
+        }
+      ],
+      "_microfeed": {
+        "web_url": "https://cms.kiranbrahma.com/i/pedagogy-in-the-times-of-ai/",
+        "date_published_short": "Thu Oct 22 2026"
+      }
+    },
+    {
+      "id": "ai-model-switching-costs",
+      "title": "AI Model Switching Costs",
+      "url": "https://cms.kiranbrahma.com/i/ai-model-switching-costs/",
+      "image": "https://media.kiranbrahma.com/production/images/item-1485662e84cf9b8b2814d92cd1828317.avif",
+      "content_html": "<p>The bill arrives in attention, not in rupees. Every model change costs a week of re-learning how you ask.</p>",
+      "content_text": "The bill arrives in attention, not in rupees.",
+      "date_published": "2026-09-28T10:00:00.000Z",
+      "categories": [
+        {
+          "id": "cat-musings",
+          "name": "Personal Musings",
+          "slug": "musings",
+          "url": "https://cms.kiranbrahma.com/category/musings/"
+        }
+      ],
+      "_microfeed": {
+        "web_url": "https://cms.kiranbrahma.com/i/ai-model-switching-costs/",
+        "date_published_short": "Mon Sep 28 2026"
+      }
+    },
+    {
+      "id": "why-is-usd-the-preferred-currency-for-trade",
+      "title": "Why is USD the preferred currency for trade",
+      "url": "https://cms.kiranbrahma.com/i/why-is-usd-the-preferred-currency-for-trade-xJMf-aLEAPG/",
+      "image": "https://media.kiranbrahma.com/production/images/item-274b82f905c2fa1b8aba4ac68f460855.avif",
+      "content_html": "<p>A question I keep returning to when a client in the Gulf asks for a rate.</p>",
+      "content_text": "A question I keep returning to when a client in the Gulf asks for a rate.",
+      "date_published": "2026-09-16T10:00:00.000Z",
+      "categories": [
+        {
+          "id": "cat-musings",
+          "name": "Personal Musings",
+          "slug": "musings",
+          "url": "https://cms.kiranbrahma.com/category/musings/"
+        }
+      ],
+      "_microfeed": {
+        "web_url": "https://cms.kiranbrahma.com/i/why-is-usd-the-preferred-currency-for-trade-xJMf-aLEAPG/",
+        "date_published_short": "Wed Sep 16 2026"
+      }
+    },
+    {
+      "id": "what-makes-an-idea-worth-believing",
+      "title": "What Makes an Idea Worth Believing",
+      "url": "https://cms.kiranbrahma.com/i/what-makes-an-idea-worth-believing-g3DEJaGf6eU/",
+      "image": "https://media.kiranbrahma.com/production/images/item-00863de4a447d2456314b210e0914d0e.avif",
+      "content_html": "<p>Belief is cheap. A test is not.</p>",
+      "content_text": "Belief is cheap. A test is not.",
+      "date_published": "2026-08-29T10:00:00.000Z",
+      "categories": [
+        {
+          "id": "cat-musings",
+          "name": "Personal Musings",
+          "slug": "musings",
+          "url": "https://cms.kiranbrahma.com/category/musings/"
+        }
+      ],
+      "_microfeed": {
+        "web_url": "https://cms.kiranbrahma.com/i/what-makes-an-idea-worth-believing-g3DEJaGf6eU/",
+        "date_published_short": "Sat Aug 29 2026"
+      }
+    },
+    {
+      "id": "o9x-build-log-27-is-this-simple-or-an-easy-fix",
+      "title": "O9X Build Log 27: Is this simple or an easy fix",
+      "url": "https://cms.kiranbrahma.com/i/o9x-build-log-27-is-this-simple-or-an-easy-fix/",
+      "image": "https://media.kiranbrahma.com/production/images/item-fd2bcee367392d0b598aab162774e71a.avif",
+      "content_html": "<p>Two hours to decide whether a problem was simple or just unfamiliar.</p>",
+      "content_text": "Two hours to decide whether a problem was simple or just unfamiliar.",
+      "date_published": "2026-07-23T10:00:00.000Z",
+      "series": {
+        "id": "series-o9x",
+        "kind": "post",
+        "name": "O9X Build Logs",
+        "slug": "o9x-build-log",
+        "url": "https://cms.kiranbrahma.com/series/post/o9x-build-log/",
+        "series_number": 27
+      },
+      "_microfeed": {
+        "web_url": "https://cms.kiranbrahma.com/i/o9x-build-log-27-is-this-simple-or-an-easy-fix/",
+        "date_published_short": "Thu Jul 23 2026"
+      }
+    },
+    {
+      "id": "life-is-poker-not-chess",
+      "title": "Life Is Poker, Not Chess",
+      "url": "https://cms.kiranbrahma.com/i/life-is-poker-not-chess-uutZCu5ATM5/",
+      "image": "https://media.kiranbrahma.com/production/images/item-14c9bdae753b1361ce39b2849413745e.avif",
+      "content_html": "<p>Chess rewards the player who sees furthest. Poker rewards the one who knows what they do not know.</p>",
+      "content_text": "Chess rewards the player who sees furthest. Poker rewards the one who knows what they do not know.",
+      "date_published": "2026-07-14T10:00:00.000Z",
+      "categories": [
+        {
+          "id": "cat-books",
+          "name": "Learnings from Books",
+          "slug": "books",
+          "url": "https://cms.kiranbrahma.com/category/books/"
+        }
+      ],
+      "_microfeed": {
+        "web_url": "https://cms.kiranbrahma.com/i/life-is-poker-not-chess-uutZCu5ATM5/",
+        "date_published_short": "Tue Jul 14 2026"
+      }
+    },
+    {
+      "id": "the-agency-cost",
+      "title": "The Agency Cost: Why You Can't Hire Your Way Out of Ignorance",
+      "url": "https://cms.kiranbrahma.com/i/the-agency-cost-why-you-cant-hire-your-way-out-o-ahlVYRPDqR6/",
+      "image": "https://media.kiranbrahma.com/production/images/item-02143003afb5df0998f4fd004fcbd927.png",
+      "content_html": "<p>Every hour of work I hand over is an hour of learning I do not do.</p>",
+      "content_text": "Every hour of work I hand over is an hour of learning I do not do.",
+      "date_published": "2026-07-07T10:00:00.000Z",
+      "categories": [
+        {
+          "id": "cat-essays",
+          "name": "Personal Essays",
+          "slug": "essays",
+          "url": "https://cms.kiranbrahma.com/category/essays/"
+        }
+      ],
+      "_microfeed": {
+        "web_url": "https://cms.kiranbrahma.com/i/the-agency-cost-why-you-cant-hire-your-way-out-o-ahlVYRPDqR6/",
+        "date_published_short": "Tue Jul 07 2026"
+      }
+    }
+  ]
+}

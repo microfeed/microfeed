@@ -1,0 +1,85 @@
+<main id="main-content" tabindex="-1" class="shell">
+  {{#items.0}}
+  <article class="item">
+    <a class="item-back" href="{{home_page_url}}">All writing</a>
+    <div class="item-head">
+      <h1 class="item-title">{{title}}</h1>
+      <p class="item-meta">
+        <time datetime="{{date_published}}">{{_microfeed.date_published_short}}</time>
+        {{#series}}
+        <a href="{{url}}">{{#series_number}}Part {{series_number}} of {{/series_number}}{{name}}</a>
+        {{/series}}
+        {{#categories}}
+        <a href="{{url}}">{{name}}</a>
+        {{/categories}}
+        {{#_microfeed.duration_hhmmss}}
+        <span>{{_microfeed.duration_hhmmss}}</span>
+        {{/_microfeed.duration_hhmmss}}
+      </p>
+    </div>
+
+    {{#image}}
+    <div class="item-cover">
+      <img src="{{image}}" alt="" loading="eager" fetchpriority="high">
+    </div>
+    {{/image}}
+
+    {{#_microfeed.is_audio}}
+    <div class="player">
+      {{#attachments}}
+      <audio controls preload="metadata">
+        <source src="{{url}}" type="{{mime_type}}">
+        Your browser does not support the audio element.
+      </audio>
+      {{/attachments}}
+    </div>
+    {{/_microfeed.is_audio}}
+
+    {{#_microfeed.is_video}}
+    <div class="player">
+      {{#attachments}}
+      <video controls preload="metadata"{{#image}} poster="{{image}}"{{/image}}>
+        <source src="{{url}}" type="{{mime_type}}">
+        Your browser does not support the video element.
+      </video>
+      {{/attachments}}
+    </div>
+    {{/_microfeed.is_video}}
+
+    {{#_microfeed.is_document}}
+    <div class="player">
+      {{#attachments}}
+      <a href="{{url}}" target="_blank" rel="noopener nofollow">Download the file</a>
+      {{/attachments}}
+    </div>
+    {{/_microfeed.is_document}}
+
+    {{#_microfeed.is_external_url}}
+    <div class="player">
+      {{#attachments}}
+      <a href="{{url}}" target="_blank" rel="noopener nofollow">Open the link</a>
+      {{/attachments}}
+    </div>
+    {{/_microfeed.is_external_url}}
+
+    {{#_microfeed.is_image}}
+    <div class="player">
+      {{#attachments}}
+      <a href="{{url}}" target="_blank">
+        <img src="{{url}}" alt="{{title}}" loading="lazy">
+      </a>
+      {{/attachments}}
+    </div>
+    {{/_microfeed.is_image}}
+
+    {{#content_html}}
+    <div class="prose">{{{content_html}}}</div>
+    {{/content_html}}
+    {{^content_html}}
+    {{#content_text}}
+    <div class="prose"><p>{{content_text}}</p></div>
+    {{/content_text}}
+    {{/content_html}}
+  </article>
+  {{/items.0}}
+</main>

@@ -1,0 +1,17 @@
+<a class="mf-skip-link" href="#main-content">Skip to main content</a>
+<header class="site-head shell">
+  <a class="site-wordmark" href="{{home_page_url}}">{{title}}</a>
+  <nav class="site-nav" aria-label="Site navigation" data-microfeed-site-nav>
+    {{#navigation_pages}}
+    <a href="{{url}}" data-microfeed-nav-item>{{navigation_label}}</a>
+    {{/navigation_pages}}
+    <button type="button" aria-haspopup="dialog" aria-controls="microfeed-search-dialog" data-microfeed-search-open>Search</button>
+    {{#feed_url}}
+    <a class="nav-subscribe" href="{{feed_url}}">Subscribe</a>
+    {{/feed_url}}
+    <details class="nav-overflow" data-microfeed-nav-overflow hidden>
+      <summary aria-label="More pages" aria-expanded="false">More</summary>
+      <div class="nav-overflow-menu" data-microfeed-nav-overflow-menu></div>
+    </details>
+  </nav>
+</header>
