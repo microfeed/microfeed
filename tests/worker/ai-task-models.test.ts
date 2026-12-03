@@ -90,7 +90,7 @@ describe("per-task model settings", () => {
     await generateSeoDescription(await loadAiConnection(env), {
       content: "body",
       title: "title",
-    }, fetcher);
+    }, {fetcher});
     expect(requests[0]?.body.model).toBe(CONFIGURED_MODEL);
   });
 
@@ -122,7 +122,7 @@ describe("per-task model routing", () => {
     await generateSeoDescription(await loadAiConnection(env), {
       content: "body",
       title: "title",
-    }, fetcher);
+    }, {fetcher});
     await generateProofreadingProposals(await loadAiConnection(env), {
       html: "<p>Their going to the store.</p>",
     }, {fetcher});
@@ -145,7 +145,7 @@ describe("per-task model routing", () => {
     await generateSeoDescription(await loadAiConnection(env), {
       content: "body",
       title: "title",
-    }, fetcher);
+    }, {fetcher});
     await generateProofreadingProposals(await loadAiConnection(env), {
       html: "<p>Their going to the store.</p>",
     }, {fetcher});
@@ -165,7 +165,7 @@ describe("per-task model routing", () => {
     await generateSeoDescription(await loadAiConnection(env), {
       content: "body",
       title: "title",
-    }, fetcher);
+    }, {fetcher});
     await generateProofreadingProposals(await loadAiConnection(env), {
       html: "<p>Their going to the store.</p>",
     }, {fetcher});
@@ -185,7 +185,7 @@ describe("per-task model routing", () => {
     await generateSeoDescription(await loadAiConnection(env), {
       content: "body",
       title: "title",
-    }, first.fetcher);
+    }, {fetcher: first.fetcher});
     await saveAiSettings(env, {
       taskModels: {seoDescription: "stronger:32b"},
     });
@@ -193,7 +193,7 @@ describe("per-task model routing", () => {
     await generateSeoDescription(await loadAiConnection(env), {
       content: "body",
       title: "title",
-    }, second.fetcher);
+    }, {fetcher: second.fetcher});
     expect(first.requests[0]?.body.model).toBe("fast:8b");
     expect(second.requests[0]?.body.model).toBe("stronger:32b");
   });

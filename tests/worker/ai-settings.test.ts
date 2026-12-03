@@ -65,7 +65,7 @@ describe("SEO description generation", () => {
   it("sends a bearer-authenticated non-streaming request and returns in-range text", async () => {
     expect(characterLength(good)).toBeGreaterThanOrEqual(120);
     const {fetcher, requests} = replies(`"${good}"`);
-    const result = await generateSeoDescription(connection, {content: "<b>x</b> body", title: "T"}, fetcher);
+    const result = await generateSeoDescription(connection, {content: "<b>x</b> body", title: "T"}, {fetcher});
     expect(result).toMatchObject({description: good});
     expect(requests[0]!).toMatchObject({url: "https://ollama.com/api/chat"});
     expect(requests[0]!.headers.get("authorization")).toBe(`Bearer ${KEY}`);
@@ -74,7 +74,7 @@ describe("SEO description generation", () => {
 
   it("retries with a correction when the length is off", async () => {
     const retry = replies("Too short.", good);
-    const result = await generateSeoDescription(connection, {content: "c", title: "t"}, retry.fetcher);
+    const result = await generateSeoDescription(connection, {content: "c", title: "t"}, {fetcher: retry.fetcher});
     expect(result.description).toBe(good);
     expect(retry.requests).toHaveLength(2);
     const correction = retry.requests[1]!.body.messages.at(-1).content;
@@ -83,7 +83,7 @@ describe("SEO description generation", () => {
 
   it("trims a stubborn overlong answer into range", async () => {
     const long = replies(`${good} ${good}`);
-    const result = await generateSeoDescription(connection, {content: "c", title: "t"}, long.fetcher);
+    const result = await generateSeoDescription(connection, {content: "c", title: "t"}, {fetcher: long.fetcher});
     expect(long.requests).toHaveLength(3);
     expect(result.length).toBeGreaterThanOrEqual(120);
     expect(result.length).toBeLessThanOrEqual(140);
@@ -91,14 +91,14 @@ describe("SEO description generation", () => {
 
   it("refuses to return an answer that stays too short", async () => {
     const short = replies("Far too short.");
-    await expect(generateSeoDescription(connection, {content: "c", title: "t"}, short.fetcher))
+    await expect(generateSeoDescription(connection, {content: "c", title: "t"}, {fetcher: short.fetcher}))
       .rejects.toThrow(/did not produce a 120–140 character/u);
     expect(short.requests).toHaveLength(3);
   });
 
   it("maps an authentication failure to a clear message", async () => {
     const fetcher = (async () => new Response("no", {status: 401})) as unknown as typeof fetch;
-    await expect(generateSeoDescription(connection, {content: "c", title: "t"}, fetcher))
+    await expect(generateSeoDescription(connection, {content: "c", title: "t"}, {fetcher}))
       .rejects.toThrow(/rejected the API key/u);
   });
 });
@@ -108,7 +108,7 @@ describe("AI request failures", () => {
     const fetcher = (async () => new Response(null, {headers: {location: "https://evil.example"}, status: 302})) as unknown as typeof fetch;
     await expect(generateSeoDescription(
       {apiKey: KEY, baseUrl: "https://ollama.com", extraInstructions: "", model: "m", taskModels: {}},
-      {content: "c", title: "t"}, fetcher,
+      {content: "c", title: "t"}, {fetcher},
     )).rejects.toThrow(/redirected the request/u);
   });
 
@@ -116,7 +116,7 @@ describe("AI request failures", () => {
     const fetcher = (async () => { throw new TypeError("redirect mode is set to error"); }) as unknown as typeof fetch;
     await expect(generateSeoDescription(
       {apiKey: KEY, baseUrl: "https://ollama.com", extraInstructions: "", model: "m", taskModels: {}},
-      {content: "c", title: "t"}, fetcher,
+      {content: "c", title: "t"}, {fetcher},
     )).rejects.toThrow(/ollama\.com.*redirect mode is set to error/u);
   });
 });

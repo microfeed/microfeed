@@ -11,9 +11,7 @@ import {
   recordRejection,
 } from "@/server/proofreading/rejections";
 import {proofreadingProposalSchema} from "@/shared/Proofreading";
-
-/** Item ids are generated short UUIDs; this is the same shape the checklist uses. */
-const ITEM_ID_PATTERN = /^[A-Za-z0-9_-]{1,11}$/u;
+import {ITEM_ID_PATTERN} from "@/shared/StringUtils";
 
 const proofreadRequestSchema = z.object({
   html: z.string().min(1).max(200_000),
@@ -50,7 +48,10 @@ export const generateAdminProofreading: APIRoute = async ({request}) => {
     const result = await generateProofreadingProposals(
       connection,
       {html},
-      {rejected: new Set(rejected)},
+      {
+        cache: {database: env.FEED_DB, itemId},
+        rejected: new Set(rejected),
+      },
     );
     return jsonResponse(result, {
       headers: {"cache-control": "no-store"},
