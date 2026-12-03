@@ -56,6 +56,19 @@ function optionalStringArray(
   return value as string[];
 }
 
+function optionalTaskModels(
+  body: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  const value = body["taskModels"];
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new AiRequestError(
+      "`taskModels` must map a task name to a model name.",
+    );
+  }
+  return value as Record<string, unknown>;
+}
+
 export const getAdminAiSettings: APIRoute = async () =>
   respond(() => getAiSettingsView(env));
 
@@ -69,6 +82,7 @@ export const updateAdminAiSettings: APIRoute = async ({request}) =>
       "model",
       "personalWords",
       "spellingVariant",
+      "taskModels",
     ]);
     if (Object.keys(body).some((key) => !allowed.has(key))) {
       throw new AiRequestError("Unknown AI setting.");
@@ -80,6 +94,7 @@ export const updateAdminAiSettings: APIRoute = async ({request}) =>
       model: optionalString(body, "model"),
       personalWords: optionalStringArray(body, "personalWords"),
       spellingVariant: optionalString(body, "spellingVariant"),
+      taskModels: optionalTaskModels(body),
     });
   });
 
