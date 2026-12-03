@@ -152,6 +152,23 @@ successful steps were undone.
 
 ## Choose the management command
 
+When the user simply wants their site created or updated and has not asked for
+a specific step, prefer the guided one-command path, which performs this
+skill's sequence itself:
+
+- Guided create-or-update: `yarn manage deploy-site`; `yarn deploy` is the
+  short alias inside a Git clone. It verifies locked dependencies, reviews
+  uncommitted files, authorizes Cloudflare, asks for the account and site, then
+  runs `init`, `connect`, `deploy`, `domain`, and `status` as needed and prints
+  the readiness checklist. Pass only non-secret flags such as `--account-id`,
+  `--instance`, `--worker`, `--project-name`, `--owner-email`, `--hostname`,
+  `--workers-dev`, `--device`, `--skip-install`, and `--yes`. It never accepts
+  a password, and `--yes` refuses an uncommitted working tree instead of
+  approving it silently. It is production only; use `init --preview` or
+  `deploy --local` for those targets.
+- Use the individual commands below when the user asked for one specific
+  operation, an unusual combination, or recovery from a failure.
+
 - Cloudflare authorization/account discovery: `yarn manage accounts --json`
 - Separate named Cloudflare login: `yarn manage accounts --profile <name>`
 - Fresh authorization for a named login: `yarn manage accounts --profile <name> --reauthorize`

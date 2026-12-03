@@ -23,6 +23,7 @@ reference.
   - [`init`](#npx-microfeedcli-manage-init)
   - [`connect`](#npx-microfeedcli-manage-connect)
   - [`deploy`](#npx-microfeedcli-manage-deploy)
+  - [`deploy-site`](#npx-microfeedcli-manage-deploy-site)
   - [`dev`](#yarn-manage-dev)
   - [`theme`](#npx-microfeedcli-manage-theme)
   - [`snapshot`](#npx-microfeedcli-manage-snapshot)
@@ -143,6 +144,7 @@ GitHub. See [Update with GitHub Actions](/manage/update/github-actions/).
 | `init` | Initialize production, preview, or local installation | Creates or updates Cloudflare resources, or local-only state |
 | `connect` | Save an existing compatible Worker in local management state | Reads Cloudflare; writes local state only |
 | `deploy` | Check, migrate, deploy, verify, or prepare a local release | Updates Worker code and D1 migrations, or only local state with `--local` |
+| `deploy-site` | Create or update one production site in a single guided run | Same effects as `init`, `connect`, `deploy`, `domain`, and `status`, chosen in one command |
 | `dev` | Run a selected site locally | Starts a local server and changes local simulation data |
 | `theme` | Initialize, install, and manage immutable theme versions | Creates local authoring repositories, writes theme rows to D1 and optional assets to R2, or changes active state through the Worker |
 | `snapshot` | Create, pull, or restore a portable backup | Read-only export, local state creation, or an exactly confirmed fresh remote replacement |
@@ -510,6 +512,62 @@ or disable verifies the state without creating another Queue or secret.
 Interrupted transitions resume on the next deployment. The reviewed destroy
 plan includes the Queue name, Queue ID, lifecycle state, backlog, and Cron
 schedules; confirmed destruction removes the exact Queue even when disabled.
+
+## `npx @microfeed/cli manage deploy-site`
+
+**Purpose:** Create or update one production site in a single guided run.
+
+**Changes:** Whatever the chosen path needs: `init` for a new site, `connect`
+for an existing Worker this clone does not know, then `deploy`, `domain`, and
+`status`. A saved site that only needs an update still gets the full check.
+
+`yarn deploy` inside a Git clone runs this command. It performs the same
+readiness sequence the deployment guidance describes, so you do not need to
+remember the individual commands: it verifies the locked dependencies,
+reviews uncommitted files, authorizes Cloudflare, asks which account and site
+to use, deploys, and then reports a plain-language checklist.
+
+```console
+npx @microfeed/cli manage deploy-site [--account-id <id>] [--instance <name> | --worker <name>] [--project-name <name> --owner-email <email> --hostname <host>|--workers-dev] [--device] [--skip-install] [--yes]
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--account-id <id>` | Use one exact Cloudflare account instead of choosing. |
+| `--instance <name>` | Use one saved site, or name the local instance when connecting with `--worker`. |
+| `--worker <name>` | Use or connect one exact discovered Worker. |
+| `--project-name <name>` | Set the site and Worker name for a new site; it must be globally distinctive. |
+| `--owner-email <email>` | Set the first administrator sign-in email for a new site. A password is never accepted here. |
+| `--hostname <host>` | Use this custom web address for a new site. |
+| `--workers-dev` | Accept the free `<site>.workers.dev` address for a new site. |
+| `--device` | Use a URL and one-time code instead of a localhost browser callback. |
+| `--skip-install` | Skip the locked dependency verification step. |
+| `--yes` | Run without prompts. A new site then needs `--project-name`, `--owner-email`, and an explicit address choice; an existing site needs one unambiguous target. |
+
+Interactive runs ask only for choices that are still open: the Cloudflare
+account when a login can reach several, the site when more than one is
+available or a new site is requested, the site name and dashboard sign-in
+email for a new site, and whether to use a custom web address. New sites use
+the documented defaults: `<site>-db` for the content database, `<site>-media`
+for media storage, `/admin` for the dashboard, and built-in email and password
+login.
+
+The command stops before building when the working tree has uncommitted
+changes. It lists every changed file and names the ones deployment executes or
+trusts—`package.json`, `yarn.lock`, `.yarn/`, `manage-cli/`, the deployment
+workflow, Wrangler and Astro configuration, and this skill—so approval covers
+the exact files that will run. With `--yes` it refuses that working tree
+instead of approving it silently.
+
+A new site stays content-only when Cloudflare reports R2 unavailable and prints
+the account-specific activation handoff. Media storage stays pending in the
+readiness report until you activate R2 and run
+`npx @microfeed/cli manage deploy --enable-r2`.
+
+`deploy-site` is production only. Use `init --preview` for an isolated preview
+environment and `deploy --local` for a local-only instance. It never accepts or
+prints a password: the private one-time browser link printed during
+initialization is the only way the first administrator password is created.
 
 ## `yarn manage dev`
 

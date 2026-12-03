@@ -18,6 +18,7 @@ import {
   snapshotCommand,
   useInstanceCommand,
 } from "./commands";
+import {deploySiteCommand} from "./deploy-site";
 import {renderCliHelp} from "./help";
 import {themeCommand} from "./theme";
 
@@ -119,6 +120,9 @@ async function main(): Promise<void> {
       break;
     case "deploy":
       await deployCommand(flags);
+      break;
+    case "deploy-site":
+      await deploySiteCommand(flags);
       break;
     case "dev":
       await devCommand(flags);
