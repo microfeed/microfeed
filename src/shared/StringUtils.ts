@@ -483,6 +483,10 @@ export const ADMIN_URLS = {
     adminUrl("ajax/ai/proofread", browserAdminPath()),
   ajaxAiProofreadingRejection: () =>
     adminUrl("ajax/ai/proofreading/rejection", browserAdminPath()),
+  ajaxAiSecondReader: () =>
+    adminUrl("ajax/ai/second-reader", browserAdminPath()),
+  ajaxAiSecondReaderDismissal: () =>
+    adminUrl("ajax/ai/second-reader/dismissal", browserAdminPath()),
   ajaxAiAltText: () => adminUrl("ajax/ai/alt-text", browserAdminPath()),
   ajaxApiSettings: () => adminUrl("ajax/api/settings", browserAdminPath()),
   ajaxApiKeys: () => adminUrl("ajax/api/keys", browserAdminPath()),

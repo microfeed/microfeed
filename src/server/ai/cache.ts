@@ -15,11 +15,12 @@ export interface AiCacheScope extends AiCacheTarget {
 }
 
 /**
- * A stable digest of the serialized cache key. The hash is not a security
- * boundary; it exists so an edited draft misses and an unchanged one hits
- * without comparing the full text.
+ * A stable digest of a cache key. The hash is not a security boundary; it
+ * exists so an edited draft misses and an unchanged one hits without comparing
+ * the full text. The second reader also uses it to scope one dismissal to one
+ * exact draft.
  */
-async function hashCacheKey(key: string): Promise<string> {
+export async function hashCacheKey(key: string): Promise<string> {
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(key),

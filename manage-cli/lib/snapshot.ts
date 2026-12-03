@@ -85,6 +85,9 @@ export const SNAPSHOT_TABLES = {
     // Cached model results are deployment-local and disposable by design, so
     // a snapshot never carries them to a restored site.
     "ai_result_cache",
+    // Second-reader dismissals are disposable per-draft preferences: losing
+    // them costs re-reading a few questions, never item content.
+    "second_reader_dismissals",
     // Webhook endpoint secrets are encrypted with a deployment-specific key.
     // Endpoint configuration, delivery history, and the account-specific cost
     // guard therefore do not cross a snapshot boundary; operators recreate

@@ -16,7 +16,12 @@ export const AI_SPELLING_VARIANT_LABELS: Record<AiSpellingVariant, string> = {
 };
 
 /** Every AI task that can be pinned to its own model. */
-export const AI_TASKS = ["proofreading", "seoDescription", "altText"] as const;
+export const AI_TASKS = [
+  "proofreading",
+  "seoDescription",
+  "altText",
+  "secondReader",
+] as const;
 export type AiTask = typeof AI_TASKS[number];
 
 /**
@@ -59,6 +64,7 @@ export function aiBudgetExhaustedMessage(limit = AI_DAILY_REQUEST_LIMIT): string
 export const AI_TASK_LABELS: Record<AiTask, string> = {
   altText: "Image descriptions",
   proofreading: "Grammar and usage suggestions",
+  secondReader: "Second reader",
   seoDescription: "SEO description",
 };
 
