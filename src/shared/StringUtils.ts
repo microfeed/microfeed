@@ -470,6 +470,10 @@ export const ADMIN_URLS = {
   ajaxAiSettings: () => adminUrl("ajax/ai/settings", browserAdminPath()),
   ajaxAiSeoDescription: () =>
     adminUrl("ajax/ai/seo-description", browserAdminPath()),
+  ajaxAiProofread: () =>
+    adminUrl("ajax/ai/proofread", browserAdminPath()),
+  ajaxAiProofreadingRejection: () =>
+    adminUrl("ajax/ai/proofreading/rejection", browserAdminPath()),
   ajaxApiSettings: () => adminUrl("ajax/api/settings", browserAdminPath()),
   ajaxApiKeys: () => adminUrl("ajax/api/keys", browserAdminPath()),
   ajaxApiKey: (id: string) =>

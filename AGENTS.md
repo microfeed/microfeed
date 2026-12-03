@@ -154,6 +154,21 @@ Every change is sent to my fork not to the main repo
   non-editor callers without blocking. Tests:
   `tests/unit/shared/pre-publish-checklist.test.ts` and
   `tests/worker/pre-publish-checklist.test.ts`; keep them passing on sync.
+- **Proofreading** — local spelling from bundled Hunspell dictionaries
+  (`dictionary-en`, `dictionary-en-gb`) with a personal word list, plus model
+  grammar and usage proposals in the item editor. The contract and validation
+  boundary live in `src/shared/Proofreading.ts`; the browser checker is
+  `src/client/spellcheck/`; the model adapter is
+  `src/server/ai/proofread.ts`; admin endpoints are
+  `[adminPath]/ajax/ai/proofread` and
+  `[adminPath]/ajax/ai/proofreading/rejection`. Settings gain a spelling variant
+  and personal dictionary (migration `0028`: `spelling_dictionary`,
+  `proofreading_rejections`, `ai_settings.spelling_variant`). A proposal is
+  applied only when its original appears exactly once; code, links, quotes,
+  and URLs are never offered for change. Tests:
+  `tests/unit/shared/proofreading.test.ts`,
+  `tests/unit/client/spellcheck.test.ts`, and
+  `tests/worker/proofreading.test.ts`.
 - **Personal theme** — a new theme package at `themes/personal/`
   (`personal.minimal`). Clean, minimal, writing-first; keeps podcast support;
   renders categories, series, and the contact form. The bundled default theme
@@ -165,7 +180,7 @@ When a future AI session updates this repository from upstream, it must keep
 all of the above intact and re-run the related tests
 (`tests/worker/categories.test.ts`, `tests/worker/series.test.ts`,
 `tests/worker/contact-messages.test.ts`, `tests/worker/media-library.test.ts`,
-`tests/worker/ai-settings.test.ts`)
+`tests/worker/ai-settings.test.ts`, `tests/worker/proofreading.test.ts`)
 and the `themes/personal/` validate/test.
 
 ## Theme repositories

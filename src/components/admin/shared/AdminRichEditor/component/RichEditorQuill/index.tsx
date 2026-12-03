@@ -4,6 +4,10 @@ import {
   serializeRichEditorHtml,
   shouldReplaceRichEditorHtml,
 } from "@/client/RichEditorHtml";
+import {
+  clearSpellingHighlights,
+  highlightSpellingWords,
+} from "@/client/spellcheck/highlight";
 import {labelRichEditorToolbar} from "@/client/RichEditorToolbar";
 import {
   applyRichEditorMediaSettings,
@@ -293,6 +297,14 @@ export default class RichEditorQuill extends React.Component<any, any> {
 
   serializedHtml() {
     return this.quillRef ? serializeRichEditorHtml(this.quillRef.root) : "";
+  }
+
+  refreshSpellingHighlights() {
+    if (!this.quillRef) return;
+    highlightSpellingWords(
+      this.quillRef.root,
+      this.props.spellingWords ?? [],
+    );
   }
 
   emitHtmlChange() {
@@ -651,6 +663,7 @@ export default class RichEditorQuill extends React.Component<any, any> {
     );
     this.prepareMediaDragging();
     this.ensureTrailingEditableLine();
+    this.refreshSpellingHighlights();
   }
 
   componentDidUpdate(previousProps: any) {
@@ -680,6 +693,9 @@ export default class RichEditorQuill extends React.Component<any, any> {
           );
         }
       }
+    }
+    if (previousProps.spellingWords !== this.props.spellingWords) {
+      this.refreshSpellingHighlights();
     }
   }
 
@@ -723,6 +739,7 @@ export default class RichEditorQuill extends React.Component<any, any> {
     }
     this.clearMediaDragState();
     this.clearSelectedMedia();
+    clearSpellingHighlights();
     this.mediaPointerCancelHandler = null;
     this.mediaPointerDownHandler = null;
     this.mediaPointerMoveHandler = null;

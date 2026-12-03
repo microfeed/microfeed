@@ -33,7 +33,7 @@ export default class AdminRichEditor extends React.Component<any, any> {
 
   render() {
     const {htmlSource, mode} = this.state;
-    const {label, value, extra, labelComponent} = this.props;
+    const {label, value, extra, labelComponent, spellingWords} = this.props;
     const editorValue = stripTransientRichEditorAttributes(value || "");
     return (
       <div className="admin-rich-editor">
@@ -57,6 +57,7 @@ export default class AdminRichEditor extends React.Component<any, any> {
         {mode === 'rich' ? <RichEditorQuill
           value={editorValue}
           onChange={this.onRichChange}
+          spellingWords={spellingWords}
           extra={extra}
         /> : <AdminHtmlEditor value={htmlSource} onChange={this.onHtmlChange} />}
       </div>
