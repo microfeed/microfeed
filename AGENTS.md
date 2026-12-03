@@ -185,6 +185,19 @@ Every change is sent to my fork not to the main repo
   `tests/unit/shared/proofreading.test.ts`,
   `tests/unit/client/spellcheck.test.ts`, and
   `tests/worker/proofreading.test.ts`.
+- **Second reader** — admin-only questions about a draft (unsupported claim,
+  undefined term, repetition, structural gap), never rewrites or generates body
+  prose. The contract and validation boundary live in
+  `src/shared/SecondReader.ts`; the model adapter is
+  `src/server/ai/second-reader.ts`; endpoints are
+  `[adminPath]/ajax/ai/second-reader` and `.../second-reader/dismissal`;
+  dismissals are scoped to the item and the draft hash in
+  `second_reader_dismissals` (migration `0035`); the editor panel is
+  `src/components/admin/items/EditItemApp/components/SecondReaderPanel/`. The
+  result type has no field that can hold replacement prose. Tests:
+  `tests/unit/shared/second-reader.test.ts`,
+  `tests/unit/second-reader-migration.test.ts`, and
+  `tests/worker/second-reader.test.ts`.
 - **Personal theme** — a new theme package at `themes/personal/`
   (`personal.minimal`). Clean, minimal, writing-first; keeps podcast support;
   renders categories, series, and the contact form. The bundled default theme
@@ -197,7 +210,7 @@ all of the above intact and re-run the related tests
 (`tests/worker/categories.test.ts`, `tests/worker/series.test.ts`,
 `tests/worker/contact-messages.test.ts`, `tests/worker/media-library.test.ts`,
 `tests/worker/ai-settings.test.ts`, `tests/worker/proofreading.test.ts`,
-`tests/worker/house-style.test.ts`)
+`tests/worker/house-style.test.ts`, `tests/worker/second-reader.test.ts`)
 and the `themes/personal/` validate/test.
 
 ## Theme repositories

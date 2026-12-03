@@ -4,11 +4,13 @@ description: Connect Ollama Cloud, choose a model per task, set a daily request 
 ---
 
 The AI assistant in the admin proposes text for you to review. It never publishes
-an item and never rewrites your prose on its own. Three features use it today:
+an item and never rewrites your prose on its own. Four features use it today:
 
 - **SEO description** drafts a 120–140 character description for an item.
 - **Grammar and usage** offers suggestions in the proofreading panel, with each
   change waiting for your decision. See [Proofread an item](/dashboard/proofreading/).
+- **Second reader** asks questions about a draft instead of changing it. See
+  [Ask the second reader about a draft](/dashboard/second-reader/).
 - **Image descriptions** drafts alternative text for a media library image. See
   [Describe images for screen readers](/dashboard/image-descriptions/).
 
@@ -63,9 +65,10 @@ The same section has a switch for each task. After **Update**:
   nothing to the model. Its cached results are not served either.
 - A task that cannot run says why: no API key, no encryption secret, a saved key
   that can no longer be read, or a saved model name that is not usable.
-- In the item editor, the matching **Generate with AI** button and the grammar
-  check buttons are disabled while the task is unavailable, and the reason
-  appears beside them. Spelling still works because it never uses the service.
+- In the item editor, the matching **Generate with AI** button, the grammar
+  check buttons, and the second reader's **Ask for questions** button are
+  disabled while the task is unavailable, and the reason appears beside them.
+  Spelling still works because it never uses the service.
 - A task that is ready says **Ready**. If the day's budget is used up, it says
   the configuration is ready but the budget is spent.
 

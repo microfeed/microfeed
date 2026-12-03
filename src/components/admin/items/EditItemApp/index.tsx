@@ -27,6 +27,11 @@ import ChecklistPanel from "./components/ChecklistPanel";
 import ProofreadingPanel, {
   type ProofreadingSuggestion,
 } from "./components/ProofreadingPanel";
+import SecondReaderPanel from "./components/SecondReaderPanel";
+import SecondReaderController, {
+  EMPTY_SECOND_READER_STATE,
+  type SecondReaderState,
+} from "@/client/SecondReaderController";
 import PublishOverrideDialog from "./components/ChecklistPanel/PublishOverrideDialog";
 import {
   ONBOARDING_TYPES,
@@ -189,6 +194,7 @@ export default class EditItemApp extends React.Component<Props, any> {
   private cleanupNavigationGuard?: () => void;
   private mounted = false;
   private publishRequested = false;
+  private secondReader: SecondReaderController;
   private spellcheckController: SpellcheckController;
   private webMcpController?: AbortController;
   private webMcpLoadVersion = 0;
@@ -245,6 +251,7 @@ export default class EditItemApp extends React.Component<Props, any> {
       recordingOverride: false,
       rejectedFingerprints: [...(props.proofreadingRejections ?? [])],
       replacedImageUrls: [],
+      secondReader: {...EMPTY_SECOND_READER_STATE} as SecondReaderState,
       spellcheck: {
         dictionaryWords: {},
         misspelledWords: [],
@@ -262,6 +269,14 @@ export default class EditItemApp extends React.Component<Props, any> {
     }, (spellcheck) => {
       if (!this.mounted) return;
       this.setState({spellcheck, spellingReady: true});
+    });
+
+    this.secondReader = new SecondReaderController({
+      getItemId: () => this.state.itemId,
+      onChange: (secondReader) => {
+        if (this.mounted) this.setState({secondReader});
+      },
+      showError: (message) => showToast(message, "error"),
     });
 
     this.autosave = new AutosaveCoordinator({
@@ -325,6 +340,7 @@ export default class EditItemApp extends React.Component<Props, any> {
     this.webMcpLoadVersion += 1;
     this.webMcpController?.abort();
     this.autosave.dispose();
+    this.secondReader.dispose();
     this.spellcheckController.dispose();
     this.cleanupNavigationGuard?.();
   }
@@ -1286,6 +1302,22 @@ export default class EditItemApp extends React.Component<Props, any> {
               spellingReady={this.state.spellingReady}
               unresolvedWords={this.proofreadingUnresolvedWords()}
               variant={this.props.proofreadingSettings?.spellingVariant ?? "us"}
+            />
+            <SecondReaderPanel
+              asked={this.state.secondReader.asked}
+              asking={this.state.secondReader.asking}
+              error={this.state.secondReader.error}
+              note={this.state.secondReader.note}
+              onAsk={() => void this.secondReader.ask(
+                String(item.description ?? ""),
+              )}
+              onDismiss={(question) => this.secondReader.dismiss(question)}
+              onSelect={(question) => this.secondReader.select(question)}
+              questions={this.state.secondReader.questions}
+              stale={this.state.secondReader.html !== undefined &&
+                this.state.secondReader.html !==
+                  String(item.description ?? "")}
+              suppressed={this.state.secondReader.suppressed}
             />
             <AdminSaveAction
               {...autosaveState}

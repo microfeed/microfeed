@@ -4,6 +4,11 @@ import {
 } from "parse5";
 import * as z from "zod";
 
+import {
+  HTML_BLOCK_TAGS,
+  HTML_NON_PROSE_TAGS,
+  elementHasNonProseClass,
+} from "./HtmlProse";
 import {escapeHtml} from "./StringUtils";
 
 type ChildNode = DefaultTreeAdapterTypes.ChildNode;
@@ -77,57 +82,13 @@ export interface ProofreadingSource {
   text: string;
 }
 
-const BLOCK_TAGS = new Set([
-  "address",
-  "article",
-  "aside",
-  "blockquote",
-  "br",
-  "caption",
-  "dd",
-  "div",
-  "dl",
-  "dt",
-  "figcaption",
-  "figure",
-  "footer",
-  "h1",
-  "h2",
-  "h3",
-  "h4",
-  "h5",
-  "h6",
-  "header",
-  "hr",
-  "li",
-  "main",
-  "nav",
-  "ol",
-  "p",
-  "pre",
-  "section",
-  "table",
-  "tbody",
-  "td",
-  "tfoot",
-  "th",
-  "thead",
-  "tr",
-  "ul",
-]);
-
 /** Whole elements whose text is never offered for change. */
 const EXCLUDED_TAGS = new Set([
+  ...HTML_NON_PROSE_TAGS,
   "a",
   "blockquote",
   "code",
-  "iframe",
-  "pre",
   "q",
-  "script",
-  "style",
-  "template",
-  "textarea",
 ]);
 
 /**
@@ -189,30 +150,6 @@ const CURLY_QUOTE_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["‘", "’"],
 ];
 const QUOTE_MAX_CHARACTERS = 4_000;
-
-/** Quill renders a code block as classed divs, not `<pre><code>`. */
-const EXCLUDED_CLASSES = new Set([
-  "ql-code-block",
-  "ql-code-block-container",
-]);
-
-function elementAttribute(
-  element: DefaultTreeAdapterTypes.Element,
-  name: string,
-): string | null {
-  const attribute = element.attrs.find((entry) => entry.name === name);
-  return attribute ? attribute.value : null;
-}
-
-function hasExcludedClass(
-  element: DefaultTreeAdapterTypes.Element,
-): boolean {
-  const className = elementAttribute(element, "class");
-  if (!className) return false;
-  return className
-    .split(/\s+/u)
-    .some((entry) => EXCLUDED_CLASSES.has(entry));
-}
 
 function rangesOverlap(a: ProofreadingRange, b: ProofreadingRange): boolean {
   return a.start < b.end && b.start < a.end;
@@ -340,7 +277,7 @@ export function extractProofreadingText(html: string): ProofreadingSource {
         breakLine();
         return;
       }
-      if (EXCLUDED_TAGS.has(tag) || hasExcludedClass(node)) {
+      if (EXCLUDED_TAGS.has(tag) || elementHasNonProseClass(node)) {
         separator();
         const start = text.length;
         for (const child of node.childNodes) visit(child);
@@ -348,7 +285,7 @@ export function extractProofreadingText(html: string): ProofreadingSource {
         separator();
         return;
       }
-      const isBlock = BLOCK_TAGS.has(tag);
+      const isBlock = HTML_BLOCK_TAGS.has(tag);
       if (isBlock) breakLine();
       for (const child of node.childNodes) visit(child);
       if (isBlock) breakLine();

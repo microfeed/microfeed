@@ -81,6 +81,7 @@ export default defineConfig({
             { label: "Configure the AI assistant", link: "/dashboard/ai-assistant/" },
             { label: "Proofread an item", link: "/dashboard/proofreading/" },
             { label: "Keep your house style consistent", link: "/dashboard/house-style/" },
+            { label: "Ask the second reader about a draft", link: "/dashboard/second-reader/" },
             { label: "Describe images for screen readers", link: "/dashboard/image-descriptions/" },
             { label: "Edit channel", link: "/dashboard/edit-channel/" },
             { label: "Media and feeds", link: "/dashboard/media-and-feeds/" },
