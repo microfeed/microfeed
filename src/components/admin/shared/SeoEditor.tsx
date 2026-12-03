@@ -114,7 +114,7 @@ export default function SeoEditor({value, channel, itemId, feed, publicBucketUrl
               aria-describedby={`${id}-title-hint`}
               placeholder={value.title || "Untitled"} onChange={(event) => setSeo("title", event.target.value)} />,
             `${Array.from(seo.title || value.title || "").length} characters · Around 60 recommended`)}
-            {field("description", <Textarea id={`${id}-description`} rows={3} value={seo.description ?? ""}
+            {field("description", <Textarea data-checklist-field="seo.description" id={`${id}-description`} rows={3} value={seo.description ?? ""}
               aria-describedby={`${id}-description-hint`}
               placeholder={fallbackDescription} onChange={(event) => setSeo("description", event.target.value)} />,
             `${Array.from(description).length} characters · Around 160 recommended`)}
@@ -129,7 +129,7 @@ export default function SeoEditor({value, channel, itemId, feed, publicBucketUrl
                 {field("slug", <div className="flex flex-wrap gap-2">
                   <div className="flex min-w-0 flex-1 items-center gap-2">
                     <span className="text-sm text-muted-foreground">/i/</span>
-                    <Input id={`${id}-slug`} className="min-w-0 flex-1" value={slug ?? currentSlug}
+                    <Input data-checklist-field="seo.slug" id={`${id}-slug`} className="min-w-0 flex-1" value={slug ?? currentSlug}
                       aria-describedby={`${id}-slug-hint`}
                       onChange={(event) => { setSlug(event.target.value); setSlugError(""); }}
                       onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />

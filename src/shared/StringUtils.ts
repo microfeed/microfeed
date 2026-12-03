@@ -439,6 +439,8 @@ export const ADMIN_URLS = {
 
   ajaxFeed: () => adminUrl("ajax/feed", browserAdminPath()),
   ajaxItems: () => adminUrl("ajax/items", browserAdminPath()),
+  ajaxItemPublishOverride: () =>
+    adminUrl("ajax/items/publish-override", browserAdminPath()),
   ajaxPages: () => adminUrl("ajax/pages", browserAdminPath()),
   ajaxPageOrder: () => adminUrl("ajax/pages/order", browserAdminPath()),
   ajaxPage: (id: string) => adminUrl(`ajax/pages/${id}`, browserAdminPath()),

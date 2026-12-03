@@ -144,6 +144,16 @@ Every change is sent to my fork not to the main repo
   `src/server/admin/ai-handlers.ts`; the SEO / GEO editor's "Generate with AI"
   button drafts a 120–140 character description. Test:
   `tests/worker/ai-settings.test.ts`.
+- **Pre-publish checklist** — pure rules in
+  `src/shared/PrePublishChecklist.ts`, run live in the item editor and again
+  before every transition to Published. Blocking findings require an explicit
+  override recorded with the item, the suppressed findings, and a timestamp in
+  `item_publish_overrides` (migration `0027`); advisory findings never block.
+  Autosave is deliberately not gated, and the public feed and API item payloads
+  gain no fields. `POST /api/v1/items/checklist/` exposes the same rules to
+  non-editor callers without blocking. Tests:
+  `tests/unit/shared/pre-publish-checklist.test.ts` and
+  `tests/worker/pre-publish-checklist.test.ts`; keep them passing on sync.
 - **Personal theme** — a new theme package at `themes/personal/`
   (`personal.minimal`). Clean, minimal, writing-first; keeps podcast support;
   renders categories, series, and the contact form. The bundled default theme

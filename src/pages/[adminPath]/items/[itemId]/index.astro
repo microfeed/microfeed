@@ -9,6 +9,10 @@ import AdminShell from "../../../../layouts/AdminShell.astro";
 import {loadFeed} from "@/server/feed/feed";
 import {listCategories} from "@/server/categories/service";
 import {listSeries} from "@/server/series/service";
+import {
+  listPublishOverrides,
+  loadChecklistContext,
+} from "@/server/items/checklist";
 
 const itemId = Astro.params.itemId ?? "";
 const loaded = await loadFeed(env, Astro.request, {
@@ -18,6 +22,12 @@ const loaded = await loadFeed(env, Astro.request, {
 });
 const categories = await listCategories(env.FEED_DB);
 const series = await listSeries(env.FEED_DB);
+const checklistContext = await loadChecklistContext(env.FEED_DB, {
+  categories,
+  itemId,
+  series,
+});
+const publishOverrides = await listPublishOverrides(env.FEED_DB, itemId);
 const item = loaded.content.items?.[0];
 const missing = !item || item.status === STATUSES.DELETED;
 if (missing) {
@@ -49,6 +59,8 @@ if (missing) {
       <EditItemApp
         client:only="react"
         categories={categories}
+        checklistContext={checklistContext}
+        publishOverrides={publishOverrides}
         feedContent={loaded.content}
         onboardingResult={loaded.onboarding}
         series={series}

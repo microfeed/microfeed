@@ -21,6 +21,8 @@ import {datetimeLocalStringToMs, datetimeLocalToMs} from "@/shared/TimeUtils";
 import AdminRadioGroup from "@/components/admin/shared/AdminRadioGroup";
 import {showToast} from "@/client/ToastUtils";
 import MediaManager from "./components/MediaManager";
+import ChecklistPanel from "./components/ChecklistPanel";
+import PublishOverrideDialog from "./components/ChecklistPanel/PublishOverrideDialog";
 import {
   ONBOARDING_TYPES,
   STATUSES,
@@ -63,6 +65,13 @@ import {
   type SeriesKind,
   type SeriesRecord,
 } from "@/shared/Series";
+import {
+  blockingFindings,
+  checkItemForPublication,
+  type ChecklistContext,
+  type ChecklistFinding,
+  type ChecklistOverrideRecord,
+} from "@/shared/PrePublishChecklist";
 import {nativeWebMcpAvailable} from "@/client/webmcp/feature-detection";
 import {WEBMCP_INTERACTION_HEADERS} from "@/shared/WebMcp";
 import type {SaveItemDraftInput} from "@/client/webmcp/schemas";
@@ -115,9 +124,11 @@ function initItem(itemId: string) {
 
 interface Props {
   categories: CategoryRecord[];
+  checklistContext: ChecklistContext;
   feedContent: FeedContent;
   itemId?: string;
   onboardingResult: OnboardingResult;
+  publishOverrides?: ChecklistOverrideRecord[];
   series: SeriesRecord[];
 }
 
@@ -141,7 +152,8 @@ export default class EditItemApp extends React.Component<Props, any> {
 
     this.onSubmit = this.onSubmit.bind(this);
     this.onDelete = this.onDelete.bind(this);
-    this.onPublish = this.onPublish.bind(this);
+    this.publish = this.publish.bind(this);
+    this.confirmOverride = this.confirmOverride.bind(this);
     this.onUpdateItemMeta = this.onUpdateItemMeta.bind(this);
     this.onUpdateItemStatus = this.onUpdateItemStatus.bind(this);
     this.saveSnapshot = this.saveSnapshot.bind(this);
@@ -164,6 +176,11 @@ export default class EditItemApp extends React.Component<Props, any> {
       action,
 
       autosaveState: {dirty: false, phase: "idle"} satisfies AutosaveState,
+      overrideError: undefined,
+      overrideFindings: [] as ChecklistFinding[],
+      overrideOpen: false,
+      publishOverrides: [...(props.publishOverrides ?? [])],
+      recordingOverride: false,
       replacedImageUrls: [],
     };
 
@@ -232,7 +249,20 @@ export default class EditItemApp extends React.Component<Props, any> {
     }), () => this.autosave.markChanged({immediate}));
   }
 
+  /**
+   * Every path to Published passes the same gate: the save card's Publish
+   * button and the status radio. Autosaving an unpublished draft never runs
+   * the gate, because publishing and autosaving share one write path.
+   */
   onUpdateItemStatus(nextStatus: number) {
+    if (nextStatus === STATUSES.PUBLISHED) {
+      this.publish();
+      return;
+    }
+    this.applyItemStatus(nextStatus);
+  }
+
+  applyItemStatus(nextStatus: number) {
     const publicationFields = nextStatus === STATUSES.PUBLISHED &&
         this.state.item.pubDateIsDraftDefault === true
       ? {
@@ -246,9 +276,81 @@ export default class EditItemApp extends React.Component<Props, any> {
     }, undefined, true);
   }
 
-  onPublish() {
+  checklistFindings(): ChecklistFinding[] {
+    const item = this.state.item;
+    const seriesId = itemSeriesId(item);
+    const seriesNumber = itemSeriesNumber(item);
+    return checkItemForPublication({
+      categories: itemCategoryIds(item),
+      content_html: String(item.description ?? ""),
+      ...(typeof item.pubDateMs === "number" && Number.isFinite(item.pubDateMs)
+        ? {pub_date_ms: item.pubDateMs}
+        : {}),
+      ...(typeof item.seo?.description === "string"
+        ? {seo_description: item.seo.description}
+        : {}),
+      ...(seriesId ? {series_id: seriesId} : {}),
+      ...(seriesNumber !== "" ? {series_number: Number(seriesNumber)} : {}),
+      ...(typeof item.applySlug === "string" ? {slug: item.applySlug} : {}),
+      title: String(item.title ?? ""),
+    }, {...this.props.checklistContext, now: Date.now()});
+  }
+
+  openOverride(findings: ChecklistFinding[]) {
+    this.setState({
+      overrideError: undefined,
+      overrideFindings: findings,
+      overrideOpen: true,
+    });
+  }
+
+  publish() {
+    const findings = this.checklistFindings();
+    if (blockingFindings(findings).length > 0) {
+      this.openOverride(findings);
+      return;
+    }
+    this.commitPublish();
+  }
+
+  private commitPublish() {
     this.publishRequested = true;
-    this.onUpdateItemStatus(STATUSES.PUBLISHED);
+    this.applyItemStatus(STATUSES.PUBLISHED);
+  }
+
+  async confirmOverride() {
+    const {itemId, overrideFindings} = this.state;
+    this.setState({overrideError: undefined, recordingOverride: true});
+    let createdAtMs = Date.now();
+    try {
+      const response = await Requests.axiosPost(
+        ADMIN_URLS.ajaxItemPublishOverride(),
+        {findings: overrideFindings, itemId},
+        {timeout: 15_000},
+      );
+      if (typeof response?.data?.createdAtMs === "number") {
+        createdAtMs = response.data.createdAtMs;
+      }
+    } catch {
+      if (!this.mounted) return;
+      this.setState({
+        overrideError:
+          "Couldn’t record the override. Your changes are still on this page.",
+        recordingOverride: false,
+      });
+      return;
+    }
+    if (!this.mounted) return;
+    this.setState({
+      overrideFindings: [],
+      overrideOpen: false,
+      publishOverrides: [
+        ...this.state.publishOverrides,
+        {createdAtMs, findings: overrideFindings, itemId},
+      ],
+      recordingOverride: false,
+    });
+    this.commitPublish();
   }
 
   async onDelete() {
@@ -430,6 +532,8 @@ export default class EditItemApp extends React.Component<Props, any> {
   render() {
     const {autosaveState, submitStatus, itemId, item, action, feed} = this.state;
     const {onboardingResult} = this.props;
+    const checklist = this.checklistFindings();
+    const blockingChecklistCount = blockingFindings(checklist).length;
     const deleting = submitStatus === SUBMIT_STATUS__START;
     const {mediaFile} = item;
     const status = item.status || STATUSES.UNPUBLISHED;
@@ -505,6 +609,7 @@ export default class EditItemApp extends React.Component<Props, any> {
               </div>
               <div className="ml-8 flex-1">
                 <AdminInput
+                  extraParams={{"data-checklist-field": "title"}}
                   labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[ITEM_CONTROLS.TITLE]}/>}
                   value={item.title}
                   onChange={(e: any) => {
@@ -514,16 +619,18 @@ export default class EditItemApp extends React.Component<Props, any> {
                   }}
                 />
                 <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <AdminDatetimePicker
-                    labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[ITEM_CONTROLS.PUB_DATE]}/>}
-                    value={item.pubDateMs}
-                    onChange={(e: any) => {
-                      this.onUpdateItemMeta({
-                        'pubDateIsDraftDefault': false,
-                        'pubDateMs': datetimeLocalStringToMs(e.target.value),
-                      });
-                    }}
-                  />
+                  <div data-checklist-field="date_published">
+                    <AdminDatetimePicker
+                      labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[ITEM_CONTROLS.PUB_DATE]}/>}
+                      value={item.pubDateMs}
+                      onChange={(e: any) => {
+                        this.onUpdateItemMeta({
+                          'pubDateIsDraftDefault': false,
+                          'pubDateMs': datetimeLocalStringToMs(e.target.value),
+                        });
+                      }}
+                    />
+                  </div>
                   <AdminInput
                     labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[ITEM_CONTROLS.LINK]}/>}
                     value={item.link || ""}
@@ -559,19 +666,24 @@ export default class EditItemApp extends React.Component<Props, any> {
               </div>
             </div>
             <div className="mt-8 pt-8 border-t">
-              <AdminRichEditor
-                labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[ITEM_CONTROLS.DESCRIPTION]}/>}
-                value={item.description}
-                onChange={(value: any) => this.onUpdateItemMeta({'description': value})}
-                extra={{
-                  publicBucketUrl,
-                  folderName: `items/${itemId}`,
-                  mediaStorageReady,
-                }}
-              />
+              <div data-checklist-field="description">
+                <AdminRichEditor
+                  labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[ITEM_CONTROLS.DESCRIPTION]}/>}
+                  value={item.description}
+                  onChange={(value: any) => this.onUpdateItemMeta({'description': value})}
+                  extra={{
+                    publicBucketUrl,
+                    folderName: `items/${itemId}`,
+                    mediaStorageReady,
+                  }}
+                />
+              </div>
             </div>
           </div>
-          <div className="rounded-[14px] border bg-card p-5 text-card-foreground shadow-xs">
+          <div
+            className="rounded-[14px] border bg-card p-5 text-card-foreground shadow-xs"
+            data-checklist-field="categories"
+          >
             <div className="mb-2 text-sm font-semibold text-foreground">Categories</div>
             <p className="mb-4 text-xs text-muted-foreground">
               Assign up to {MAX_CATEGORIES_PER_ITEM} categories to this post.
@@ -670,6 +782,7 @@ export default class EditItemApp extends React.Component<Props, any> {
                     </label>
                     <input
                       className="rounded-[10px] border bg-card px-3 py-2 text-sm"
+                      data-checklist-field="series.series_number"
                       id="item-series-number"
                       min="1"
                       onChange={(event) => {
@@ -792,6 +905,10 @@ export default class EditItemApp extends React.Component<Props, any> {
         </div>
         <div className="xl:col-span-3">
           <div className="grid gap-4 xl:sticky xl:top-4">
+            <ChecklistPanel
+              findings={checklist}
+              overrides={this.state.publishOverrides}
+            />
             <AdminSaveAction
               {...autosaveState}
               idleMessage={action === 'create'
@@ -804,7 +921,7 @@ export default class EditItemApp extends React.Component<Props, any> {
                     aria-describedby="publish-item-description"
                     className="w-full"
                     disabled={autosaveState.phase === "saving"}
-                    onClick={this.onPublish}
+                    onClick={this.publish}
                     type="button"
                     variant="outline"
                   >
@@ -816,6 +933,13 @@ export default class EditItemApp extends React.Component<Props, any> {
                   >
                     Save and change status to published
                   </p>
+                  {blockingChecklistCount > 0 && (
+                    <p className="mt-2 text-xs text-destructive">
+                      {blockingChecklistCount} blocking{" "}
+                      {blockingChecklistCount === 1 ? "finding" : "findings"}{" "}
+                      must be overridden before publishing.
+                    </p>
+                  )}
                 </>
               )}
             </AdminSaveAction>
@@ -852,6 +976,15 @@ export default class EditItemApp extends React.Component<Props, any> {
           </div>
         </div>
       </form>
+      <PublishOverrideDialog
+        error={this.state.overrideError}
+        findings={this.state.overrideFindings}
+        onCancel={() => this.setState({overrideOpen: false})}
+        onConfirm={() => void this.confirmOverride()}
+        onOpenChange={(open: boolean) => this.setState({overrideOpen: open})}
+        open={this.state.overrideOpen}
+        recording={this.state.recordingOverride}
+      />
     </AdminPageApp>);
   }
 }

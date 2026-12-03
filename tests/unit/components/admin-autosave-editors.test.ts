@@ -11,6 +11,7 @@ import AdminDatetimePicker from "@/components/admin/shared/AdminDatetimePicker";
 import AdminRadioGroup from "@/components/admin/shared/AdminRadioGroup";
 import SeoEditor from "@/components/admin/shared/SeoEditor";
 import {Button} from "@/components/ui/button";
+import {ADMIN_URLS} from "@/shared/StringUtils";
 import {STATUSES} from "@/shared/Constants";
 import {WEBMCP_INTERACTION_HEADERS} from "@/shared/WebMcp";
 
@@ -354,6 +355,11 @@ describe("admin editor autosave", () => {
   it("publishes immediately and refreshes only a draft-default date", async () => {
     vi.setSystemTime(new Date("2026-08-07T20:00:00.000Z"));
     const app = mount(new EditItemApp(props()));
+    app.onUpdateItemMeta({
+      categories: ["category-1"],
+      description: "<p>Short body.</p>",
+      title: "Draft title",
+    });
     const statusControl = itemStatusControl(app);
     const publishedAt = Date.now();
 
@@ -375,7 +381,7 @@ describe("admin editor autosave", () => {
       }),
     );
     await vi.waitFor(() => {
-      expect(showToast).toHaveBeenLastCalledWith("Item added.", "success");
+      expect(showToast).toHaveBeenLastCalledWith("Item published", "success");
     });
   });
 
@@ -393,6 +399,11 @@ describe("admin editor autosave", () => {
     );
 
     const publishedAt = Date.now();
+    create.onUpdateItemMeta({
+      categories: ["category-1"],
+      description: "<p>Short body.</p>",
+      title: "Draft title",
+    });
     createButton?.props.onClick();
     await vi.waitFor(() => expect(Requests.axiosPost).toHaveBeenCalledOnce());
     expect(vi.mocked(Requests.axiosPost).mock.calls[0]?.[1]).toEqual(
@@ -414,6 +425,8 @@ describe("admin editor autosave", () => {
     vi.mocked(showToast).mockClear();
     const edit = mount(new EditItemApp({
       ...props({
+        categories: [{id: "category-1"}],
+        description: "<p>Short body.</p>",
         id: "unlisteditem2",
         pubDateMs: Date.parse("2026-07-01T10:00:00.000Z"),
         status: STATUSES.UNLISTED,
@@ -450,6 +463,52 @@ describe("admin editor autosave", () => {
     expect(itemPublishButton(published)).toBeUndefined();
   });
 
+  it("blocks the status radio from publishing until an override is recorded", async () => {
+    vi.setSystemTime(new Date("2026-08-09T12:00:00.000Z"));
+    const app = mount(new EditItemApp(props()));
+    itemStatusControl(app)?.props.onValueChange(String(STATUSES.PUBLISHED));
+    expect(Requests.axiosPost).not.toHaveBeenCalled();
+    expect(app.state.overrideOpen).toBe(true);
+    expect(app.state.item.status).toBe(STATUSES.UNPUBLISHED);
+  });
+
+  it("records the suppressed findings before an override publishes", async () => {
+    vi.setSystemTime(new Date("2026-08-10T12:00:00.000Z"));
+    const app = mount(new EditItemApp(props()));
+    const itemId = app.state.itemId;
+    itemPublishButton(app)?.props.onClick();
+    expect(Requests.axiosPost).not.toHaveBeenCalled();
+    const findings = [...app.state.overrideFindings];
+    expect(findings).toEqual(expect.arrayContaining([
+      expect.objectContaining({rule: "missing-title", severity: "block"}),
+    ]));
+
+    await app.confirmOverride();
+
+    expect(vi.mocked(Requests.axiosPost).mock.calls[0]?.[0]).toBe(
+      ADMIN_URLS.ajaxItemPublishOverride(),
+    );
+    expect(vi.mocked(Requests.axiosPost).mock.calls[0]?.[1]).toEqual({
+      findings,
+      itemId,
+    });
+    await vi.waitFor(() => {
+      expect(Requests.axiosPost).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(Requests.axiosPost).mock.calls[1]?.[0]).toBe(
+        ADMIN_URLS.ajaxFeed(),
+      );
+    });
+    expect(vi.mocked(Requests.axiosPost).mock.calls[1]?.[1]).toEqual(
+      expect.objectContaining({
+        item: expect.objectContaining({status: STATUSES.PUBLISHED}),
+      }),
+    );
+    expect(app.state.overrideOpen).toBe(false);
+    expect(app.state.publishOverrides).toHaveLength(1);
+    expect(app.state.publishOverrides[0]).toMatchObject({findings, itemId});
+    expect(showToast).toHaveBeenLastCalledWith("Item published", "success");
+  });
+
   it("preserves manually selected and legacy publication dates", async () => {
     const customDate = Date.parse("2026-09-01T18:30");
     const draft = mount(new EditItemApp(props()));
@@ -463,6 +522,11 @@ describe("admin editor autosave", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(Requests.axiosPost).toHaveBeenCalledOnce();
 
+    draft.onUpdateItemMeta({
+      categories: ["category-1"],
+      description: "<p>Short body.</p>",
+      title: "Draft title",
+    });
     itemStatusControl(draft)?.props.onValueChange(String(STATUSES.PUBLISHED));
     await vi.waitFor(() => expect(Requests.axiosPost).toHaveBeenCalledTimes(2));
     expect(draft.state.item.pubDateMs).toBe(customDate);
@@ -471,6 +535,8 @@ describe("admin editor autosave", () => {
     vi.mocked(Requests.axiosPost).mockClear();
     const legacy = mount(new EditItemApp({
       ...props({
+        categories: [{id: "category-1"}],
+        description: "<p>Short body.</p>",
         guid: "legacyitem1",
         id: "legacyitem1",
         pubDateMs: customDate,

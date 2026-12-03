@@ -44,6 +44,29 @@ page.
 <img width="1770" height="1094" alt="Screenshot 2026-09-22 at 1 24 26 PM" src="https://github.com/user-attachments/assets/b088d2f7-c360-4776-a9a5-6787dfc5e281" />
 
 
+## Pre-publish checklist
+
+The editor runs a checklist as you edit and again when you choose to publish.
+Each finding names the field it concerns; select a finding to jump to that
+field. **Blocking** findings stop the item from becoming Published until you
+confirm **Publish anyway**. That confirmation records the item, every finding
+it suppressed, and the time in the editor's **Override history**, then saves the
+item as Published. **Advisory** findings are informational and never block.
+
+The rules are deterministic and make no network request. They cover missing
+structure such as a title, SEO description, category, or series number; broken
+internal links; images without alternative text; placeholder text; a slug that
+collides with another item; a future publication date; repeated words; stray
+whitespace; straight quotes where the house style uses curly ones; and heading
+levels that skip a step. Earlier overrides remain listed under **Override
+history** in the checklist panel. Autosaving an Unpublished draft never runs the
+gate; only the Published transition does. The public feed and JSON item output
+gain no checklist fields.
+
+API callers can run the same rules without writing anything by sending the item
+payload to `POST /api/v1/items/checklist/`. Findings are returned for the caller
+to act on and never block the request.
+
 ## Upload media
 
 Media uploads require an R2 bucket attached to the instance. If the uploader is

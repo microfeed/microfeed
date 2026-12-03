@@ -46,6 +46,9 @@ export const SNAPSHOT_TABLES = {
     "item_series",
     "contact_messages",
     "media_library",
+    // The override audit is part of the authored record, not deployment
+    // state, so it crosses a snapshot boundary with the item.
+    "item_publish_overrides",
   ],
   ephemeral: [
     "item_create_idempotency",

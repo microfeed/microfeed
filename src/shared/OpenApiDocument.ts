@@ -1,6 +1,7 @@
 import {createDocument} from "zod-openapi";
 import {
   apiChannelInputSchema,
+  apiChecklistResponseSchema,
   apiErrorSchema,
   apiFeedSchema,
   apiIdempotencyKeySchema,
@@ -230,6 +231,34 @@ export const OPENAPI_DOCUMENT = createDocument({
         },
         responses: {
           "200": success(apiItemValidationResponseSchema),
+          "400": error("The request body is invalid."),
+          "401": error("The Bearer credential is missing or invalid."),
+        },
+      },
+    },
+    "/items/checklist/": {
+      post: {
+        security: writeSecurity,
+        operationId: "checkItemForPublication",
+        summary: "Check an item before publishing",
+        description:
+          "Runs the deterministic pre-publish checklist over the supplied item " +
+          "without creating, updating, uploading, or invalidating anything. " +
+          "Findings are advisory to the caller and never block a write. Send the " +
+          "same item input as item creation or update; include the item id to " +
+          "exclude that item's own URL from the slug-collision check. The " +
+          "versioned item contract does not carry categories or series, so the " +
+          "missing-category finding is expected for API-written items until the " +
+          "dashboard editor assigns one. Internal link checks use only the paths " +
+          "this instance can enumerate, so an unrecognised asset or API path is " +
+          "not reported.",
+        tags: ["Items"],
+        requestBody: {
+          required: true,
+          content: {"application/json": {schema: apiItemInputSchema}},
+        },
+        responses: {
+          "200": success(apiChecklistResponseSchema),
           "400": error("The request body is invalid."),
           "401": error("The Bearer credential is missing or invalid."),
         },

@@ -5,6 +5,7 @@ import AdminShell from "../../../../layouts/AdminShell.astro";
 import {env} from "cloudflare:workers";
 import {listCategories} from "@/server/categories/service";
 import {listSeries} from "@/server/series/service";
+import {loadChecklistContext} from "@/server/items/checklist";
 
 const {feedContent, onboardingResult} = Astro.locals;
 if (!feedContent || !onboardingResult) {
@@ -12,6 +13,10 @@ if (!feedContent || !onboardingResult) {
 }
 const categories = await listCategories(env.FEED_DB);
 const series = await listSeries(env.FEED_DB);
+const checklistContext = await loadChecklistContext(env.FEED_DB, {
+  categories,
+  series,
+});
 ---
 
 <AdminShell
@@ -21,7 +26,7 @@ const series = await listSeries(env.FEED_DB);
   {onboardingResult}
   pageTitle="Add new item"
 >
-  <EditItemApp client:only="react" categories={categories} {feedContent} {onboardingResult} series={series}>
+  <EditItemApp client:only="react" categories={categories} {checklistContext} {feedContent} {onboardingResult} series={series}>
     <AdminPageFallback slot="fallback" kind="form" />
   </EditItemApp>
 </AdminShell>

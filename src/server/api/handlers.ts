@@ -15,6 +15,7 @@ import {
   apiUploadInputSchema,
 } from "@/shared/ApiSchemas";
 import {STATUSES} from "@/shared/Constants";
+import {checkItemForPublication} from "@/shared/PrePublishChecklist";
 import {
   getIdFromSlug,
   randomHex,
@@ -28,6 +29,10 @@ import {
   deleteItem as deleteItemRecord,
   updateItem as updateItemRecord,
 } from "@/server/items/service";
+import {
+  checklistItemFromApiInput,
+  loadChecklistContext,
+} from "@/server/items/checklist";
 import {
   claimItemCreateIdempotency,
   completeItemCreateIdempotency,
@@ -666,6 +671,27 @@ export const validateApiItem: APIRoute = async ({request}) => {
   return parsed.success
     ? jsonResponse({valid: true})
     : jsonResponse({error: "Invalid item."}, {status: 400});
+};
+
+export const checkApiItem: APIRoute = async ({request}) => {
+  const parsed = apiItemInputSchema.safeParse(await request.json().catch(
+    () => null,
+  ));
+  if (!parsed.success) {
+    return jsonResponse({error: "Invalid item."}, {status: 400});
+  }
+  const itemId = typeof parsed.data.id === "string" && parsed.data.id
+    ? parsed.data.id
+    : undefined;
+  const context = await loadChecklistContext(env.FEED_DB, {
+    ...(itemId ? {itemId} : {}),
+  });
+  return jsonResponse({
+    findings: checkItemForPublication(
+      checklistItemFromApiInput(parsed.data),
+      context,
+    ),
+  });
 };
 
 export const getApiItem: APIRoute = ({params, request}) =>

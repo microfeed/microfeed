@@ -309,6 +309,11 @@ describe("API access decisions", () => {
       kind: "integration",
       legacy: false,
     });
+    expect(apiPathDetails(`${API_BASE_PATH}items/checklist/`)).toEqual({
+      canonicalPath: `${API_BASE_PATH}items/checklist/`,
+      kind: "integration",
+      legacy: false,
+    });
     expect(apiPathDetails(`${API_BASE_PATH}pages/page-id/`)).toEqual({
       canonicalPath: `${API_BASE_PATH}pages/page-id/`,
       kind: "integration",

@@ -165,6 +165,7 @@ describe("generated API reference", () => {
       "/feed/",
       "/items/",
       "/items/validate/",
+      "/items/checklist/",
       "/items/{itemId}/",
       "/pages/",
       "/pages/validate/",

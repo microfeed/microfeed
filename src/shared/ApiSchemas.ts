@@ -7,6 +7,7 @@ import {normalizeItemSlug} from "./ItemUrls";
 
 import {API_KEY_SCOPES} from "./Api";
 import {STATUSES} from "./Constants";
+import {checklistFindingSchema} from "./PrePublishChecklist";
 import {
   PAGE_META_DESCRIPTION_MAX_LENGTH,
   PAGE_SLUG_MAX_LENGTH,
@@ -124,6 +125,12 @@ export const apiItemCreateResponseSchema = z.object({
 export const apiItemValidationResponseSchema = z.object({
   valid: z.literal(true),
 }).meta({id: "ItemValidationResponse"});
+
+export const apiChecklistResponseSchema = z.object({
+  findings: z.array(checklistFindingSchema).meta({
+    description: "Deterministic pre-publish findings. They never block a write; the caller decides what to do with them.",
+  }),
+}).meta({id: "ChecklistResponse"});
 
 export const apiItemOutputSchema = apiItemInputSchema.extend({
   authors: z.array(identitySchema.pick({name: true, url: true})).optional(),
