@@ -1,15 +1,14 @@
 import {env} from "cloudflare:workers";
 import type {APIRoute} from "astro";
 
-import {jsonResponse} from "@/server/http";
+import {AiRequestError, AiUnavailableError} from "@/server/ai/errors";
 import {generateSeoDescription} from "@/server/ai/seo-description";
 import {
-  AiRequestError,
-  AiUnavailableError,
   getAiSettingsView,
   loadAiConnection,
   saveAiSettings,
 } from "@/server/ai/settings";
+import {jsonResponse} from "@/server/http";
 
 async function respond(action: () => Promise<unknown>): Promise<Response> {
   try {

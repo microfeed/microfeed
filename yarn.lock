@@ -9982,6 +9982,14 @@ __metadata:
   languageName: node
   linkType: hard
 
+"microfeed-theme-index@workspace:themes/index":
+  version: 0.0.0-use.local
+  resolution: "microfeed-theme-index@workspace:themes/index"
+  dependencies:
+    "@microfeed/theme-kit": "workspace:^"
+  languageName: unknown
+  linkType: soft
+
 "microfeed@workspace:.":
   version: 0.0.0-use.local
   resolution: "microfeed@workspace:."

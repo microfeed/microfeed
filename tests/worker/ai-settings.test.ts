@@ -1,10 +1,9 @@
 import {env} from "cloudflare:workers";
 import {beforeEach, describe, expect, it} from "vitest";
 
+import {AiRequestError, AiUnavailableError} from "@/server/ai/errors";
 import {generateSeoDescription} from "@/server/ai/seo-description";
 import {
-  AiRequestError,
-  AiUnavailableError,
   getAiSettingsView,
   loadAiConnection,
   saveAiSettings,
