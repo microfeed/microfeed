@@ -42,6 +42,8 @@ describe("proofreading source extraction", () => {
       "<p>See example.com/teh for details.</p>",
       "<p>“Line one<br>teh line two”</p>",
       "<p>“outer “inner” tail”</p>",
+      "<p>‘It’s a teh note’</p>",
+      "<p>‘outer ‘inner’ tail’</p>",
       "<div class=\"ql-code-block-container\"><div class=\"ql-code-block\">const teh = 1;</div></div>",
     ].join(""));
     for (const value of [
@@ -54,6 +56,7 @@ describe("proofreading source extraction", () => {
       "editor@example.com",
       "example.com/teh",
       "teh line two",
+      "a teh note",
       "inner",
       "const teh",
     ]) {
@@ -68,6 +71,14 @@ describe("proofreading source extraction", () => {
     const extracted = extractProofreadingText("<p>It is alot of work.</p>");
     expect(extracted.text).toContain("alot");
     expect(extracted.excluded).toEqual([]);
+  });
+
+  it("does not mistake dotted product names for URLs", () => {
+    const extracted = extractProofreadingText(
+      "<p>Node.js and Kiran.Brahma are names, not addresses.</p>",
+    );
+    expect(extracted.text).toContain("Node.js");
+    expect(extracted.text).toContain("Kiran.Brahma");
   });
 });
 

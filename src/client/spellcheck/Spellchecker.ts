@@ -40,6 +40,41 @@ export interface SpellcheckResult {
   proposals: ProofreadingProposal[];
 }
 
+/**
+ * Underlined words that have no proposal the author can act on. A word that
+ * produced a suggestion stays out of this list even after the author rejects
+ * it, because the rejection is a decision, not a missing suggestion.
+ */
+export function unresolvedSpellingWords(
+  result: Pick<SpellcheckResult, "dictionaryWords" | "misspelledWords">,
+): string[] {
+  const proposed = new Set(
+    Object.values(result.dictionaryWords).map((word) => normalizedWord(word)),
+  );
+  return result.misspelledWords.filter(
+    (word) => !proposed.has(normalizedWord(word)),
+  );
+}
+
+/**
+ * Words that should still be underlined. Rejecting a suggestion hides both
+ * its replacement and its underline, so the same misspelling does not look
+ * actionable after the author has dismissed it.
+ */
+export function spellingWordsForHighlight(
+  result: Pick<SpellcheckResult, "dictionaryWords" | "misspelledWords">,
+  rejectedFingerprints: ReadonlySet<string>,
+): string[] {
+  const suppressed = new Set(
+    Object.entries(result.dictionaryWords)
+      .filter(([fingerprint]) => rejectedFingerprints.has(fingerprint))
+      .map(([, word]) => normalizedWord(word)),
+  );
+  return result.misspelledWords.filter(
+    (word) => !suppressed.has(normalizedWord(word)),
+  );
+}
+
 interface Suggestion {
   distance: number;
   replacement: string;
@@ -47,6 +82,11 @@ interface Suggestion {
 
 function normalizedWord(word: string): string {
   return word.replaceAll("’", "'").toLocaleLowerCase();
+}
+
+/** Accept “U.S.” as the same personal entry as the token “U.S”. */
+function personalWordKey(word: string): string {
+  return normalizedWord(word).replace(/[.'’]+$/u, "");
 }
 
 function isAcronym(word: string): boolean {
@@ -241,7 +281,7 @@ export function checkSpelling(
   },
 ): SpellcheckResult {
   const personal = new Set(
-    (options.personalWords ?? []).map((word) => normalizedWord(word)),
+    (options.personalWords ?? []).map((word) => personalWordKey(word)),
   );
   const misspelled = new Set<string>();
   const proposals: ProofreadingProposal[] = [];

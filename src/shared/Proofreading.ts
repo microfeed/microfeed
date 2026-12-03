@@ -131,14 +131,58 @@ const EXCLUDED_TAGS = new Set([
 ]);
 
 /**
- * A URL in prose is either scheme-qualified, protocol-relative, or a bare
- * domain with an optional path, query, port, or fragment. Erring toward
- * treating a dotted token as a URL only under-reports a correction, whereas
- * missing one lets a checker rewrite an address.
+ * Broad candidate matcher; `urlRanges` decides whether a bare dotted token is
+ * really an address. A scheme, `www.`, or a protocol-relative prefix is always
+ * an address; a bare token needs a path, a port, an IP shape, a common suffix,
+ * or to be entirely lowercase.
  */
 const URL_PATTERN =
   /(?:^|[\s([{<,;:])(?:(?:[a-z][a-z0-9+.-]*:\/\/|www\.|\/\/)[^\s<>"“”‘’]+|(?:(?:[a-z0-9-]+\.)+[a-z]{2,}|(?:\d{1,3}\.){3}\d{1,3})(?::\d+)?(?:[/?#][^\s<>"“”‘’]*)?)/giu;
 const EMAIL_PATTERN = /\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/gu;
+
+/**
+ * A dotted token with a path, port, scheme, or common public suffix is a URL.
+ * Requiring one of those keeps names such as `Node.js` and `Kiran.Brahma` out
+ * of the URL mask; without the constraint every dotted word becomes "a URL"
+ * and a genuine misspelling is silently ignored.
+ */
+const COMMON_TLDS = new Set([
+  "ai", "app", "at", "au", "be", "biz", "blog", "br", "ca", "ch", "cloud",
+  "cn", "co", "com", "de", "design", "dev", "dk", "edu", "es", "fi", "fr",
+  "gov", "hk", "ie", "in", "info", "int", "io", "it", "jp", "kr", "life",
+  "live", "me", "mil", "mx", "net", "news", "nl", "no", "nz", "online", "org",
+  "pl", "pro", "ru", "se", "sg", "site", "store", "studio", "systems", "tech",
+  "top", "tw", "uk", "us", "website", "world", "xyz", "za",
+]);
+const URL_PREFIX = /^[\s([{<,;:]/u;
+
+function isLikelyUrl(value: string): boolean {
+  const lower = value.toLocaleLowerCase();
+  if (/^(?:[a-z][a-z0-9+.-]*:\/\/|www\.|\/\/)/u.test(lower)) return true;
+  const trimmed = lower.replace(/[.,;:!?()[\]{}]+$/u, "");
+  if (/^(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?$/u.test(trimmed)) return true;
+  if (/[/?#]/u.test(trimmed) || /:\d+$/u.test(trimmed)) return true;
+  const tld = trimmed.split(".").pop() ?? "";
+  if (COMMON_TLDS.has(tld)) return true;
+  // A lowercase dotted token is URL-like even with an uncommon suffix, so a
+  // real ccTLD such as `.sh` is never mistaken for a filename. A capitalized
+  // token (`Node.js`, `Kiran.Brahma`) is prose or software, not an address.
+  return !/[A-Z]/u.test(value);
+}
+
+function urlRanges(text: string): ProofreadingRange[] {
+  const ranges: ProofreadingRange[] = [];
+  for (const match of text.matchAll(URL_PATTERN)) {
+    if (match.index === undefined) continue;
+    const raw = match[0];
+    const prefixLength = URL_PREFIX.test(raw[0] ?? "") ? 1 : 0;
+    const candidate = raw.slice(prefixLength);
+    if (!candidate || !isLikelyUrl(candidate)) continue;
+    const start = match.index + prefixLength;
+    ranges.push({end: start + candidate.length, start});
+  }
+  return ranges;
+}
 
 const CURLY_QUOTE_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["“", "”"],
@@ -233,6 +277,15 @@ export function quotedRangesInText(text: string): ProofreadingRange[] {
       continue;
     }
     if (character === "”" || character === "’") {
+      // A curly apostrophe inside a single-quoted phrase (“‘It’s fine’”)
+      // must not close the quotation early. A closing quote is followed by
+      // whitespace, punctuation, or the end of the text, never a letter.
+      if (
+        character === "’" &&
+        /[\p{L}\p{M}]/u.test(text[index + 1] ?? "")
+      ) {
+        continue;
+      }
       closeCurly(character, index);
       continue;
     }
@@ -307,7 +360,7 @@ export function extractProofreadingText(html: string): ProofreadingSource {
   for (const child of fragment.childNodes) visit(child);
 
   excluded.push(
-    ...patternRanges(text, URL_PATTERN),
+    ...urlRanges(text),
     ...patternRanges(text, EMAIL_PATTERN),
     ...quotedRangesInText(text),
   );

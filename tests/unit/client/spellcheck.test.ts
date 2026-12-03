@@ -1,9 +1,15 @@
 import {beforeAll, describe, expect, it} from "vitest";
 
-import {checkSpelling, type SpellDictionary} from "@/client/spellcheck/Spellchecker";
+import {
+  checkSpelling,
+  spellingWordsForHighlight,
+  unresolvedSpellingWords,
+  type SpellDictionary,
+} from "@/client/spellcheck/Spellchecker";
 import {loadDictionary} from "@/client/spellcheck/dictionaries";
 import {
   extractProofreadingText,
+  proposalFingerprint,
   type ProofreadingSource,
 } from "@/shared/Proofreading";
 
@@ -63,6 +69,30 @@ describe("local spelling", () => {
     );
     expect(result.misspelledWords).toEqual([]);
     expect(result.proposals).toEqual([]);
+  });
+
+  it("accepts a personal abbreviation with trailing punctuation", () => {
+    const result = checkSpelling(
+      source("<p>Kiran.Brahma. writes here.</p>"),
+      {dictionary: us, personalWords: ["Kiran.Brahma."]},
+    );
+    expect(result.misspelledWords).not.toContain("Kiran.Brahma");
+  });
+
+  it("separates unresolved words from rejected suggestions", () => {
+    const fingerprint = proposalFingerprint({
+      category: "typo" as const,
+      original: "teh",
+      replacement: "the",
+    });
+    const result = {
+      dictionaryWords: {[fingerprint]: "teh"},
+      misspelledWords: ["teh"],
+    };
+    expect(unresolvedSpellingWords(result)).toEqual([]);
+    expect(spellingWordsForHighlight(result, new Set())).toEqual(["teh"]);
+    expect(spellingWordsForHighlight(result, new Set([fingerprint])))
+      .toEqual([]);
   });
 
   it("proposes a typo but never a distant rewrite", () => {

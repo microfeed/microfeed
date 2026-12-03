@@ -82,6 +82,10 @@ import type {SaveItemDraftInput} from "@/client/webmcp/schemas";
 import SpellcheckController, {
   type SpellcheckState,
 } from "@/client/spellcheck/controller";
+import {
+  spellingWordsForHighlight,
+  unresolvedSpellingWords,
+} from "@/client/spellcheck/Spellchecker";
 import {currentParagraphHtml} from "@/client/spellcheck/paragraph";
 import {
   normalizePersonalWords,
@@ -455,12 +459,12 @@ export default class EditItemApp extends React.Component<Props, any> {
           ...(status === "excluded"
             ? {
                 manualReason:
-                  "This change is inside code, a link, or a quotation.",
+                  "This change is inside protected text (code, a link, a quotation, or a URL).",
               }
             : status === "ambiguous"
               ? {
                   manualReason:
-                    "This change spans formatting or appears more than once.",
+                    "This change can’t be applied verbatim (for example, it spans formatting or occurs more than once).",
                 }
               : {}),
           proposal,
@@ -474,35 +478,14 @@ export default class EditItemApp extends React.Component<Props, any> {
    * rejected it, so a rejection does not resurface as an unresolved word.
    */
   proofreadingUnresolvedWords(): string[] {
-    const local = this.state.spellcheck.proposals as ProofreadingProposal[];
-    const dictionaryWords = this.state.spellcheck.dictionaryWords as
-      Record<string, string>;
-    const proposed = new Set(
-      local
-        .map((proposal) => dictionaryWords[proposalFingerprint(proposal)])
-        .filter((word): word is string => typeof word === "string")
-        .map((word) => word.toLocaleLowerCase()),
-    );
-    return (this.state.spellcheck.misspelledWords as string[]).filter(
-      (word) => !proposed.has(word.toLocaleLowerCase()),
-    );
+    return unresolvedSpellingWords(this.state.spellcheck);
   }
 
   /** Underlines for words that still have an open suggestion. */
   proofreadingUnderlinedWords(): string[] {
-    const rejected = new Set<string>(this.state.rejectedFingerprints);
-    const dictionaryWords = this.state.spellcheck.dictionaryWords as
-      Record<string, string>;
-    const suppressed = new Set(
-      (this.state.spellcheck.proposals as ProofreadingProposal[])
-        .filter((proposal) =>
-          rejected.has(proposalFingerprint(proposal)))
-        .map((proposal) => dictionaryWords[proposalFingerprint(proposal)])
-        .filter((word): word is string => typeof word === "string")
-        .map((word) => word.toLocaleLowerCase()),
-    );
-    return (this.state.spellcheck.misspelledWords as string[]).filter(
-      (word) => !suppressed.has(word.toLocaleLowerCase()),
+    return spellingWordsForHighlight(
+      this.state.spellcheck,
+      new Set(this.state.rejectedFingerprints),
     );
   }
 
@@ -528,7 +511,8 @@ export default class EditItemApp extends React.Component<Props, any> {
     const result = applyProofreadingProposal(html, suggestion.proposal);
     if (!result.applied) {
       showToast(
-        "That suggestion spans formatting. Fix it in the editor instead.",
+        suggestion.manualReason ??
+          "That suggestion can’t be applied automatically. Fix it in the editor instead.",
         "error",
       );
       return;
