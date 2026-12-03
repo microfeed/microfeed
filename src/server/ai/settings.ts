@@ -7,6 +7,9 @@ import {
   AI_MAX_MODEL_LENGTH,
   type AiSettingsInput,
   type AiSettingsView,
+  type AiSpellingVariant,
+  isSpellingVariant,
+  normalizePersonalWords,
 } from "@/shared/AiSettings";
 import type {AiTransport} from "./client";
 import {AiRequestError, AiUnavailableError} from "./errors";
@@ -17,6 +20,12 @@ interface AiRow extends Record<string, unknown> {
   base_url: string;
   extra_instructions: string | null;
   model: string;
+  spelling_variant: string;
+}
+
+export interface ProofreadingSettings {
+  personalWords: string[];
+  spellingVariant: AiSpellingVariant;
 }
 
 /**
@@ -54,10 +63,42 @@ function rowFromDb(database: D1Database): Promise<AiRow | null> {
   return database.prepare("SELECT * FROM ai_settings WHERE id = 1").first<AiRow>();
 }
 
+export async function listPersonalWords(
+  database: D1Database,
+): Promise<string[]> {
+  const result = await database.prepare(
+    "SELECT word FROM spelling_dictionary ORDER BY word COLLATE NOCASE",
+  ).all<{word: string}>();
+  return result.results.map((row) => row.word);
+}
+
+/**
+ * The proofreading settings the editor and the settings page need. Kept
+ * separate from the AI connection view so the editor never receives the
+ * encrypted-key metadata it cannot use.
+ */
+export async function getProofreadingSettings(
+  database: D1Database,
+): Promise<ProofreadingSettings> {
+  const [row, personalWords] = await Promise.all([
+    rowFromDb(database),
+    listPersonalWords(database),
+  ]);
+  return {
+    personalWords,
+    spellingVariant: isSpellingVariant(row?.spelling_variant)
+      ? row.spelling_variant
+      : "us",
+  };
+}
+
 export async function getAiSettingsView(
   runtimeEnv: Env,
 ): Promise<AiSettingsView> {
-  const row = await rowFromDb(runtimeEnv.FEED_DB);
+  const [row, personalWords] = await Promise.all([
+    rowFromDb(runtimeEnv.FEED_DB),
+    listPersonalWords(runtimeEnv.FEED_DB),
+  ]);
   return {
     apiKeyConfigured: Boolean(row?.api_key_ciphertext),
     apiKeyHint: row?.api_key_ciphertext ? row.api_key_hint : null,
@@ -65,6 +106,10 @@ export async function getAiSettingsView(
     encryptionAvailable: Boolean(runtimeEnv.BETTER_AUTH_SECRET?.trim()),
     extraInstructions: row?.extra_instructions ?? "",
     model: row?.model ?? AI_DEFAULT_MODEL,
+    personalWords,
+    spellingVariant: isSpellingVariant(row?.spelling_variant)
+      ? row.spelling_variant
+      : "us",
   };
 }
 
@@ -86,6 +131,20 @@ export async function saveAiSettings(
     throw new AiRequestError(
       `Extra instructions can be up to ${AI_MAX_EXTRA_INSTRUCTIONS} characters.`,
     );
+  }
+  const spellingVariant = input.spellingVariant ?? row?.spelling_variant ?? "us";
+  if (!isSpellingVariant(spellingVariant)) {
+    throw new AiRequestError("Choose US or UK spelling.");
+  }
+  let personalWords: string[] | undefined;
+  if (input.personalWords !== undefined) {
+    try {
+      personalWords = normalizePersonalWords(input.personalWords);
+    } catch (error) {
+      throw new AiRequestError(
+        error instanceof Error ? error.message : "Invalid personal word.",
+      );
+    }
   }
 
   let ciphertext = row?.api_key_ciphertext ?? null;
@@ -112,17 +171,43 @@ export async function saveAiSettings(
   }
 
   await runtimeEnv.FEED_DB.prepare(`
-    INSERT INTO ai_settings (id, base_url, model, api_key_ciphertext, api_key_hint, extra_instructions, updated_at)
-    VALUES (1, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+    INSERT INTO ai_settings (id, base_url, model, api_key_ciphertext, api_key_hint, extra_instructions, spelling_variant, updated_at)
+    VALUES (1, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
     ON CONFLICT (id) DO UPDATE SET
       base_url = excluded.base_url,
       model = excluded.model,
       api_key_ciphertext = excluded.api_key_ciphertext,
       api_key_hint = excluded.api_key_hint,
       extra_instructions = excluded.extra_instructions,
+      spelling_variant = excluded.spelling_variant,
       updated_at = CURRENT_TIMESTAMP
-  `).bind(baseUrl, model, ciphertext, hint, extraInstructions || null).run();
+  `).bind(
+    baseUrl,
+    model,
+    ciphertext,
+    hint,
+    extraInstructions || null,
+    spellingVariant,
+  ).run();
+  if (personalWords) {
+    await replacePersonalWords(runtimeEnv.FEED_DB, personalWords);
+  }
   return getAiSettingsView(runtimeEnv);
+}
+
+/** Replace the whole list so remove and add are one visible save. */
+export async function replacePersonalWords(
+  database: D1Database,
+  words: readonly string[],
+): Promise<void> {
+  await database.batch([
+    database.prepare("DELETE FROM spelling_dictionary"),
+    ...words.map((word) =>
+      database.prepare(
+        "INSERT INTO spelling_dictionary (word) VALUES (?)",
+      ).bind(word)
+    ),
+  ]);
 }
 
 /**

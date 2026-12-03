@@ -4911,6 +4911,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/nspell@npm:^2":
+  version: 2.1.6
+  resolution: "@types/nspell@npm:2.1.6"
+  dependencies:
+    "@types/node": "npm:*"
+  checksum: 10/3da3eb7511232b72f432f3031b873dd39269238d1de032a59f76f1ebc2726a9bfdc8d47883ebb3eb1a5a798037ba110ccebb29bf8202772728ac5badb914e3de
+  languageName: node
+  linkType: hard
+
 "@types/parse5@npm:^6.0.0":
   version: 6.0.3
   resolution: "@types/parse5@npm:6.0.3"
@@ -6774,6 +6783,20 @@ __metadata:
   dependencies:
     dequal: "npm:^2.0.0"
   checksum: 10/3cc5f903d02d279d6dc4aa71ab6ed9898b9f4d1f861cc5421ce7357893c21b9520de78afb203c92bd650a6977ad0ca98195453a0707a39958cf5fea3b0a8ddd8
+  languageName: node
+  linkType: hard
+
+"dictionary-en-gb@npm:3.0.0":
+  version: 3.0.0
+  resolution: "dictionary-en-gb@npm:3.0.0"
+  checksum: 10/3cf93eec9171cafbe8a99da099a6be03f7f9a8ddd7f50e8ca6e71d24a60155094bd114f93848da50958b47617995b7541db2f35b78c85785a739b92ca309a093
+  languageName: node
+  linkType: hard
+
+"dictionary-en@npm:4.0.0":
+  version: 4.0.0
+  resolution: "dictionary-en@npm:4.0.0"
+  checksum: 10/98166d2d9ae783f4dc5170e6e50c71fc9ae69935f209af96dca1bd3d782bfeba2b3b872a10502a1dd9635b225d1e0109b16265d54cfd74460ee355829d78a9cf
   languageName: node
   linkType: hard
 
@@ -10017,6 +10040,7 @@ __metadata:
     "@tanstack/react-table": "npm:^8.5.28"
     "@types/mustache": "npm:^4.2.6"
     "@types/node": "npm:^24.0.0"
+    "@types/nspell": "npm:^2"
     "@types/react": "npm:^18.3.0"
     "@types/react-dom": "npm:^18.3.0"
     "@types/semver": "npm:^7.8.0"
@@ -10030,6 +10054,8 @@ __metadata:
     class-variance-authority: "npm:^0.7.1"
     clsx: "npm:^1.2.1"
     cropperjs: "npm:^1.5.12"
+    dictionary-en: "npm:4.0.0"
+    dictionary-en-gb: "npm:3.0.0"
     esbuild: "npm:^0.28.2"
     fast-xml-builder: "npm:^1.3.0"
     fast-xml-validator: "npm:^1.4.1"
@@ -10040,6 +10066,7 @@ __metadata:
     miniflare: "npm:4.20260722.1"
     mustache: "npm:^4.2.0"
     nanostores: "npm:^1.0.1"
+    nspell: "npm:2.1.5"
     parse5: "npm:^7.3.0"
     postcss: "npm:^8.5.25"
     quill: "npm:^2.0.3"
@@ -10904,6 +10931,15 @@ __metadata:
     path-key: "npm:^4.0.0"
     unicorn-magic: "npm:^0.3.0"
   checksum: 10/1a1b50aba6e6af7fd34a860ba2e252e245c4a59b316571a990356417c0cdf0414cabf735f7f52d9c330899cb56f0ab804a8e21fb12a66d53d7843e39ada4a3b6
+  languageName: node
+  linkType: hard
+
+"nspell@npm:2.1.5":
+  version: 2.1.5
+  resolution: "nspell@npm:2.1.5"
+  dependencies:
+    is-buffer: "npm:^2.0.0"
+  checksum: 10/f5ec8fa46925e526ac22d0c0a16571ee773504461d481ef757c466a969cebd5e1e5c3b848f553a01c1186520d8ae95958e2e13b2a2587e2340258c64d42222ec
   languageName: node
   linkType: hard
 

@@ -3,6 +3,8 @@ import react from "@astrojs/react";
 import type {AstroIntegration} from "astro";
 import {defineConfig, sessionDrivers} from "astro/config";
 import {readFile, writeFile} from "node:fs/promises";
+
+import {spellDictionaryAssets} from "./scripts/spell-dictionary-assets";
 import type {Connect, Plugin} from "vite";
 
 import {
@@ -153,6 +155,7 @@ export default defineConfig({
       include: ["better-auth/client/plugins", "better-auth/react"],
     },
     plugins: [
+      spellDictionaryAssets(),
       allowSandboxedThemePreviewAssets(),
       optimizeWorkerDependencies(),
     ],

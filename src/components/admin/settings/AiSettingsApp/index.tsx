@@ -2,6 +2,7 @@ import {useEffect, useState} from "react";
 import axios from "axios";
 
 import {showToast} from "@/client/ToastUtils";
+import AdminRadioGroup from "@/components/admin/shared/AdminRadioGroup";
 import {Button} from "@/components/ui/button";
 import {Field, FieldDescription, FieldLabel} from "@/components/ui/field";
 import {Input} from "@/components/ui/input";
@@ -10,7 +11,11 @@ import {
   AI_DEFAULT_BASE_URL,
   AI_DEFAULT_MODEL,
   AI_MAX_EXTRA_INSTRUCTIONS,
+  AI_SPELLING_VARIANTS,
+  AI_SPELLING_VARIANT_LABELS,
+  normalizePersonalWords,
   type AiSettingsView,
+  type AiSpellingVariant,
 } from "@/shared/AiSettings";
 import {ADMIN_URLS} from "@/shared/StringUtils";
 import SettingsBase from "../SettingsBase";
@@ -27,6 +32,10 @@ export default function AiSettingsApp() {
   const [model, setModel] = useState(AI_DEFAULT_MODEL);
   const [instructions, setInstructions] = useState("");
   const [apiKey, setApiKey] = useState("");
+  const [personalWords, setPersonalWords] = useState<string[]>([]);
+  const [personalWordDraft, setPersonalWordDraft] = useState("");
+  const [spellingVariant, setSpellingVariant] =
+    useState<AiSpellingVariant>("us");
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState("");
 
@@ -36,6 +45,24 @@ export default function AiSettingsApp() {
     setModel(view.model);
     setInstructions(view.extraInstructions);
     setApiKey("");
+    setPersonalWords(view.personalWords);
+    setPersonalWordDraft("");
+    setSpellingVariant(view.spellingVariant);
+  };
+
+  const addPersonalWord = () => {
+    try {
+      setPersonalWords(normalizePersonalWords([
+        ...personalWords,
+        personalWordDraft,
+      ]));
+      setPersonalWordDraft("");
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : "That is not a single word.",
+        "error",
+      );
+    }
   };
 
   useEffect(() => {
@@ -44,7 +71,7 @@ export default function AiSettingsApp() {
       .catch(() => setLoadError("Could not load AI settings. Refresh to try again."));
   }, []);
 
-  const save = async (changes: Record<string, string>, message = "Updated!") => {
+  const save = async (changes: Record<string, unknown>, message = "Updated!") => {
     setSaving(true);
     try {
       const response = await axios.patch<AiSettingsView>(ADMIN_URLS.ajaxAiSettings(), changes);
@@ -61,7 +88,7 @@ export default function AiSettingsApp() {
   return (
     <SettingsBase
       currentType={AI_SUBMIT_KEY}
-      description="Connect Ollama Cloud so the SEO / GEO section can draft a 120–140 character description from your post."
+      description="Connect Ollama Cloud for SEO descriptions, grammar suggestions, and other AI writing help. Spelling is checked in your browser and never sent anywhere."
       submitForType={saving ? AI_SUBMIT_KEY : null}
       submitting={saving}
       title="AI assistant"
@@ -101,10 +128,86 @@ export default function AiSettingsApp() {
             placeholder="For example: first person, calm tone, avoid jargon."
             onChange={(event) => setInstructions(event.target.value)} />
         </Field>
+        <Field className="md:col-span-2 border-t pt-5">
+          <FieldLabel>Proofreading</FieldLabel>
+          <FieldDescription className="text-xs">
+            Spelling runs in this browser against a bundled dictionary. Words
+            you add here are accepted in every item.
+          </FieldDescription>
+          <div className="mt-3 max-w-md">
+            <AdminRadioGroup
+              disabled={disabled}
+              label="Spelling variant"
+              name="ai-spelling-variant"
+              onValueChange={(value) =>
+                setSpellingVariant(value as AiSpellingVariant)}
+              options={AI_SPELLING_VARIANTS.map((variant) => ({
+                label: AI_SPELLING_VARIANT_LABELS[variant],
+                value: variant,
+              }))}
+              value={spellingVariant}
+            />
+          </div>
+          <div className="mt-4 grid gap-2">
+            <FieldLabel htmlFor="ai-personal-word">Personal dictionary</FieldLabel>
+            <div className="flex max-w-md gap-2">
+              <Input
+                id="ai-personal-word"
+                autoComplete="off"
+                disabled={disabled}
+                placeholder="Add a name, product, or jargon word"
+                spellCheck={false}
+                value={personalWordDraft}
+                onChange={(event) => setPersonalWordDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  addPersonalWord();
+                }}
+              />
+              <Button
+                disabled={disabled || !personalWordDraft.trim()}
+                onClick={addPersonalWord}
+                type="button"
+                variant="outline"
+              >
+                Add
+              </Button>
+            </div>
+            {personalWords.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No personal words yet.
+              </p>
+            ) : (
+              <ul className="flex max-w-2xl flex-wrap gap-2">
+                {personalWords.map((word) => (
+                  <li
+                    className="flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-sm"
+                    key={word.toLocaleLowerCase()}
+                  >
+                    <span>{word}</span>
+                    <button
+                      aria-label={`Remove ${word} from the dictionary`}
+                      className="text-muted-foreground hover:text-destructive"
+                      disabled={disabled}
+                      onClick={() => setPersonalWords(
+                        personalWords.filter((entry) => entry !== word),
+                      )}
+                      type="button"
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </Field>
       </div>
       <div className="mt-6 flex flex-wrap gap-2">
         <Button type="button" disabled={disabled} onClick={() => save({
-          baseUrl, model, extraInstructions: instructions,
+          baseUrl, model, extraInstructions: instructions, personalWords,
+          spellingVariant,
           ...(apiKey ? {apiKey} : {}),
         })}>{saving ? "Updating..." : "Update"}</Button>
         {saved?.apiKeyConfigured && <Button type="button" variant="outline" disabled={disabled}

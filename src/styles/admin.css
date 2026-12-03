@@ -392,6 +392,18 @@ a {
   box-shadow: 0 3px 0 var(--color-brand-light);
 }
 
+/*
+  Local spelling underlines use the CSS Custom Highlight API so the stored
+  HTML is never touched by the checker.
+ */
+::highlight(microfeed-spelling) {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--destructive);
+  text-decoration-thickness: from-font;
+  text-underline-offset: 2px;
+}
+
 .ql-toolbar {
   @apply rounded-tl rounded-tr;
 }

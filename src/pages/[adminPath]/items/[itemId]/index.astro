@@ -13,6 +13,8 @@ import {
   listPublishOverrides,
   loadChecklistContext,
 } from "@/server/items/checklist";
+import {getProofreadingSettings} from "@/server/ai/settings";
+import {listRejectionFingerprints} from "@/server/proofreading/rejections";
 
 const itemId = Astro.params.itemId ?? "";
 const loaded = await loadFeed(env, Astro.request, {
@@ -28,6 +30,11 @@ const checklistContext = await loadChecklistContext(env.FEED_DB, {
   series,
 });
 const publishOverrides = await listPublishOverrides(env.FEED_DB, itemId);
+const proofreadingSettings = await getProofreadingSettings(env.FEED_DB);
+const proofreadingRejections = await listRejectionFingerprints(
+  env.FEED_DB,
+  itemId,
+);
 const item = loaded.content.items?.[0];
 const missing = !item || item.status === STATUSES.DELETED;
 if (missing) {
@@ -61,6 +68,8 @@ if (missing) {
         categories={categories}
         checklistContext={checklistContext}
         publishOverrides={publishOverrides}
+        proofreadingSettings={proofreadingSettings}
+        proofreadingRejections={proofreadingRejections}
         feedContent={loaded.content}
         onboardingResult={loaded.onboarding}
         series={series}

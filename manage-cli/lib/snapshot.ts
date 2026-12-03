@@ -71,6 +71,10 @@ export const SNAPSHOT_TABLES = {
     // deployment's BETTER_AUTH_SECRET, so it cannot cross a snapshot boundary;
     // operators re-enter the connection on the restored site.
     "ai_settings",
+    // Proofreading preferences and per-item rejections are disposable by
+    // design: losing them costs re-teaching, never item content.
+    "proofreading_rejections",
+    "spelling_dictionary",
     // Webhook endpoint secrets are encrypted with a deployment-specific key.
     // Endpoint configuration, delivery history, and the account-specific cost
     // guard therefore do not cross a snapshot boundary; operators recreate

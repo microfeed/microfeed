@@ -44,13 +44,32 @@ function optionalString(
   return value;
 }
 
+function optionalStringArray(
+  body: Record<string, unknown>,
+  key: string,
+): string[] | undefined {
+  const value = body[key];
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string")) {
+    throw new AiRequestError(`\`${key}\` must be a list of words.`);
+  }
+  return value as string[];
+}
+
 export const getAdminAiSettings: APIRoute = async () =>
   respond(() => getAiSettingsView(env));
 
 export const updateAdminAiSettings: APIRoute = async ({request}) =>
   respond(async () => {
     const body = await jsonBody(request);
-    const allowed = new Set(["apiKey", "baseUrl", "extraInstructions", "model"]);
+    const allowed = new Set([
+      "apiKey",
+      "baseUrl",
+      "extraInstructions",
+      "model",
+      "personalWords",
+      "spellingVariant",
+    ]);
     if (Object.keys(body).some((key) => !allowed.has(key))) {
       throw new AiRequestError("Unknown AI setting.");
     }
@@ -59,6 +78,8 @@ export const updateAdminAiSettings: APIRoute = async ({request}) =>
       baseUrl: optionalString(body, "baseUrl"),
       extraInstructions: optionalString(body, "extraInstructions"),
       model: optionalString(body, "model"),
+      personalWords: optionalStringArray(body, "personalWords"),
+      spellingVariant: optionalString(body, "spellingVariant"),
     });
   });
 

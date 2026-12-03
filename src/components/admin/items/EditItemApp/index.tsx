@@ -4,6 +4,7 @@ import {scrollExpandedAdminSectionIntoView} from "@/client/AdminSectionScroll";
 import {automaticItemSlug, itemUrl} from "@/shared/ItemUrls";
 import {mergeOverrides} from "@/shared/Seo";
 import React from 'react';
+import axios from "axios";
 import {Trash2Icon} from "lucide-react";
 import {navigate} from 'astro:transitions/client';
 import AdminPageApp from '@/components/admin/shared/AdminPageApp';
@@ -22,6 +23,9 @@ import AdminRadioGroup from "@/components/admin/shared/AdminRadioGroup";
 import {showToast} from "@/client/ToastUtils";
 import MediaManager from "./components/MediaManager";
 import ChecklistPanel from "./components/ChecklistPanel";
+import ProofreadingPanel, {
+  type ProofreadingSuggestion,
+} from "./components/ProofreadingPanel";
 import PublishOverrideDialog from "./components/ChecklistPanel/PublishOverrideDialog";
 import {
   ONBOARDING_TYPES,
@@ -75,6 +79,20 @@ import {
 import {nativeWebMcpAvailable} from "@/client/webmcp/feature-detection";
 import {WEBMCP_INTERACTION_HEADERS} from "@/shared/WebMcp";
 import type {SaveItemDraftInput} from "@/client/webmcp/schemas";
+import SpellcheckController, {
+  type SpellcheckState,
+} from "@/client/spellcheck/controller";
+import {currentParagraphHtml} from "@/client/spellcheck/paragraph";
+import {
+  normalizePersonalWords,
+  type AiSpellingVariant,
+} from "@/shared/AiSettings";
+import {
+  applyProofreadingProposal,
+  proofreadingProposalStatuses,
+  proposalFingerprint,
+  type ProofreadingProposal,
+} from "@/shared/Proofreading";
 
 const SUBMIT_STATUS__START = 1;
 
@@ -110,6 +128,20 @@ function itemSeriesNumber(item: Record<string, unknown>): string {
     : String(number);
 }
 
+function uniqueProposals(
+  proposals: readonly ProofreadingProposal[],
+): ProofreadingProposal[] {
+  const seen = new Set<string>();
+  const unique: ProofreadingProposal[] = [];
+  for (const proposal of proposals) {
+    const fingerprint = proposalFingerprint(proposal);
+    if (seen.has(fingerprint)) continue;
+    seen.add(fingerprint);
+    unique.push(proposal);
+  }
+  return unique;
+}
+
 function initItem(itemId: string) {
   return ({
     status: STATUSES.UNPUBLISHED,
@@ -128,6 +160,11 @@ interface Props {
   feedContent: FeedContent;
   itemId?: string;
   onboardingResult: OnboardingResult;
+  proofreadingRejections?: string[];
+  proofreadingSettings?: {
+    personalWords: string[];
+    spellingVariant: AiSpellingVariant;
+  };
   publishOverrides?: ChecklistOverrideRecord[];
   series: SeriesRecord[];
 }
@@ -143,6 +180,7 @@ export default class EditItemApp extends React.Component<Props, any> {
   private cleanupNavigationGuard?: () => void;
   private mounted = false;
   private publishRequested = false;
+  private spellcheckController: SpellcheckController;
   private webMcpController?: AbortController;
   private webMcpLoadVersion = 0;
   private webMcpSaveSignal?: AbortSignal;
@@ -157,9 +195,17 @@ export default class EditItemApp extends React.Component<Props, any> {
     this.onUpdateItemMeta = this.onUpdateItemMeta.bind(this);
     this.onUpdateItemStatus = this.onUpdateItemStatus.bind(this);
     this.saveSnapshot = this.saveSnapshot.bind(this);
+    this.acceptProofreading = this.acceptProofreading.bind(this);
+    this.rejectProofreading = this.rejectProofreading.bind(this);
+    this.addPersonalWord = this.addPersonalWord.bind(this);
+    this.checkProofreading = this.checkProofreading.bind(this);
 
     const action = props.itemId ? 'edit' : 'create';
     const itemId = props.itemId || randomShortUUID();
+    const proofreadingSettings = props.proofreadingSettings ?? {
+      personalWords: [],
+      spellingVariant: "us" as const,
+    };
     const feed = {
       ...props.feedContent,
       items: props.feedContent.items ? [...props.feedContent.items] : [],
@@ -176,13 +222,33 @@ export default class EditItemApp extends React.Component<Props, any> {
       action,
 
       autosaveState: {dirty: false, phase: "idle"} satisfies AutosaveState,
+      grammarProposals: [] as ProofreadingProposal[],
       overrideError: undefined,
       overrideFindings: [] as ChecklistFinding[],
       overrideOpen: false,
+      personalWords: [...proofreadingSettings.personalWords],
+      proofreadingChecking: false,
+      proofreadingError: undefined as string | undefined,
+      proofreadingNote: undefined as string | undefined,
       publishOverrides: [...(props.publishOverrides ?? [])],
       recordingOverride: false,
+      rejectedFingerprints: [...(props.proofreadingRejections ?? [])],
       replacedImageUrls: [],
+      spellcheck: {
+        dictionaryWords: {},
+        misspelledWords: [],
+        proposals: [],
+      } satisfies SpellcheckState,
+      spellingReady: false,
     };
+
+    this.spellcheckController = new SpellcheckController({
+      personalWords: this.state.personalWords,
+      spellingVariant: proofreadingSettings.spellingVariant,
+    }, (spellcheck) => {
+      if (!this.mounted) return;
+      this.setState({spellcheck, spellingReady: true});
+    });
 
     this.autosave = new AutosaveCoordinator({
       getSnapshot: () => ({
@@ -226,11 +292,17 @@ export default class EditItemApp extends React.Component<Props, any> {
       }
     }
     this.reconcileWebMcpTool();
+    this.spellcheckController.setHtml(String(this.state.item.description ?? ""));
   }
 
   componentDidUpdate(_previousProps: Props, previousState: any) {
     if (previousState.item.status !== this.state.item.status) {
       this.reconcileWebMcpTool();
+    }
+    if (previousState.item.description !== this.state.item.description) {
+      this.spellcheckController.setHtml(
+        String(this.state.item.description ?? ""),
+      );
     }
   }
 
@@ -239,6 +311,7 @@ export default class EditItemApp extends React.Component<Props, any> {
     this.webMcpLoadVersion += 1;
     this.webMcpController?.abort();
     this.autosave.dispose();
+    this.spellcheckController.dispose();
     this.cleanupNavigationGuard?.();
   }
 
@@ -351,6 +424,227 @@ export default class EditItemApp extends React.Component<Props, any> {
       recordingOverride: false,
     });
     this.commitPublish();
+  }
+
+  /**
+   * Local spelling and model grammar share one list. A rejected suggestion is
+   * filtered here so it stays gone across passes, and applicability is checked
+   * once against the current HTML.
+   */
+  proofreadingSuggestions(): ProofreadingSuggestion[] {
+    const html = String(this.state.item.description ?? "");
+    const rejected = new Set<string>(this.state.rejectedFingerprints);
+    const local = this.state.spellcheck.proposals as ProofreadingProposal[];
+    const dictionaryWords = this.state.spellcheck.dictionaryWords as
+      Record<string, string>;
+    const proposals = uniqueProposals([
+      ...local,
+      ...this.state.grammarProposals,
+    ]).filter((proposal) => !rejected.has(proposalFingerprint(proposal)));
+    const statuses = proofreadingProposalStatuses(html, proposals);
+    return proposals
+      .filter((proposal) =>
+        statuses.get(proposalFingerprint(proposal)) !== "missing")
+      .map((proposal) => {
+        const fingerprint = proposalFingerprint(proposal);
+        const dictionaryWord = dictionaryWords[fingerprint];
+        const status = statuses.get(fingerprint);
+        return {
+          canApply: status === "applicable",
+          ...(dictionaryWord ? {dictionaryWord} : {}),
+          ...(status === "excluded"
+            ? {
+                manualReason:
+                  "This change is inside code, a link, or a quotation.",
+              }
+            : status === "ambiguous"
+              ? {
+                  manualReason:
+                    "This change spans formatting or appears more than once.",
+                }
+              : {}),
+          proposal,
+        };
+      });
+  }
+
+  /**
+   * Underlined words the checker could not turn into a concrete suggestion.
+   * Words that did produce a proposal are excluded even when the author
+   * rejected it, so a rejection does not resurface as an unresolved word.
+   */
+  proofreadingUnresolvedWords(): string[] {
+    const local = this.state.spellcheck.proposals as ProofreadingProposal[];
+    const dictionaryWords = this.state.spellcheck.dictionaryWords as
+      Record<string, string>;
+    const proposed = new Set(
+      local
+        .map((proposal) => dictionaryWords[proposalFingerprint(proposal)])
+        .filter((word): word is string => typeof word === "string")
+        .map((word) => word.toLocaleLowerCase()),
+    );
+    return (this.state.spellcheck.misspelledWords as string[]).filter(
+      (word) => !proposed.has(word.toLocaleLowerCase()),
+    );
+  }
+
+  /** Underlines for words that still have an open suggestion. */
+  proofreadingUnderlinedWords(): string[] {
+    const rejected = new Set<string>(this.state.rejectedFingerprints);
+    const dictionaryWords = this.state.spellcheck.dictionaryWords as
+      Record<string, string>;
+    const suppressed = new Set(
+      (this.state.spellcheck.proposals as ProofreadingProposal[])
+        .filter((proposal) =>
+          rejected.has(proposalFingerprint(proposal)))
+        .map((proposal) => dictionaryWords[proposalFingerprint(proposal)])
+        .filter((word): word is string => typeof word === "string")
+        .map((word) => word.toLocaleLowerCase()),
+    );
+    return (this.state.spellcheck.misspelledWords as string[]).filter(
+      (word) => !suppressed.has(word.toLocaleLowerCase()),
+    );
+  }
+
+  private removeProofreadingProposal(proposal: ProofreadingProposal) {
+    const fingerprint = proposalFingerprint(proposal);
+    this.setState((previous: any) => ({
+      grammarProposals: previous.grammarProposals.filter(
+        (entry: ProofreadingProposal) =>
+          proposalFingerprint(entry) !== fingerprint,
+      ),
+      spellcheck: {
+        ...previous.spellcheck,
+        proposals: previous.spellcheck.proposals.filter(
+          (entry: ProofreadingProposal) =>
+            proposalFingerprint(entry) !== fingerprint,
+        ),
+      },
+    }));
+  }
+
+  acceptProofreading(suggestion: ProofreadingSuggestion) {
+    const html = String(this.state.item.description ?? "");
+    const result = applyProofreadingProposal(html, suggestion.proposal);
+    if (!result.applied) {
+      showToast(
+        "That suggestion spans formatting. Fix it in the editor instead.",
+        "error",
+      );
+      return;
+    }
+    this.removeProofreadingProposal(suggestion.proposal);
+    this.onUpdateItemMeta({description: result.html});
+  }
+
+  rejectProofreading(suggestion: ProofreadingSuggestion) {
+    const {itemId} = this.state;
+    const fingerprint = proposalFingerprint(suggestion.proposal);
+    this.setState((previous: any) => ({
+      rejectedFingerprints: [
+        ...new Set([...previous.rejectedFingerprints, fingerprint]),
+      ],
+    }));
+    this.removeProofreadingProposal(suggestion.proposal);
+    Requests.axiosPost(ADMIN_URLS.ajaxAiProofreadingRejection(), {
+      itemId,
+      proposal: suggestion.proposal,
+    }).catch(() => {
+      showToast(
+        "Couldn’t save the rejection. It stays hidden on this page.",
+        "error",
+      );
+    });
+  }
+
+  async addPersonalWord(word: string) {
+    let personalWords: string[];
+    try {
+      personalWords = normalizePersonalWords([
+        ...this.state.personalWords,
+        word,
+      ]);
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : "That is not a single word.",
+        "error",
+      );
+      return;
+    }
+    this.setState({personalWords});
+    this.spellcheckController.setSettings({
+      personalWords,
+      spellingVariant:
+        this.props.proofreadingSettings?.spellingVariant ?? "us",
+    });
+    try {
+      await axios.patch(ADMIN_URLS.ajaxAiSettings(), {personalWords});
+      showToast(`“${word}” added to your dictionary.`, "success");
+    } catch {
+      showToast(
+        "Couldn’t save the dictionary entry. It applies on this page.",
+        "error",
+      );
+    }
+  }
+
+  async checkProofreading(scope: "document" | "paragraph") {
+    const html = scope === "paragraph"
+      ? currentParagraphHtml()
+      : String(this.state.item.description ?? "");
+    if (!html || !html.trim()) {
+      const hasVisualEditor = Boolean(
+        document.querySelector(".admin-rich-editor .ql-editor"),
+      );
+      this.setState({
+        proofreadingError: scope === "paragraph"
+          ? hasVisualEditor
+            ? "Place the cursor in a paragraph first."
+            : "Switch to the visual editor to check a paragraph, or use Check document in HTML source mode."
+          : "Add some text first.",
+      });
+      return;
+    }
+    this.setState({
+      proofreadingChecking: true,
+      proofreadingError: undefined,
+      proofreadingNote: undefined,
+    });
+    try {
+      const response = await Requests.axiosPost(
+        ADMIN_URLS.ajaxAiProofread(),
+        {html, itemId: this.state.itemId},
+        {timeout: 30_000},
+      );
+      if (!this.mounted) return;
+      const incoming = Array.isArray(response?.data?.proposals)
+        ? response.data.proposals as ProofreadingProposal[]
+        : [];
+      this.setState((previous: any) => ({
+        // A whole-document pass is authoritative; a paragraph pass adds to
+        // what the author has not reviewed yet.
+        grammarProposals: uniqueProposals(
+          scope === "document"
+            ? incoming
+            : [...previous.grammarProposals, ...incoming],
+        ),
+        ...(response?.data?.truncated
+          ? {
+              proofreadingNote:
+                "Checked the first 12,000 characters. Use Check paragraph for the rest.",
+            }
+          : {}),
+      }));
+    } catch (error: any) {
+      if (!this.mounted) return;
+      this.setState({
+        proofreadingError:
+          error?.response?.data?.error ??
+          "Couldn’t check grammar. Try again.",
+      });
+    } finally {
+      if (this.mounted) this.setState({proofreadingChecking: false});
+    }
   }
 
   async onDelete() {
@@ -671,6 +965,7 @@ export default class EditItemApp extends React.Component<Props, any> {
                   labelComponent={<AdminHelpLabel help={CONTROLS_TEXTS_DICT[ITEM_CONTROLS.DESCRIPTION]}/>}
                   value={item.description}
                   onChange={(value: any) => this.onUpdateItemMeta({'description': value})}
+                  spellingWords={this.proofreadingUnderlinedWords()}
                   extra={{
                     publicBucketUrl,
                     folderName: `items/${itemId}`,
@@ -908,6 +1203,20 @@ export default class EditItemApp extends React.Component<Props, any> {
             <ChecklistPanel
               findings={checklist}
               overrides={this.state.publishOverrides}
+            />
+            <ProofreadingPanel
+              checking={this.state.proofreadingChecking}
+              error={this.state.proofreadingError ??
+                this.state.spellcheck.error}
+              note={this.state.proofreadingNote}
+              onAccept={this.acceptProofreading}
+              onAddWord={(word) => void this.addPersonalWord(word)}
+              onCheck={(scope) => void this.checkProofreading(scope)}
+              onReject={this.rejectProofreading}
+              proposals={this.proofreadingSuggestions()}
+              spellingReady={this.state.spellingReady}
+              unresolvedWords={this.proofreadingUnresolvedWords()}
+              variant={this.props.proofreadingSettings?.spellingVariant ?? "us"}
             />
             <AdminSaveAction
               {...autosaveState}
