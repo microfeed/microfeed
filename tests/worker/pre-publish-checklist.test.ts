@@ -323,6 +323,59 @@ describe("public checklist endpoint", () => {
     }
   });
 
+  it("reads stored category and series assignments for an existing item", async () => {
+    await env.FEED_DB.batch([
+      env.FEED_DB.prepare(
+        "INSERT INTO items (id, status, data, public_path) VALUES (?, 1, ?, ?)",
+      ).bind(
+        ITEM_ID,
+        JSON.stringify({title: "Stored item"}),
+        "/i/check-stored/",
+      ),
+      env.FEED_DB.prepare(
+        "INSERT INTO categories (id, name, slug) VALUES (?, ?, ?)",
+      ).bind(CATEGORY_ID, "Check category", "check-category"),
+      env.FEED_DB.prepare(
+        "INSERT INTO series (id, kind, name, slug) VALUES (?, 'post', ?, ?)",
+      ).bind(SERIES_ID, "Check series", "check-series"),
+      env.FEED_DB.prepare(
+        "INSERT INTO item_categories (item_id, category_id, position) " +
+          "VALUES (?, ?, 0)",
+      ).bind(ITEM_ID, CATEGORY_ID),
+      env.FEED_DB.prepare(
+        "INSERT INTO item_series (item_id, series_id, series_number) " +
+          "VALUES (?, ?, ?)",
+      ).bind(ITEM_ID, SERIES_ID, 2),
+    ]);
+    try {
+      const {body, response} = await check({
+        _microfeed: {seo: {description: "An explicit search description."}},
+        content_html: "<p>Stored body.</p>",
+        date_published_ms: Date.now() - 1000,
+        id: ITEM_ID,
+        title: "Stored item",
+      });
+      expect(response.status).toBe(200);
+      expect(body).toEqual({findings: []});
+    } finally {
+      await env.FEED_DB.batch([
+        env.FEED_DB.prepare(
+          "DELETE FROM item_categories WHERE item_id = ?",
+        ).bind(ITEM_ID),
+        env.FEED_DB.prepare(
+          "DELETE FROM item_series WHERE item_id = ?",
+        ).bind(ITEM_ID),
+        env.FEED_DB.prepare("DELETE FROM items WHERE id = ?").bind(ITEM_ID),
+        env.FEED_DB.prepare(
+          "DELETE FROM item_paths WHERE item_id = ?",
+        ).bind(ITEM_ID),
+        env.FEED_DB.prepare("DELETE FROM categories WHERE id = ?")
+          .bind(CATEGORY_ID),
+        env.FEED_DB.prepare("DELETE FROM series WHERE id = ?").bind(SERIES_ID),
+      ]);
+    }
+  });
+
   it("does not create, update, or reserve anything", async () => {
     const [itemsBefore, pathsBefore] = await Promise.all([
       env.FEED_DB.prepare("SELECT COUNT(*) AS count FROM items").first<{count: number}>(),

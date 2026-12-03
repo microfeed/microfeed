@@ -30,7 +30,7 @@ import {
   updateItem as updateItemRecord,
 } from "@/server/items/service";
 import {
-  checklistItemFromApiInput,
+  checklistItemForApiInput,
   loadChecklistContext,
 } from "@/server/items/checklist";
 import {
@@ -688,7 +688,7 @@ export const checkApiItem: APIRoute = async ({request}) => {
   });
   return jsonResponse({
     findings: checkItemForPublication(
-      checklistItemFromApiInput(parsed.data),
+      await checklistItemForApiInput(env.FEED_DB, parsed.data),
       context,
     ),
   });

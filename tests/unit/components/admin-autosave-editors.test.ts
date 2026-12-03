@@ -489,7 +489,13 @@ describe("admin editor autosave", () => {
       ADMIN_URLS.ajaxItemPublishOverride(),
     );
     expect(vi.mocked(Requests.axiosPost).mock.calls[0]?.[1]).toEqual({
-      findings,
+      findings: expect.arrayContaining([
+        expect.objectContaining({
+          field: "title",
+          rule: "missing-title",
+          severity: "block",
+        }),
+      ]),
       itemId,
     });
     await vi.waitFor(() => {

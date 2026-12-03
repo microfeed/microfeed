@@ -19,7 +19,7 @@ export default function ChecklistFindingSummary({
     <>
       <span
         className={cn(
-          "text-[11px] font-semibold tracking-wide uppercase",
+          "text-xs font-semibold tracking-wide uppercase",
           finding.severity === "block"
             ? "text-destructive"
             : "text-muted-foreground",

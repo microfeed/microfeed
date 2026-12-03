@@ -158,6 +158,15 @@ describe("pre-publish checklist", () => {
       item({content_html: "<h2>One</h2><h3>Two</h3><h4>Three</h4>"}),
       context(),
     )).toEqual([]);
+
+    const firstHeading = only(
+      checkItemForPublication(
+        item({content_html: "<h3>Starts too deep</h3><p>Text.</p>"}),
+        context(),
+      ),
+      "heading-skip",
+    );
+    expect(firstHeading.message).toBe("Heading level jumps from h2 to h3.");
   });
 
   it("flags an explicit slug that collides with another item as blocking", () => {
@@ -228,6 +237,12 @@ describe("pre-publish checklist", () => {
       item({content_html: '<p><img src="/media/photo.png" alt=""></p>'}),
       context(),
     )).toEqual([]);
+    expect(checkItemForPublication(
+      item({content_html: '<p><img src="/media/photo.png" alt="   "></p>'}),
+      context(),
+    )).toEqual([
+      expect.objectContaining({rule: "missing-image-alt", severity: "block"}),
+    ]);
   });
 
   it("flags placeholder text left in the body as blocking", () => {
@@ -352,6 +367,15 @@ describe("pre-publish checklist", () => {
       item({content_html: "<p>It’s a “quote”.</p>"}),
       context(),
     )).toEqual([]);
+
+    const titleFinding = only(
+      checkItemForPublication(
+        item({content_html: "<p>Body.</p>", title: 'A "quoted" title'}),
+        context(),
+      ),
+      "straight-quotes",
+    );
+    expect(titleFinding.field).toBe("title");
     expect(checkItemForPublication(
       item({content_html: "<p><code>const value = 'straight';</code></p>"}),
       context(),

@@ -90,18 +90,12 @@ export interface ChecklistOverrideRecord {
   itemId: string;
 }
 
-export interface ChecklistStyle {
-  /** The house style. The checklist phase ships with curly quotes. */
-  quotes?: "curly" | "straight";
-}
-
 export interface ChecklistContext {
   /** Slugs reserved by other items, including historical aliases. */
   knownItemSlugs?: readonly string[];
   /** Same-origin paths that resolve, including item, Page, category, and series URLs. */
   knownPaths?: readonly string[];
   now?: number;
-  style?: ChecklistStyle;
 }
 
 const BLOCK_TAGS = new Set([
@@ -291,6 +285,8 @@ function canonicalPath(value: string): string | null {
     const pathname = url.pathname.replace(/\/+$/u, "");
     return pathname || "/";
   } catch {
+    // An unparseable href cannot point at a public path, so the rule skips it
+    // rather than inventing a target.
     return null;
   }
 }
@@ -326,6 +322,8 @@ function normalizedSlug(value: string | undefined): string | undefined {
   try {
     return normalizeItemSlug(value);
   } catch {
+    // The save path reports an invalid slug itself; the checklist simply does
+    // not treat it as a collision.
     return undefined;
   }
 }
@@ -345,7 +343,6 @@ export function checkItemForPublication(
 ): ChecklistFinding[] {
   const facts = collectHtmlFacts(item.content_html);
   const now = context.now ?? Date.now();
-  const style = context.style?.quotes ?? "curly";
   const findings: ChecklistFinding[] = [];
 
   const repeated = repeatedWord(facts.lines);
@@ -367,9 +364,18 @@ export function checkItemForPublication(
     ));
   }
 
-  if (style === "curly" && facts.straightQuote) {
+  if (facts.straightQuote) {
     findings.push(finding(
       "description",
+      "Straight quotation marks where the house style uses curly ones.",
+      "straight-quotes",
+      CHECKLIST_SEVERITIES.WARN,
+    ));
+  }
+
+  if (/["']/u.test(item.title)) {
+    findings.push(finding(
+      "title",
       "Straight quotation marks where the house style uses curly ones.",
       "straight-quotes",
       CHECKLIST_SEVERITIES.WARN,
@@ -423,18 +429,27 @@ export function checkItemForPublication(
     ));
   }
 
-  for (let index = 1; index < facts.headings.length; index += 1) {
-    const previous = facts.headings[index - 1]!;
-    const current = facts.headings[index]!;
-    if (current > previous + 1) {
-      findings.push(finding(
-        "description",
-        `Heading level jumps from h${previous} to h${current}.`,
-        "heading-skip",
-        CHECKLIST_SEVERITIES.WARN,
-      ));
-      break;
+  const firstHeading = facts.headings[0];
+  let skippedHeading: [number, number] | undefined;
+  if (firstHeading !== undefined && firstHeading > 2) {
+    skippedHeading = [2, firstHeading];
+  } else {
+    for (let index = 1; index < facts.headings.length; index += 1) {
+      const previous = facts.headings[index - 1]!;
+      const current = facts.headings[index]!;
+      if (current > previous + 1) {
+        skippedHeading = [previous, current];
+        break;
+      }
     }
+  }
+  if (skippedHeading) {
+    findings.push(finding(
+      "description",
+      `Heading level jumps from h${skippedHeading[0]} to h${skippedHeading[1]}.`,
+      "heading-skip",
+      CHECKLIST_SEVERITIES.WARN,
+    ));
   }
 
   const slug = normalizedSlug(item.slug);
@@ -462,7 +477,8 @@ export function checkItemForPublication(
     ));
   }
 
-  if (facts.images.some((image) => image.alt === null)) {
+  if (facts.images.some((image) =>
+    image.alt === null || (image.alt !== "" && image.alt.trim() === ""))) {
     findings.push(finding(
       "description",
       "An image is missing alternative text.",

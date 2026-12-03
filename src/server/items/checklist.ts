@@ -8,8 +8,14 @@ import type {
 } from "@/shared/PrePublishChecklist";
 import type {SeriesRecord} from "@/shared/Series";
 import {PUBLIC_URLS} from "@/shared/StringUtils";
-import {listCategories} from "@/server/categories/service";
-import {listSeries} from "@/server/series/service";
+import {
+  categoriesForItems,
+  listCategories,
+} from "@/server/categories/service";
+import {
+  listSeries,
+  seriesForItems,
+} from "@/server/series/service";
 
 /**
  * Paths that always resolve on a microfeed site and are not content records.
@@ -70,6 +76,36 @@ export function checklistItemFromApiInput(input: unknown): ChecklistItem {
       : {}),
     ...(typeof microfeed?.slug === "string" ? {slug: microfeed.slug} : {}),
     title: typeof item.title === "string" ? item.title : "",
+  };
+}
+
+/**
+ * The API input cannot carry category or series assignments, but an existing
+ * item may already have them. Read the stored assignments when the payload
+ * identifies an item, so the endpoint reports the item's real state instead of
+ * a guaranteed `missing-category`.
+ */
+export async function checklistItemForApiInput(
+  database: D1Database,
+  input: unknown,
+): Promise<ChecklistItem> {
+  const item = checklistItemFromApiInput(input);
+  const id = recordValue(input)?.id;
+  if (typeof id !== "string" || id.length === 0) return item;
+  const [categories, series] = await Promise.all([
+    categoriesForItems(database, [id]),
+    seriesForItems(database, [id]),
+  ]);
+  const assignment = series.get(id);
+  return {
+    ...item,
+    categories: (categories.get(id) ?? []).map((entry) => entry.id),
+    ...(assignment
+      ? {
+          series_id: assignment.series.id,
+          series_number: assignment.series_number,
+        }
+      : {}),
   };
 }
 
