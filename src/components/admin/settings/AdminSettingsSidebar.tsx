@@ -10,6 +10,7 @@ import {
   SearchIcon,
   ShieldCheckIcon,
   SparklesIcon,
+  TypeIcon,
 } from "lucide-react";
 
 import {Input} from "@/components/ui/input";
@@ -37,6 +38,7 @@ const sectionIcons: Record<AdminSettingsSection["icon"], typeof ActivityIcon> = 
   shield: ShieldCheckIcon,
   sparkles: SparklesIcon,
   storage: HardDriveIcon,
+  type: TypeIcon,
 };
 
 function sectionFromLocation(): AdminSettingsSection["id"] {

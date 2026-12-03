@@ -159,6 +159,17 @@ Every change is sent to my fork not to the main repo
   non-editor callers without blocking. Tests:
   `tests/unit/shared/pre-publish-checklist.test.ts` and
   `tests/worker/pre-publish-checklist.test.ts`; keep them passing on sync.
+- **House style** — typed site-wide conventions (`house_style`, migration
+  `0034`) for spelling variant, quote, dash, serial comma, number, heading
+  capitalization, and date format. Rules live in
+  `src/shared/HouseStyleRules.ts` and extend the shared checklist rule set;
+  settings live under Settings → House style. A convention stays unset until
+  chosen (quote style defaults to curly), findings are advisory and name their
+  convention, mechanical fixes are verbatim substitutions applied by
+  `src/shared/ChecklistFixes.ts`, and a per-occurrence exception is stored in
+  `style_exceptions`. Tests: `tests/unit/shared/house-style.test.ts`,
+  `tests/unit/shared/checklist-fixes.test.ts`, and
+  `tests/worker/house-style.test.ts`.
 - **Proofreading** — local spelling from bundled Hunspell dictionaries
   (`dictionary-en`, `dictionary-en-gb`) with a personal word list, plus model
   grammar and usage proposals in the item editor. The contract and validation
@@ -185,7 +196,8 @@ When a future AI session updates this repository from upstream, it must keep
 all of the above intact and re-run the related tests
 (`tests/worker/categories.test.ts`, `tests/worker/series.test.ts`,
 `tests/worker/contact-messages.test.ts`, `tests/worker/media-library.test.ts`,
-`tests/worker/ai-settings.test.ts`, `tests/worker/proofreading.test.ts`)
+`tests/worker/ai-settings.test.ts`, `tests/worker/proofreading.test.ts`,
+`tests/worker/house-style.test.ts`)
 and the `themes/personal/` validate/test.
 
 ## Theme repositories

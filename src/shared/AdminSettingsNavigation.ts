@@ -35,6 +35,11 @@ export const ADMIN_SETTINGS_SECTIONS = [
     name: "Favicon",
   },
   {
+    icon: "type",
+    id: "house-style",
+    name: "House style",
+  },
+  {
     icon: "sparkles",
     id: "ai-assistant",
     name: "AI assistant",

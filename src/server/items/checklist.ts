@@ -13,6 +13,10 @@ import {
   listCategories,
 } from "@/server/categories/service";
 import {
+  getHouseStyle,
+  listStyleExceptions,
+} from "@/server/style/settings";
+import {
   listSeries,
   seriesForItems,
 } from "@/server/series/service";
@@ -130,8 +134,8 @@ export async function loadChecklistContext(
   database: D1Database,
   options: ContextOptions = {},
 ): Promise<ChecklistContext> {
-  const [itemPaths, pagePaths, categories, series, siteFiles] =
-    await Promise.all([
+  const [itemPaths, pagePaths, categories, series, siteFiles, style,
+    styleExceptions] = await Promise.all([
       database.prepare(
         "SELECT ip.path, ip.item_id, i.status AS item_status " +
           "FROM item_paths ip LEFT JOIN items i ON i.id = ip.item_id",
@@ -149,6 +153,10 @@ export async function loadChecklistContext(
       database.prepare(
         "SELECT filename FROM site_files WHERE enabled = 1",
       ).all<{filename: string}>(),
+      getHouseStyle(database),
+      options.itemId
+        ? listStyleExceptions(database, options.itemId)
+        : Promise.resolve([]),
     ]);
 
   const knownPaths = new Set<string>(STATIC_PUBLIC_PATHS);
@@ -187,6 +195,8 @@ export async function loadChecklistContext(
   return {
     knownItemSlugs: [...knownItemSlugs],
     knownPaths: [...knownPaths],
+    style,
+    styleExceptions,
   };
 }
 

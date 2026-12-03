@@ -473,6 +473,10 @@ export const ADMIN_URLS = {
     adminUrl(`ajax/site-files/${id}/reset`, browserAdminPath()),
   ajaxR2Ops: () => adminUrl("ajax/r2-ops", browserAdminPath()),
   ajaxAiSettings: () => adminUrl("ajax/ai/settings", browserAdminPath()),
+  ajaxHouseStyleSettings: () =>
+    adminUrl("ajax/house-style/settings", browserAdminPath()),
+  ajaxHouseStyleException: () =>
+    adminUrl("ajax/house-style/exception", browserAdminPath()),
   ajaxAiSeoDescription: () =>
     adminUrl("ajax/ai/seo-description", browserAdminPath()),
   ajaxAiProofread: () =>

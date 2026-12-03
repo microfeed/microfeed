@@ -4,6 +4,17 @@ import {
 } from "parse5";
 import * as z from "zod";
 
+import {
+  HOUSE_STYLE_CONVENTIONS,
+  HOUSE_STYLE_DEFAULTS,
+  HOUSE_STYLE_RULES,
+  type HouseStyle,
+  type HouseStyleConvention,
+} from "./HouseStyle";
+import {
+  findHouseStyleViolations,
+  type HouseStyleSource,
+} from "./HouseStyleRules";
 import {normalizeItemSlug} from "./ItemUrls";
 import {defaultSeoDescription} from "./Seo";
 import {htmlToPlainText} from "./StringUtils";
@@ -40,7 +51,6 @@ export type ChecklistField = typeof CHECKLIST_FIELDS[number];
 export const CHECKLIST_RULES = [
   "repeated-words",
   "stray-whitespace",
-  "straight-quotes",
   "missing-title",
   "missing-description",
   "missing-category",
@@ -51,18 +61,56 @@ export const CHECKLIST_RULES = [
   "missing-image-alt",
   "placeholder-text",
   "future-publish-date",
+  "quote-style",
+  "dash-style",
+  "serial-comma",
+  "number-style",
+  "heading-capitalization",
+  "date-format",
+  "spelling-variant",
+  // Kept so an override recorded before house style became typed settings can
+  // still be read and displayed. New findings use the ids above.
+  "straight-quotes",
 ] as const;
 export type ChecklistRule = typeof CHECKLIST_RULES[number];
+
+export interface ChecklistFix {
+  /** Exact text that must appear in the stored field before the fix applies. */
+  original: string;
+  replacement: string;
+}
+
+/** The occurrence key an allowed exception records for a style finding. */
+export interface ChecklistStyleException {
+  context: string;
+  original: string;
+  rule: ChecklistRule;
+}
 
 export interface ChecklistFinding {
   field: ChecklistField;
   message: string;
   rule: ChecklistRule;
   severity: ChecklistSeverity;
+  /** Present on house-style findings; names the setting that produced it. */
+  convention?: HouseStyleConvention;
+  /** A mechanical, verbatim replacement for this occurrence. */
+  fix?: ChecklistFix;
+  /** Stable key the editor records when the author allows this occurrence. */
+  exceptionKey?: {context: string; original: string};
 }
 
 export const checklistFindingSchema = z.object({
+  convention: z.enum(HOUSE_STYLE_CONVENTIONS).optional(),
+  exceptionKey: z.object({
+    context: z.string().max(200),
+    original: z.string().min(1).max(500),
+  }).optional(),
   field: z.enum(CHECKLIST_FIELDS),
+  fix: z.object({
+    original: z.string().min(1).max(500),
+    replacement: z.string().max(500),
+  }).optional(),
   message: z.string().min(1).max(500),
   rule: z.enum(CHECKLIST_RULES),
   severity: z.enum(["block", "warn"]),
@@ -96,6 +144,10 @@ export interface ChecklistContext {
   /** Same-origin paths that resolve, including item, Page, category, and series URLs. */
   knownPaths?: readonly string[];
   now?: number;
+  /** Site-wide typed conventions. Absent means defaults, with curly quotes. */
+  style?: HouseStyle;
+  /** Occurrences the author has explicitly allowed for this item. */
+  styleExceptions?: readonly ChecklistStyleException[];
 }
 
 const BLOCK_TAGS = new Set([
@@ -157,11 +209,10 @@ const PLACEHOLDER_PATTERNS: ReadonlyArray<{
 const ALLOWED_REPEATS = new Set(["had", "that"]);
 
 interface HtmlFacts {
-  headings: number[];
+  headings: Array<{level: number; text: string}>;
   images: Array<{alt: string | null}>;
   lines: string[];
   links: string[];
-  straightQuote: boolean;
   strayWhitespace: boolean;
 }
 
@@ -172,13 +223,13 @@ function elementAttribute(element: Element, name: string): string | null {
 
 function collectHtmlFacts(html: string): HtmlFacts {
   const fragment = parseFragment(html);
-  const headings: number[] = [];
+  const headings: HtmlFacts["headings"] = [];
   const images: HtmlFacts["images"] = [];
   const lines: string[] = [];
   const links: string[] = [];
   let current = "";
   let headingLevel: number | null = null;
-  let straightQuote = false;
+  let headingText = "";
   let skipDepth = 0;
 
   const flush = () => {
@@ -205,6 +256,7 @@ function collectHtmlFacts(html: string): HtmlFacts {
       if (isCode) skipDepth += 1;
       if (headingMatch && headingLevel === null) {
         headingLevel = Number(headingMatch[1]);
+        headingText = "";
       }
       if (tag === "img") {
         images.push({alt: elementAttribute(node, "alt")});
@@ -216,15 +268,16 @@ function collectHtmlFacts(html: string): HtmlFacts {
       for (const child of node.childNodes) visit(child);
       if (isBlock) flush();
       if (headingMatch && headingLevel !== null) {
-        headings.push(headingLevel);
+        headings.push({level: headingLevel, text: headingText.trim()});
         headingLevel = null;
+        headingText = "";
       }
       if (isCode) skipDepth -= 1;
       return;
     }
     if (!("value" in node) || skipDepth > 0) return;
     const value = node.value;
-    if (value.includes('"') || value.includes("'")) straightQuote = true;
+    if (headingLevel !== null) headingText += value;
     append(value);
   };
 
@@ -243,7 +296,7 @@ function collectHtmlFacts(html: string): HtmlFacts {
     }
   }
 
-  return {headings, images, lines, links, straightQuote, strayWhitespace};
+  return {headings, images, lines, links, strayWhitespace};
 }
 
 function repeatedWord(lines: readonly string[]): string | undefined {
@@ -337,6 +390,74 @@ function finding(
   return {field, message, rule, severity};
 }
 
+function styleRule(convention: HouseStyleConvention): ChecklistRule {
+  return HOUSE_STYLE_RULES[convention] as ChecklistRule;
+}
+
+/**
+ * An exception key is a bounded prefix, not the whole span: a long quoted
+ * paragraph still gets a stable key without making the API contract carry an
+ * unbounded string. A fix, by contrast, must be the exact full substitution, so
+ * an over-long span is reported for manual correction instead.
+ */
+const STYLE_EXCEPTION_KEY_CHARACTERS = 200;
+const STYLE_MAX_FIX_CHARACTERS = 500;
+
+/**
+ * House-style findings are derived from the same item and context as every
+ * other checklist rule. They stay advisory: a convention the author disagrees
+ * with must never lock publishing. An exception suppresses one exact
+ * occurrence, not the convention or the whole item.
+ */
+function houseStyleFindings(
+  item: ChecklistItem,
+  facts: HtmlFacts,
+  context: ChecklistContext,
+): ChecklistFinding[] {
+  const source: HouseStyleSource = {
+    body: facts.lines.join("\n"),
+    headings: facts.headings,
+    title: item.title,
+  };
+  const exceptions = context.styleExceptions ?? [];
+  return findHouseStyleViolations(
+    source,
+    context.style ?? HOUSE_STYLE_DEFAULTS,
+  )
+    .filter((violation) => {
+      const rule = styleRule(violation.convention);
+      const key = violation.original.slice(0, STYLE_EXCEPTION_KEY_CHARACTERS);
+      return !exceptions.some((exception) =>
+        exception.rule === rule &&
+        exception.original === key &&
+        exception.context === violation.context
+      );
+    })
+    .map((violation): ChecklistFinding => {
+      const rule = styleRule(violation.convention);
+      return {
+        convention: violation.convention,
+        exceptionKey: {
+          context: violation.context,
+          original: violation.original.slice(0, STYLE_EXCEPTION_KEY_CHARACTERS),
+        },
+        field: violation.field,
+        ...(violation.replacement === undefined ||
+            violation.original.length > STYLE_MAX_FIX_CHARACTERS
+          ? {}
+          : {
+              fix: {
+                original: violation.original,
+                replacement: violation.replacement,
+              },
+            }),
+        message: violation.message,
+        rule,
+        severity: CHECKLIST_SEVERITIES.WARN,
+      };
+    });
+}
+
 export function checkItemForPublication(
   item: ChecklistItem,
   context: ChecklistContext = {},
@@ -360,24 +481,6 @@ export function checkItemForPublication(
       "description",
       "Remove the extra or trailing whitespace.",
       "stray-whitespace",
-      CHECKLIST_SEVERITIES.WARN,
-    ));
-  }
-
-  if (facts.straightQuote) {
-    findings.push(finding(
-      "description",
-      "Straight quotation marks where the house style uses curly ones.",
-      "straight-quotes",
-      CHECKLIST_SEVERITIES.WARN,
-    ));
-  }
-
-  if (/["']/u.test(item.title)) {
-    findings.push(finding(
-      "title",
-      "Straight quotation marks where the house style uses curly ones.",
-      "straight-quotes",
       CHECKLIST_SEVERITIES.WARN,
     ));
   }
@@ -429,14 +532,14 @@ export function checkItemForPublication(
     ));
   }
 
-  const firstHeading = facts.headings[0];
+  const firstHeading = facts.headings[0]?.level;
   let skippedHeading: [number, number] | undefined;
   if (firstHeading !== undefined && firstHeading > 2) {
     skippedHeading = [2, firstHeading];
   } else {
     for (let index = 1; index < facts.headings.length; index += 1) {
-      const previous = facts.headings[index - 1]!;
-      const current = facts.headings[index]!;
+      const previous = facts.headings[index - 1]!.level;
+      const current = facts.headings[index]!.level;
       if (current > previous + 1) {
         skippedHeading = [previous, current];
         break;
@@ -509,6 +612,8 @@ export function checkItemForPublication(
       CHECKLIST_SEVERITIES.WARN,
     ));
   }
+
+  findings.push(...houseStyleFindings(item, facts, context));
 
   return [
     ...findings.filter(({severity}) => severity === CHECKLIST_SEVERITIES.BLOCK),
