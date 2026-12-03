@@ -17,6 +17,11 @@ export interface AiChatMessage {
 export interface AiTransport {
   apiKey: string;
   baseUrl: string;
+  /**
+   * Count the request against the day's budget before it is sent. Throwing
+   * from here refuses the request, so the caller never reaches the network.
+   */
+  consumeRequest: () => Promise<void>;
 }
 
 export interface AiChatOptions {
@@ -98,6 +103,11 @@ async function postChat(
   }
   if (format) body.format = format;
   const payload = JSON.stringify(body);
+
+  // Counted before the call, so a request that fails or times out still
+  // consumes the budget it was meant to protect. A refusal here is a hard
+  // stop: the key is never attached to a request the budget did not allow.
+  await transport.consumeRequest();
 
   let response: Response;
   try {

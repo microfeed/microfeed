@@ -26,7 +26,9 @@ editor lists the suggestions and the number that remain.
 
 ## Set up the checker
 
-1. Open **Settings → AI assistant**.
+1. Open **Settings → AI assistant**. The connection, daily budget, and
+   per-task switches are covered in
+   [Configure the AI assistant](/dashboard/ai-assistant/).
 2. Under **Proofreading**, choose **US English** or **UK English**.
 3. Add names, product names, and jargon to the **Personal dictionary**. A word
    added here is not flagged anywhere on the site.

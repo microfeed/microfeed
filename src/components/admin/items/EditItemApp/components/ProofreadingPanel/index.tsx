@@ -1,5 +1,6 @@
 import {cn} from "@/lib/utils";
 import {Button} from "@/components/ui/button";
+import {useAiTaskAvailability} from "@/client/AiAvailability";
 import {focusChecklistField} from "@/client/ChecklistFocus";
 import {
   PROOFREADING_CATEGORY_LABELS,
@@ -55,6 +56,10 @@ export default function ProofreadingPanel({
   onCheck,
   onReject,
 }: Props) {
+  const grammarAvailability = useAiTaskAvailability("proofreading");
+  const grammarUnavailableReason = grammarAvailability?.status === "ready"
+    ? null
+    : grammarAvailability?.reason;
   return (
     <section
       aria-labelledby="item-proofreading-heading"
@@ -71,23 +76,25 @@ export default function ProofreadingPanel({
         </p>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        Spelling is checked in this browser against the {AI_SPELLING_VARIANT_LABELS[variant]} dictionary.
-        Grammar and usage use your AI assistant.
+        Spelling is checked in this browser against the {AI_SPELLING_VARIANT_LABELS[variant]} dictionary.{" "}
+        {grammarUnavailableReason ?? "Grammar and usage use your AI assistant."}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
-          disabled={checking}
+          disabled={checking || Boolean(grammarUnavailableReason)}
           onClick={() => onCheck("paragraph")}
           size="sm"
+          title={grammarUnavailableReason ?? undefined}
           type="button"
           variant="outline"
         >
           {checking ? "Checking…" : "Check paragraph"}
         </Button>
         <Button
-          disabled={checking}
+          disabled={checking || Boolean(grammarUnavailableReason)}
           onClick={() => onCheck("document")}
           size="sm"
+          title={grammarUnavailableReason ?? undefined}
           type="button"
           variant="outline"
         >

@@ -28,6 +28,7 @@ const DESCRIPTION =
 const CONNECTION: AiConnection = {
   apiKey: "ollama-test-key-abcd1234",
   baseUrl: "https://ollama.com",
+  consumeRequest: async () => {},
   extraInstructions: "",
   model: "m",
   taskModels: {},

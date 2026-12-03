@@ -3,11 +3,13 @@ import axios from "axios";
 
 import {showToast} from "@/client/ToastUtils";
 import AdminRadioGroup from "@/components/admin/shared/AdminRadioGroup";
+import AdminSwitch from "@/components/admin/shared/AdminSwitch";
 import {Button} from "@/components/ui/button";
 import {Field, FieldDescription, FieldLabel, FieldLegend, FieldSet} from "@/components/ui/field";
 import {Input} from "@/components/ui/input";
 import {Textarea} from "@/components/ui/textarea";
 import {
+  AI_DAILY_REQUEST_RESET_LABEL,
   AI_DEFAULT_BASE_URL,
   AI_DEFAULT_MODEL,
   AI_MAX_EXTRA_INSTRUCTIONS,
@@ -18,7 +20,9 @@ import {
   normalizePersonalWords,
   type AiSettingsView,
   type AiSpellingVariant,
+  type AiTask,
   type AiTaskModels,
+  type AiTaskState,
 } from "@/shared/AiSettings";
 import {ADMIN_URLS} from "@/shared/StringUtils";
 import SettingsBase from "../SettingsBase";
@@ -27,6 +31,37 @@ export const AI_SUBMIT_KEY = "ai-assistant";
 
 function errorMessage(error: any): string {
   return error?.response?.data?.error ?? "Failed. Please try again.";
+}
+
+function disabledTasksOf(view: AiSettingsView | undefined): AiTask[] {
+  return (view?.taskAvailability ?? [])
+    .filter((task) => !task.enabled)
+    .map((task) => task.task);
+}
+
+/**
+ * The sentence under a task switch. A pending toggle must not claim the
+ * server has already stopped sending, so it says what will happen on Update.
+ */
+function taskStatusLabel(input: {
+  budgetExhausted: boolean;
+  enabled: boolean;
+  savedEnabled: boolean;
+  state: AiTaskState | undefined;
+}): string | undefined {
+  if (!input.enabled) {
+    return input.savedEnabled
+      ? "Save to apply."
+      : "Switched off. No request is sent.";
+  }
+  if (!input.savedEnabled) return "Save to apply.";
+  if (input.state?.status === "ready") {
+    return input.budgetExhausted
+      ? "Configuration ready; today's budget is used up."
+      : "Ready.";
+  }
+  if (input.state?.status === "unavailable") return input.state.reason;
+  return undefined;
 }
 
 export default function AiSettingsApp() {
@@ -40,6 +75,7 @@ export default function AiSettingsApp() {
   const [spellingVariant, setSpellingVariant] =
     useState<AiSpellingVariant>("us");
   const [taskModels, setTaskModels] = useState<AiTaskModels>({});
+  const [disabledTasks, setDisabledTasks] = useState<AiTask[]>([]);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState("");
 
@@ -53,6 +89,7 @@ export default function AiSettingsApp() {
     setPersonalWordDraft("");
     setSpellingVariant(view.spellingVariant);
     setTaskModels(view.taskModels ?? {});
+    setDisabledTasks(disabledTasksOf(view));
   };
 
   const addPersonalWord = () => {
@@ -154,6 +191,50 @@ export default function AiSettingsApp() {
             ))}
           </div>
         </FieldSet>
+        <FieldSet className="md:col-span-2">
+          <FieldLegend variant="label">Budget and availability</FieldLegend>
+          <FieldDescription className="text-xs">
+            Each model request counts once against a daily limit.
+            A cached result costs nothing. The count resets at {AI_DAILY_REQUEST_RESET_LABEL}.
+          </FieldDescription>
+          <p className="text-sm" role="status">
+            {saved
+              ? saved.budget.exhausted
+                ? `Requests today: ${saved.budget.used} of ${saved.budget.limit} — used up.`
+                : `Requests today: ${saved.budget.used} of ${saved.budget.limit} (${saved.budget.remaining} left).`
+              : ""}
+          </p>
+          <ul className="grid gap-3">
+            {AI_TASKS.map((task) => {
+              const enabled = !disabledTasks.includes(task);
+              const state = saved?.taskAvailability.find((entry) => entry.task === task);
+              const status = taskStatusLabel({
+                budgetExhausted: Boolean(saved?.budget.exhausted),
+                enabled,
+                savedEnabled: state?.enabled ?? true,
+                state,
+              });
+              return (
+                <li className="flex flex-wrap items-start justify-between gap-3" key={task}>
+                  <div className="space-y-1">
+                    <AdminSwitch
+                      checked={enabled}
+                      disabled={disabled}
+                      label={AI_TASK_LABELS[task]}
+                      onCheckedChange={(checked) =>
+                        setDisabledTasks(checked
+                          ? disabledTasks.filter((entry) => entry !== task)
+                          : [...disabledTasks, task])}
+                    />
+                    {status && (
+                      <p className="text-xs text-muted-foreground">{status}</p>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </FieldSet>
         <Field className="md:col-span-2">
           <FieldLabel htmlFor="ai-instructions">Extra instructions (optional)</FieldLabel>
           <Textarea id="ai-instructions" rows={3} value={instructions} disabled={disabled}
@@ -248,6 +329,11 @@ export default function AiSettingsApp() {
           if (AI_TASKS.some((task) =>
             (taskModels[task] ?? "") !== (saved?.taskModels?.[task] ?? ""))) {
             changes.taskModels = taskModels;
+          }
+          const savedDisabled = new Set(disabledTasksOf(saved));
+          if (AI_TASKS.some((task) =>
+            disabledTasks.includes(task) !== savedDisabled.has(task))) {
+            changes.disabledTasks = disabledTasks;
           }
           if (apiKey) changes.apiKey = apiKey;
           save(changes);

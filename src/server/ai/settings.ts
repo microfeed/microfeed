@@ -4,17 +4,25 @@ import {
   AI_DEFAULT_MODEL,
   AI_MAX_API_KEY_LENGTH,
   AI_MAX_EXTRA_INSTRUCTIONS,
+  AI_API_KEY_UNREADABLE_REASON,
   AI_TASKS,
   type AiSettingsInput,
   type AiSettingsView,
   type AiSpellingVariant,
+  type AiTask,
   type AiTaskModels,
+  type AiTaskState,
+  describeAiTaskState,
+  isAiTask,
   isSpellingVariant,
   isValidModelName,
+  normalizeDisabledTasks,
   normalizeModelName,
   normalizePersonalWords,
   normalizeTaskModels,
+  resolveTaskModel,
 } from "@/shared/AiSettings";
+import {budgetFromRow, consumeAiRequest} from "./budget";
 import type {AiTransport} from "./client";
 import {AiRequestError, AiUnavailableError} from "./errors";
 
@@ -22,6 +30,9 @@ interface AiRow extends Record<string, unknown> {
   api_key_ciphertext: string | null;
   api_key_hint: string | null;
   base_url: string;
+  budget_count: number | null;
+  budget_day: string | null;
+  disabled_tasks: string | null;
   extra_instructions: string | null;
   model: string;
   spelling_variant: string;
@@ -86,14 +97,19 @@ function validated<T>(action: () => T): T {
  * — is ignored rather than sent to the service, so the configured model still
  * works. Malformed JSON is ignored for the same reason.
  */
-function taskModelsFromRow(raw: unknown): AiTaskModels {
-  if (typeof raw !== "string" || !raw) return {};
-  let parsed: unknown;
+/** Parse a stored JSON value, or null when it is absent or unreadable. */
+function storedJson(raw: unknown): unknown {
+  if (typeof raw !== "string" || !raw) return null;
   try {
-    parsed = JSON.parse(raw);
+    return JSON.parse(raw);
   } catch {
-    return {};
+    // A partially written or hand-edited value is ignored, not repaired.
+    return null;
   }
+}
+
+function taskModelsFromRow(raw: unknown): AiTaskModels {
+  const parsed = storedJson(raw);
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
   const stored = parsed as Record<string, unknown>;
   const models: AiTaskModels = {};
@@ -104,6 +120,59 @@ function taskModelsFromRow(raw: unknown): AiTaskModels {
     }
   }
   return models;
+}
+
+/**
+ * A stored toggle list is trusted only as far as it could have passed
+ * `normalizeDisabledTasks`. A malformed value, or an unknown task, is ignored
+ * so the author keeps a capability rather than silently losing one.
+ */
+function disabledTasksFromRow(raw: unknown): AiTask[] {
+  const parsed = storedJson(raw);
+  // A list is honored only when every entry is a known task, exactly as a
+  // save would have required. A partially valid list is treated as corrupt
+  // rather than silently switching off some of the tasks it names.
+  if (!Array.isArray(parsed) || parsed.some((task) => !isAiTask(task))) {
+    return [];
+  }
+  return AI_TASKS.filter((task) => parsed.includes(task));
+}
+
+/** The row-derived values every task's state and budget share. */
+interface AiConfig {
+  apiKeyConfigured: boolean;
+  apiKeyReadable: boolean;
+  disabled: Set<AiTask>;
+  encryptionAvailable: boolean;
+  model: string;
+  taskModels: AiTaskModels;
+}
+
+function configFromRow(
+  row: AiRow | null,
+  runtimeEnv: Env,
+  apiKeyReadable: boolean,
+): AiConfig {
+  return {
+    apiKeyConfigured: Boolean(row?.api_key_ciphertext),
+    apiKeyReadable,
+    disabled: new Set(disabledTasksFromRow(row?.disabled_tasks)),
+    encryptionAvailable: Boolean(runtimeEnv.BETTER_AUTH_SECRET?.trim()),
+    model: row?.model ?? AI_DEFAULT_MODEL,
+    taskModels: taskModelsFromRow(row?.task_models),
+  };
+}
+
+/** The one place a task's state is built, shared by the view and the gateway. */
+function taskState(config: AiConfig, task: AiTask): AiTaskState {
+  return describeAiTaskState({
+    apiKeyConfigured: config.apiKeyConfigured,
+    apiKeyReadable: config.apiKeyReadable,
+    enabled: !config.disabled.has(task),
+    encryptionAvailable: config.encryptionAvailable,
+    model: resolveTaskModel(config, task),
+    task,
+  });
 }
 
 export async function listPersonalWords(
@@ -135,6 +204,26 @@ export async function getProofreadingSettings(
   };
 }
 
+/**
+ * Read the saved key so an unreadable ciphertext is reported as an unusable
+ * configuration, not discovered on first use. The value never leaves the
+ * server and is discarded once readability is known.
+ */
+async function readSavedApiKey(
+  row: AiRow | null,
+  runtimeEnv: Env,
+): Promise<string | null> {
+  const ciphertext = row?.api_key_ciphertext;
+  if (!ciphertext || !runtimeEnv.BETTER_AUTH_SECRET?.trim()) return null;
+  try {
+    return await decryptWebhookSecret(ciphertext, encryptionSecret(runtimeEnv));
+  } catch {
+    // A rotated or missing secret makes the saved key unreadable; the task
+    // state reports that reason, so the error is not swallowed silently.
+    return null;
+  }
+}
+
 export async function getAiSettingsView(
   runtimeEnv: Env,
 ): Promise<AiSettingsView> {
@@ -142,18 +231,22 @@ export async function getAiSettingsView(
     rowFromDb(runtimeEnv.FEED_DB),
     listPersonalWords(runtimeEnv.FEED_DB),
   ]);
+  const apiKey = await readSavedApiKey(row, runtimeEnv);
+  const config = configFromRow(row, runtimeEnv, apiKey !== null);
   return {
-    apiKeyConfigured: Boolean(row?.api_key_ciphertext),
-    apiKeyHint: row?.api_key_ciphertext ? row.api_key_hint : null,
+    apiKeyConfigured: config.apiKeyConfigured,
+    apiKeyHint: config.apiKeyConfigured ? row?.api_key_hint ?? null : null,
     baseUrl: row?.base_url ?? AI_DEFAULT_BASE_URL,
-    encryptionAvailable: Boolean(runtimeEnv.BETTER_AUTH_SECRET?.trim()),
+    budget: budgetFromRow(row),
+    encryptionAvailable: config.encryptionAvailable,
     extraInstructions: row?.extra_instructions ?? "",
-    model: row?.model ?? AI_DEFAULT_MODEL,
+    model: config.model,
     personalWords,
     spellingVariant: isSpellingVariant(row?.spelling_variant)
       ? row.spelling_variant
       : "us",
-    taskModels: taskModelsFromRow(row?.task_models),
+    taskAvailability: AI_TASKS.map((task) => taskState(config, task)),
+    taskModels: config.taskModels,
   };
 }
 
@@ -174,6 +267,10 @@ export async function saveAiSettings(
   const taskModels = requestedTaskModels === undefined
     ? undefined
     : validated(() => normalizeTaskModels(requestedTaskModels));
+  const requestedDisabledTasks = input.disabledTasks;
+  const disabledTasks = requestedDisabledTasks === undefined
+    ? undefined
+    : validated(() => normalizeDisabledTasks(requestedDisabledTasks));
   const extraInstructions = (input.extraInstructions ??
     row?.extra_instructions ?? "").trim();
   if (Array.from(extraInstructions).length > AI_MAX_EXTRA_INSTRUCTIONS) {
@@ -225,10 +322,16 @@ export async function saveAiSettings(
   const taskModelsUpdate = taskModels === undefined
     ? ""
     : "task_models = excluded.task_models,";
+  const disabledTasksJson = disabledTasks && disabledTasks.length
+    ? JSON.stringify(disabledTasks)
+    : null;
+  const disabledTasksUpdate = disabledTasks === undefined
+    ? ""
+    : "disabled_tasks = excluded.disabled_tasks,";
 
   await runtimeEnv.FEED_DB.prepare(`
-    INSERT INTO ai_settings (id, base_url, model, api_key_ciphertext, api_key_hint, extra_instructions, spelling_variant, task_models, updated_at)
-    VALUES (1, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+    INSERT INTO ai_settings (id, base_url, model, api_key_ciphertext, api_key_hint, extra_instructions, spelling_variant, task_models, disabled_tasks, updated_at)
+    VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
     ON CONFLICT (id) DO UPDATE SET
       base_url = excluded.base_url,
       model = excluded.model,
@@ -237,6 +340,7 @@ export async function saveAiSettings(
       extra_instructions = excluded.extra_instructions,
       spelling_variant = excluded.spelling_variant,
       ${taskModelsUpdate}
+      ${disabledTasksUpdate}
       updated_at = CURRENT_TIMESTAMP
   `).bind(
     baseUrl,
@@ -246,6 +350,7 @@ export async function saveAiSettings(
     extraInstructions || null,
     spellingVariant,
     taskModelsJson,
+    disabledTasksJson,
   ).run();
   if (personalWords) {
     await replacePersonalWords(runtimeEnv.FEED_DB, personalWords);
@@ -278,33 +383,33 @@ export interface AiConnection extends AiTransport {
   taskModels: AiTaskModels;
 }
 
-/** Server-only: returns the decrypted key. Never pass the result to a response. */
+/**
+ * Server-only: returns the decrypted key. Never pass the result to a response.
+ * A task is named so the connection can refuse a capability that is switched
+ * off before any prompt or draft is built.
+ */
 export async function loadAiConnection(
   runtimeEnv: Env,
+  task: AiTask,
 ): Promise<AiConnection> {
   const row = await rowFromDb(runtimeEnv.FEED_DB);
-  if (!row?.api_key_ciphertext) {
+  const apiKey = await readSavedApiKey(row, runtimeEnv);
+  const config = configFromRow(row, runtimeEnv, apiKey !== null);
+  const state = taskState(config, task);
+  if (state.status !== "ready" || !apiKey || !row) {
+    // `ready` implies a readable key; the second guard narrows the type.
     throw new AiUnavailableError(
-      "Add your Ollama Cloud API key in Settings → AI assistant first.",
-    );
-  }
-  let apiKey: string;
-  try {
-    apiKey = await decryptWebhookSecret(
-      row.api_key_ciphertext,
-      encryptionSecret(runtimeEnv),
-    );
-  } catch (error) {
-    if (error instanceof AiUnavailableError) throw error;
-    throw new AiUnavailableError(
-      "The saved API key could not be read. Enter it again in Settings → AI assistant.",
+      state.status === "ready" ? AI_API_KEY_UNREADABLE_REASON : state.reason,
     );
   }
   return {
     apiKey,
     baseUrl: row.base_url,
+    consumeRequest: async () => {
+      await consumeAiRequest(runtimeEnv.FEED_DB);
+    },
     extraInstructions: row.extra_instructions ?? "",
     model: row.model,
-    taskModels: taskModelsFromRow(row.task_models),
+    taskModels: config.taskModels,
   };
 }

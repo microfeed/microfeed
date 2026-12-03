@@ -37,16 +37,16 @@ describe("AI settings storage", () => {
     expect(JSON.stringify(view)).not.toContain(KEY);
     const row = await env.FEED_DB.prepare("SELECT * FROM ai_settings").first<any>();
     expect(JSON.stringify(row)).not.toContain(KEY);
-    expect((await loadAiConnection(env)).apiKey).toBe(KEY);
+    expect((await loadAiConnection(env, "seoDescription")).apiKey).toBe(KEY);
   });
 
   it("keeps the key when other fields change and removes it on request", async () => {
     await saveAiSettings(env, {apiKey: KEY});
     await saveAiSettings(env, {model: "other:1b"});
-    expect((await loadAiConnection(env)).apiKey).toBe(KEY);
+    expect((await loadAiConnection(env, "seoDescription")).apiKey).toBe(KEY);
     await saveAiSettings(env, {apiKey: ""});
     expect((await getAiSettingsView(env)).apiKeyConfigured).toBe(false);
-    await expect(loadAiConnection(env)).rejects.toBeInstanceOf(AiUnavailableError);
+    await expect(loadAiConnection(env, "seoDescription")).rejects.toBeInstanceOf(AiUnavailableError);
   });
 
   it("rejects insecure addresses and requires the key when the host changes", async () => {
@@ -54,12 +54,12 @@ describe("AI settings storage", () => {
     await saveAiSettings(env, {apiKey: KEY});
     await expect(saveAiSettings(env, {baseUrl: "https://example.org"})).rejects.toBeInstanceOf(AiRequestError);
     await saveAiSettings(env, {apiKey: KEY, baseUrl: "https://example.org/"});
-    expect((await loadAiConnection(env)).baseUrl).toBe("https://example.org");
+    expect((await loadAiConnection(env, "seoDescription")).baseUrl).toBe("https://example.org");
   });
 });
 
 describe("SEO description generation", () => {
-  const connection = {apiKey: KEY, baseUrl: "https://ollama.com", extraInstructions: "", model: "m", taskModels: {}};
+  const connection = {apiKey: KEY, baseUrl: "https://ollama.com", consumeRequest: async () => {}, extraInstructions: "", model: "m", taskModels: {}};
   const good = "A practical look at how small teams plan, publish, and maintain a personal website without extra tools or recurring costs.";
 
   it("sends a bearer-authenticated non-streaming request and returns in-range text", async () => {
@@ -107,7 +107,7 @@ describe("AI request failures", () => {
   it("refuses to follow a redirect with the key", async () => {
     const fetcher = (async () => new Response(null, {headers: {location: "https://evil.example"}, status: 302})) as unknown as typeof fetch;
     await expect(generateSeoDescription(
-      {apiKey: KEY, baseUrl: "https://ollama.com", extraInstructions: "", model: "m", taskModels: {}},
+      {apiKey: KEY, baseUrl: "https://ollama.com", consumeRequest: async () => {}, extraInstructions: "", model: "m", taskModels: {}},
       {content: "c", title: "t"}, {fetcher},
     )).rejects.toThrow(/redirected the request/u);
   });
@@ -115,7 +115,7 @@ describe("AI request failures", () => {
   it("names the host and the underlying reason when the request cannot be sent", async () => {
     const fetcher = (async () => { throw new TypeError("redirect mode is set to error"); }) as unknown as typeof fetch;
     await expect(generateSeoDescription(
-      {apiKey: KEY, baseUrl: "https://ollama.com", extraInstructions: "", model: "m", taskModels: {}},
+      {apiKey: KEY, baseUrl: "https://ollama.com", consumeRequest: async () => {}, extraInstructions: "", model: "m", taskModels: {}},
       {content: "c", title: "t"}, {fetcher},
     )).rejects.toThrow(/ollama\.com.*redirect mode is set to error/u);
   });

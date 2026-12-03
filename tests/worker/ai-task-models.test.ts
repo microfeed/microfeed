@@ -87,7 +87,7 @@ describe("per-task model settings", () => {
       proofreading: "quick:3b",
     });
     const {fetcher, requests} = replies();
-    await generateSeoDescription(await loadAiConnection(env), {
+    await generateSeoDescription(await loadAiConnection(env, "seoDescription"), {
       content: "body",
       title: "title",
     }, {fetcher});
@@ -119,11 +119,11 @@ describe("per-task model routing", () => {
   it("uses the configured model for every task without an override", async () => {
     await saveAiSettings(env, {apiKey: KEY, model: CONFIGURED_MODEL});
     const {fetcher, requests} = replies();
-    await generateSeoDescription(await loadAiConnection(env), {
+    await generateSeoDescription(await loadAiConnection(env, "seoDescription"), {
       content: "body",
       title: "title",
     }, {fetcher});
-    await generateProofreadingProposals(await loadAiConnection(env), {
+    await generateProofreadingProposals(await loadAiConnection(env, "proofreading"), {
       html: "<p>Their going to the store.</p>",
     }, {fetcher});
     expect(requests.map((request) => request.body.model)).toEqual([
@@ -142,11 +142,11 @@ describe("per-task model routing", () => {
       },
     });
     const {fetcher, requests} = replies();
-    await generateSeoDescription(await loadAiConnection(env), {
+    await generateSeoDescription(await loadAiConnection(env, "seoDescription"), {
       content: "body",
       title: "title",
     }, {fetcher});
-    await generateProofreadingProposals(await loadAiConnection(env), {
+    await generateProofreadingProposals(await loadAiConnection(env, "proofreading"), {
       html: "<p>Their going to the store.</p>",
     }, {fetcher});
     expect(requests.map((request) => request.body.model)).toEqual([
@@ -162,11 +162,11 @@ describe("per-task model routing", () => {
       taskModels: {seoDescription: "fast:8b"},
     });
     const {fetcher, requests} = replies();
-    await generateSeoDescription(await loadAiConnection(env), {
+    await generateSeoDescription(await loadAiConnection(env, "seoDescription"), {
       content: "body",
       title: "title",
     }, {fetcher});
-    await generateProofreadingProposals(await loadAiConnection(env), {
+    await generateProofreadingProposals(await loadAiConnection(env, "proofreading"), {
       html: "<p>Their going to the store.</p>",
     }, {fetcher});
     expect(requests.map((request) => request.body.model)).toEqual([
@@ -182,7 +182,7 @@ describe("per-task model routing", () => {
       taskModels: {seoDescription: "fast:8b"},
     });
     const first = replies();
-    await generateSeoDescription(await loadAiConnection(env), {
+    await generateSeoDescription(await loadAiConnection(env, "seoDescription"), {
       content: "body",
       title: "title",
     }, {fetcher: first.fetcher});
@@ -190,7 +190,7 @@ describe("per-task model routing", () => {
       taskModels: {seoDescription: "stronger:32b"},
     });
     const second = replies();
-    await generateSeoDescription(await loadAiConnection(env), {
+    await generateSeoDescription(await loadAiConnection(env, "seoDescription"), {
       content: "body",
       title: "title",
     }, {fetcher: second.fetcher});

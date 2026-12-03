@@ -15,6 +15,7 @@ import {getSeoHelpContent, type SeoHelpField} from "./SeoHelpContent";
 import {htmlToPlainText, urlJoinWithRelative} from "@/shared/StringUtils";
 import {automaticItemSlug, itemUrl, normalizeItemSlug} from "@/shared/ItemUrls";
 import {showToast} from "@/client/ToastUtils";
+import {useAiTaskAvailability} from "@/client/AiAvailability";
 import {scrollExpandedAdminSectionIntoView} from "@/client/AdminSectionScroll";
 import {canonicalItemLink, defaultSeoDescription} from "@/shared/Seo";
 import {resolveEffectiveFavicon} from "@/shared/Favicon";
@@ -48,6 +49,7 @@ export default function SeoEditor({value, channel, itemId, feed, publicBucketUrl
   const [applying, setApplying] = useState(false);
   const [slugError, setSlugError] = useState("");
   const [generating, setGenerating] = useState(false);
+  const seoAvailability = useAiTaskAvailability("seoDescription");
   const [failedFaviconUrl, setFailedFaviconUrl] = useState<string>();
   const seo = value.seo ?? {};
   const isItem = Boolean(itemId);
@@ -75,6 +77,9 @@ export default function SeoEditor({value, channel, itemId, feed, publicBucketUrl
     : "No image set. The social preview will use text only.";
   const authors: Identity[] = value.authorIdentities ?? [];
   const inheritedAuthors: Identity[] = channel?.authorIdentities ?? [];
+  const seoUnavailableReason = seoAvailability?.status === "ready"
+    ? null
+    : seoAvailability?.reason;
   const generateDescription = async () => {
     setGenerating(true);
     try {
@@ -120,10 +125,14 @@ export default function SeoEditor({value, channel, itemId, feed, publicBucketUrl
               placeholder={fallbackDescription} onChange={(event) => setSeo("description", event.target.value)} />,
             `${Array.from(description).length} characters · Around 160 recommended`)}
             <div className="-mt-2 flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={generating} onClick={() => void generateDescription()}>
+              <Button type="button" variant="outline" size="sm"
+                disabled={generating || Boolean(seoUnavailableReason)}
+                onClick={() => void generateDescription()}>
                 <SparklesIcon aria-hidden="true" />{generating ? "Generating…" : "Generate with AI"}
               </Button>
-              <span className="text-xs text-muted-foreground">Drafts {AI_SEO_MIN_LENGTH}–{AI_SEO_MAX_LENGTH} characters from this content. Set up in Settings → AI assistant.</span>
+              <span className="text-xs text-muted-foreground">
+                {seoUnavailableReason ?? `Drafts ${AI_SEO_MIN_LENGTH}–${AI_SEO_MAX_LENGTH} characters from this content. Set up in Settings → AI assistant.`}
+              </span>
             </div>
             {isItem && <div className="space-y-5">
               <div className="space-y-3">
