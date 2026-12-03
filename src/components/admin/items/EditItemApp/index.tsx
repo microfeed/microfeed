@@ -79,10 +79,7 @@ import {
   type ChecklistOverrideRecord,
   type ChecklistStyleException,
 } from "@/shared/PrePublishChecklist";
-import {
-  applyChecklistFixes,
-  applyChecklistTextFixes,
-} from "@/shared/ChecklistFixes";
+import {applyChecklistFindingFixes} from "@/shared/ChecklistFixes";
 import {nativeWebMcpAvailable} from "@/client/webmcp/feature-detection";
 import {WEBMCP_INTERACTION_HEADERS} from "@/shared/WebMcp";
 import type {SaveItemDraftInput} from "@/client/webmcp/schemas";
@@ -658,6 +655,7 @@ export default class EditItemApp extends React.Component<Props, any> {
     if (!key) return;
     const exception: ChecklistStyleException = {
       context: key.context,
+      field: finding.field,
       original: key.original,
       rule: finding.rule,
     };
@@ -682,23 +680,15 @@ export default class EditItemApp extends React.Component<Props, any> {
    * heading case and serial comma never reach here because they carry no fix.
    */
   fixStyleFindings(findings: ChecklistFinding[]) {
-    const bodyFixes = findings
-      .filter((finding) => finding.field === "description" && finding.fix)
-      .map((finding) => finding.fix!);
-    const titleFixes = findings
-      .filter((finding) => finding.field === "title" && finding.fix)
-      .map((finding) => finding.fix!);
-    if (bodyFixes.length === 0 && titleFixes.length === 0) return;
-
-    const body = applyChecklistFixes(
-      String(this.state.item.description ?? ""),
-      bodyFixes,
+    if (!findings.some((finding) => finding.fix)) return;
+    const result = applyChecklistFindingFixes(
+      {
+        body: String(this.state.item.description ?? ""),
+        title: String(this.state.item.title ?? ""),
+      },
+      findings,
     );
-    const title = applyChecklistTextFixes(
-      String(this.state.item.title ?? ""),
-      titleFixes,
-    );
-    if (!body.applied && !title.applied) {
+    if (result.replaced === 0) {
       showToast(
         "That convention can’t be fixed automatically here. Fix it in the editor.",
         "error",
@@ -706,12 +696,11 @@ export default class EditItemApp extends React.Component<Props, any> {
       return;
     }
     const patch: Record<string, unknown> = {};
-    if (body.applied) patch.description = body.html;
-    if (title.applied) patch.title = title.html;
+    if (result.body !== undefined) patch.description = result.body;
+    if (result.title !== undefined) patch.title = result.title;
     this.onUpdateItemMeta(patch);
-    const replaced = body.replaced + title.replaced;
     showToast(
-      `Fixed ${replaced} ${replaced === 1 ? "occurrence" : "occurrences"}.`,
+      `Fixed ${result.replaced} ${result.replaced === 1 ? "occurrence" : "occurrences"}.`,
       "success",
     );
   }

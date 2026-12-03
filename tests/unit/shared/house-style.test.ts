@@ -5,11 +5,11 @@ import {
   normalizeHouseStyle,
   type HouseStyle,
 } from "@/shared/HouseStyle";
+import type {ChecklistFinding} from "@/shared/ChecklistFindings";
 import {
   findHouseStyleViolations,
   houseStyleExceptionContext,
   type HouseStyleSource,
-  type StyleViolation,
 } from "@/shared/HouseStyleRules";
 
 function style(overrides: Partial<HouseStyle> = {}): HouseStyle {
@@ -28,14 +28,14 @@ function source(overrides: Partial<HouseStyleSource> = {}): HouseStyleSource {
 function violations(
   input: HouseStyleSource,
   overrides: Partial<HouseStyle> = {},
-): StyleViolation[] {
+): ChecklistFinding[] {
   return findHouseStyleViolations(input, style(overrides));
 }
 
 function only(
-  found: StyleViolation[],
-  convention: StyleViolation["convention"],
-): StyleViolation {
+  found: ChecklistFinding[],
+  convention: ChecklistFinding["convention"],
+): ChecklistFinding {
   const matching = found.filter((entry) => entry.convention === convention);
   expect(matching).toHaveLength(1);
   return matching[0]!;
@@ -105,16 +105,12 @@ describe("quote style rule", () => {
     expect(found.map(({convention}) => convention))
       .toEqual(["quoteStyle", "quoteStyle"]);
 
-    expect(found[0]).toMatchObject({
-      field: "description",
-      original: "It's",
-      replacement: "It’s",
-    });
-    expect(found[1]).toMatchObject({
-      field: "description",
-      original: '"quote"',
-      replacement: "“quote”",
-    });
+    expect(found[0]?.field).toBe("description");
+    expect(found[0]?.exceptionKey?.original).toBe("It's");
+    expect(found[0]?.fix?.replacement).toBe("It’s");
+    expect(found[1]?.field).toBe("description");
+    expect(found[1]?.exceptionKey?.original).toBe('"quote"');
+    expect(found[1]?.fix?.replacement).toBe("“quote”");
   });
 
   it("reports curly quotes when the convention asks for straight ones", () => {
@@ -122,7 +118,8 @@ describe("quote style rule", () => {
       source({body: "It’s a “quote”."}),
       {quoteStyle: "straight"},
     );
-    expect(found.map(({original, replacement}) => [original, replacement]))
+    expect(found.map(({exceptionKey, fix}) =>
+      [exceptionKey?.original, fix?.replacement]))
       .toEqual([
         ["It’s", "It's"],
         ["“quote”", '"quote"'],
@@ -135,11 +132,9 @@ describe("quote style rule", () => {
       title: 'A "quoted" title',
     }));
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({
-      field: "title",
-      original: '"quoted"',
-      replacement: "“quoted”",
-    });
+    expect(found[0]?.field).toBe("title");
+    expect(found[0]?.exceptionKey?.original).toBe('"quoted"');
+    expect(found[0]?.fix?.replacement).toBe("“quoted”");
   });
 
   it("does not treat an inch mark or a lone quote as a safe fix", () => {
@@ -150,7 +145,7 @@ describe("quote style rule", () => {
   it("gives otherwise identical occurrences different exception contexts", () => {
     const found = violations(source({body: 'It\'s here. Later, It\'s there.'}));
     expect(found).toHaveLength(2);
-    expect(found[0]?.context).not.toBe(found[1]?.context);
+    expect(found[0]?.exceptionKey?.context).not.toBe(found[1]?.exceptionKey?.context);
   });
 
   it("builds a stable context key from the surrounding text", () => {
@@ -166,7 +161,7 @@ describe("dash style rule", () => {
   it("reports an en dash or spaced hyphen where em dashes are the convention", () => {
     for (const body of ["Wait – what.", "Wait - what."]) {
       const finding = only(violations(source({body}), {dashStyle: "em"}), "dashStyle");
-      expect(finding.replacement).toBe(" — ");
+      expect(finding.fix?.replacement).toBe(" — ");
       expect(finding.message).toContain("em dash");
     }
     expect(violations(source({body: "Wait — what."}), {dashStyle: "em"}))
@@ -177,11 +172,11 @@ describe("dash style rule", () => {
     expect(only(
       violations(source({body: "Wait — what."}), {dashStyle: "en"}),
       "dashStyle",
-    ).replacement).toBe(" – ");
+    ).fix?.replacement).toBe(" – ");
     expect(only(
       violations(source({body: "Wait — what."}), {dashStyle: "hyphen"}),
       "dashStyle",
-    ).replacement).toBe(" - ");
+    ).fix?.replacement).toBe(" - ");
   });
 
   it("leaves a numeric range alone even when it uses an en dash", () => {
@@ -201,8 +196,8 @@ describe("serial comma rule", () => {
       ),
       "serialComma",
     );
-    expect(finding.original).toBe("apples, oranges and pears");
-    expect(finding.replacement).toBeUndefined();
+    expect(finding.exceptionKey?.original).toBe("apples, oranges and pears");
+    expect(finding.fix?.replacement).toBeUndefined();
     expect(finding.message).toContain("serial comma");
   });
 
@@ -214,8 +209,8 @@ describe("serial comma rule", () => {
       ),
       "serialComma",
     );
-    expect(finding.original).toBe("apples, oranges, and pears");
-    expect(finding.replacement).toBeUndefined();
+    expect(finding.exceptionKey?.original).toBe("apples, oranges, and pears");
+    expect(finding.fix?.replacement).toBeUndefined();
   });
 
   it("does not guess about proper nouns or two-item lists", () => {
@@ -236,7 +231,8 @@ describe("number style rule", () => {
       violations(source({body: "I have 3 cats."}), {numberStyle: "words"}),
       "numberStyle",
     );
-    expect(finding).toMatchObject({original: "3", replacement: "three"});
+    expect(finding.exceptionKey?.original).toBe("3");
+    expect(finding.fix?.replacement).toBe("three");
     expect(violations(source({body: "I have three cats."}), {numberStyle: "words"}))
       .toEqual([]);
   });
@@ -245,11 +241,15 @@ describe("number style rule", () => {
     expect(only(
       violations(source({body: "I have three cats."}), {numberStyle: "digits"}),
       "numberStyle",
-    )).toMatchObject({original: "three", replacement: "3"});
+    ).exceptionKey?.original).toBe("three");
+    expect(only(
+      violations(source({body: "I have three cats."}), {numberStyle: "digits"}),
+      "numberStyle",
+    ).fix?.replacement).toBe("3");
     expect(only(
       violations(source({body: "Three cats arrived."}), {numberStyle: "digits"}),
       "numberStyle",
-    )).toMatchObject({original: "Three", replacement: "3"});
+    ).fix?.replacement).toBe("3");
   });
 
   it("does not rewrite a number inside a date, time, year, or version", () => {
@@ -273,8 +273,8 @@ describe("heading capitalization rule", () => {
       ),
       "headingCapitalization",
     );
-    expect(finding.original).toBe("A quiet morning");
-    expect(finding.replacement).toBeUndefined();
+    expect(finding.exceptionKey?.original).toBe("A quiet morning");
+    expect(finding.fix?.replacement).toBeUndefined();
     expect(finding.message).toContain("title case");
   });
 
@@ -305,31 +305,33 @@ describe("date format rule", () => {
     expect(only(
       violations(source({body: "Published 3 December 2026."}), {dateFormat: "us"}),
       "dateFormat",
-    )).toMatchObject({
-      original: "3 December 2026",
-      replacement: "December 3, 2026",
-    });
+    ).exceptionKey?.original).toBe("3 December 2026");
+    expect(only(
+      violations(source({body: "Published 3 December 2026."}), {dateFormat: "us"}),
+      "dateFormat",
+    ).fix?.replacement).toBe("December 3, 2026");
   });
 
   it("rewrites a month-day-year date into day-month-year", () => {
     expect(only(
       violations(source({body: "Published December 3, 2026."}), {dateFormat: "uk"}),
       "dateFormat",
-    )).toMatchObject({
-      original: "December 3, 2026",
-      replacement: "3 December 2026",
-    });
+    ).exceptionKey?.original).toBe("December 3, 2026");
+    expect(only(
+      violations(source({body: "Published December 3, 2026."}), {dateFormat: "uk"}),
+      "dateFormat",
+    ).fix?.replacement).toBe("3 December 2026");
   });
 
   it("rewrites any recognized date into ISO", () => {
     expect(only(
       violations(source({body: "Published 3 December 2026."}), {dateFormat: "iso"}),
       "dateFormat",
-    ).replacement).toBe("2026-12-03");
+    ).fix?.replacement).toBe("2026-12-03");
     expect(only(
       violations(source({body: "Published 2026-12-03."}), {dateFormat: "us"}),
       "dateFormat",
-    ).replacement).toBe("December 3, 2026");
+    ).fix?.replacement).toBe("December 3, 2026");
   });
 
   it("leaves an already-correct date and a range alone", () => {
@@ -349,26 +351,34 @@ describe("spelling variant rule", () => {
     expect(only(
       violations(source({body: "The color is bright."}), {spellingVariant: "uk"}),
       "spellingVariant",
-    )).toMatchObject({original: "color", replacement: "colour"});
+    ).exceptionKey?.original).toBe("color");
+    expect(only(
+      violations(source({body: "The color is bright."}), {spellingVariant: "uk"}),
+      "spellingVariant",
+    ).fix?.replacement).toBe("colour");
   });
 
   it("reports a UK spelling where US spelling is the convention", () => {
     expect(only(
       violations(source({body: "The colour is bright."}), {spellingVariant: "us"}),
       "spellingVariant",
-    )).toMatchObject({original: "colour", replacement: "color"});
+    ).exceptionKey?.original).toBe("colour");
+    expect(only(
+      violations(source({body: "The colour is bright."}), {spellingVariant: "us"}),
+      "spellingVariant",
+    ).fix?.replacement).toBe("color");
   });
 
   it("preserves capitalization and does not match inside a longer word", () => {
     expect(only(
       violations(source({body: "Color matters."}), {spellingVariant: "uk"}),
       "spellingVariant",
-    ).replacement).toBe("Colour");
+    ).fix?.replacement).toBe("Colour");
     const found = violations(
       source({body: "A colorimeter measures color."}),
       {spellingVariant: "uk"},
     );
-    expect(found.map(({original}) => original)).toEqual(["color"]);
+    expect(found.map(({exceptionKey}) => exceptionKey?.original)).toEqual(["color"]);
   });
 });
 
@@ -384,7 +394,7 @@ describe("house style safety boundaries", () => {
         {spellingVariant: "uk"},
       ),
       "spellingVariant",
-    ).original).toBe("color");
+    ).exceptionKey?.original).toBe("color");
   });
 
   it("does not treat a date inside a visible URL as prose", () => {
@@ -392,5 +402,69 @@ describe("house style safety boundaries", () => {
       source({body: "See https://example.com/2026-12-03/ for details."}),
       {dateFormat: "us"},
     )).toEqual([]);
+  });
+});
+
+describe("convention scope", () => {
+  it("applies mechanical conventions to the title as well as the body", () => {
+    expect(only(
+      violations(source({title: "3 Things I Learned"}), {numberStyle: "words"}),
+      "numberStyle",
+    )).toMatchObject({
+      field: "title",
+      fix: {replacement: "three"},
+    });
+  });
+
+  it("leaves every non-quote convention alone inside quoted material", () => {
+    const cases: Array<[Parameters<typeof violations>[1], string]> = [
+      [{numberStyle: "words"}, "“I waited 3 days”"],
+      [{dashStyle: "em"}, "“Wait – now”"],
+      [{dateFormat: "uk"}, "“December 3, 2026”"],
+      [{serialComma: "always"}, "“apples, oranges and pears”"],
+      [{spellingVariant: "uk"}, "“the color is fine”"],
+    ];
+    for (const [overrides, body] of cases) {
+      expect(violations(source({body}), overrides)).toEqual([]);
+    }
+  });
+
+  it("does not rewrite a pronoun one or a partial date", () => {
+    expect(violations(source({body: "One of the best."}), {
+      numberStyle: "digits",
+    })).toEqual([]);
+    expect(violations(source({body: "On December 3 we left."}), {
+      numberStyle: "words",
+    })).toEqual([]);
+  });
+
+  it("leaves a spaced numeric range alone", () => {
+    expect(violations(source({body: "The years 2020 – 2021 were quiet."}), {
+      dashStyle: "em",
+    })).toEqual([]);
+    expect(violations(source({body: "Choose 3 - 5 items."}), {
+      dashStyle: "em",
+    })).toEqual([]);
+  });
+
+  it("scopes an exception to the field it was allowed on", () => {
+    const found = findHouseStyleViolations(
+      source({body: '"hi"', title: '"hi"'}),
+      style(),
+    );
+    expect(found).toHaveLength(2);
+    const bodyFinding = found.find(({field}) => field === "description")!;
+    const remaining = findHouseStyleViolations(
+      source({body: '"hi"', title: '"hi"'}),
+      style(),
+      [{
+        context: bodyFinding.exceptionKey!.context,
+        field: "description",
+        original: bodyFinding.exceptionKey!.original,
+        rule: bodyFinding.rule,
+      }],
+    );
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0]?.field).toBe("title");
   });
 });

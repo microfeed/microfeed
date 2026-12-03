@@ -113,6 +113,7 @@ export async function saveHouseStyle(
 
 interface StyleExceptionRow extends Record<string, unknown> {
   context: string;
+  field: string;
   original: string;
   rule: string;
 }
@@ -122,11 +123,12 @@ export async function listStyleExceptions(
   itemId: string,
 ): Promise<ChecklistStyleException[]> {
   const result = await database.prepare(
-    "SELECT rule, original, context FROM style_exceptions " +
+    "SELECT field, rule, original, context FROM style_exceptions " +
       "WHERE item_id = ? ORDER BY created_at, id",
   ).bind(itemId).all<StyleExceptionRow>();
   return result.results.map((row) => ({
     context: row.context,
+    field: row.field as ChecklistStyleException["field"],
     original: row.original,
     rule: row.rule as ChecklistRule,
   }));
@@ -139,11 +141,12 @@ export async function recordStyleException(
   exception: ChecklistStyleException,
 ): Promise<void> {
   await database.prepare(`
-    INSERT INTO style_exceptions (item_id, rule, original, context)
-    VALUES (?, ?, ?, ?)
-    ON CONFLICT (item_id, rule, original, context) DO NOTHING
+    INSERT INTO style_exceptions (item_id, field, rule, original, context)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT (item_id, field, rule, original, context) DO NOTHING
   `).bind(
     itemId,
+    exception.field,
     exception.rule,
     exception.original,
     exception.context,

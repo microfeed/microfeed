@@ -1,5 +1,6 @@
 import {describe, expect, it} from "vitest";
 
+import {applyChecklistFixes} from "@/shared/ChecklistFixes";
 import {HOUSE_STYLE_DEFAULTS} from "@/shared/HouseStyle";
 import {
   blockingFindings,
@@ -401,6 +402,7 @@ describe("pre-publish checklist", () => {
       style: {...HOUSE_STYLE_DEFAULTS, numberStyle: "words"},
       styleExceptions: [{
         context: numberFinding.exceptionKey!.context,
+        field: "description",
         original: numberFinding.exceptionKey!.original,
         rule: "number-style",
       }],
@@ -419,10 +421,10 @@ describe("pre-publish checklist", () => {
     })).toContainEqual(expect.objectContaining({
       convention: "dateFormat",
       rule: "date-format",
-      fix: {
+      fix: expect.objectContaining({
         original: "3 December 2026",
         replacement: "December 3, 2026",
-      },
+      }),
     }));
   });
 
@@ -463,3 +465,56 @@ describe("pre-publish checklist", () => {
     expect(findings[0]?.fix).toBeUndefined();
     expect(findings[0]?.exceptionKey?.original.length).toBeLessThanOrEqual(200);
   });
+
+describe("style fixes stay at the reported occurrence", () => {
+  it("does not rewrite a digit a date rule deliberately skipped", () => {
+    const body = "<p>I have 3 cats on December 3, 2026.</p>";
+    const findings = checkItemForPublication(
+      item({content_html: body}),
+      {...context(), style: {...HOUSE_STYLE_DEFAULTS, numberStyle: "words"}},
+    ).filter(({convention}) => convention === "numberStyle");
+    expect(findings).toHaveLength(1);
+    const result = applyChecklistFixes(body, findings.map(({fix}) => fix!));
+    expect(result.html).toBe(
+      "<p>I have three cats on December 3, 2026.</p>",
+    );
+  });
+
+  it("does not rewrite an occurrence the author allowed", () => {
+    const body = '<p>He said "hi". She said "hi".</p>';
+    const all = checkItemForPublication(item({content_html: body}), context());
+    expect(all).toHaveLength(2);
+    const first = all[0]!;
+    const remaining = checkItemForPublication(
+      item({content_html: body}),
+      {
+        ...context(),
+        styleExceptions: [{
+          context: first.exceptionKey!.context,
+          field: "description",
+          original: first.exceptionKey!.original,
+          rule: "quote-style",
+        }],
+      },
+    );
+    expect(remaining).toHaveLength(1);
+    const result = applyChecklistFixes(
+      body,
+      remaining.map(({fix}) => fix!),
+    );
+    expect(result.html).toBe('<p>He said "hi". She said “hi”.</p>');
+  });
+
+  it("does not rewrite a spelling variant inside quoted material", () => {
+    const body =
+      '<p>He wrote, “the color is fine”, but the color here is mine.</p>';
+    const findings = checkItemForPublication(
+      item({content_html: body}),
+      {...context(), style: {...HOUSE_STYLE_DEFAULTS, spellingVariant: "uk"}},
+    ).filter(({convention}) => convention === "spellingVariant");
+    expect(findings).toHaveLength(1);
+    const result = applyChecklistFixes(body, findings.map(({fix}) => fix!));
+    expect(result.html).toContain("“the color is fine”");
+    expect(result.html).toContain("the colour here is mine");
+  });
+});

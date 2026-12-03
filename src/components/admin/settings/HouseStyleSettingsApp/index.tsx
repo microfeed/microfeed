@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/field";
 import {
   HOUSE_STYLE_CONVENTION_LABELS,
+  HOUSE_STYLE_CONVENTIONS,
   HOUSE_STYLE_DEFAULTS,
   HOUSE_STYLE_OPTIONS,
   type HouseStyle,
@@ -125,17 +126,7 @@ export default function HouseStyleSettingsApp() {
       <FieldSet>
         <FieldLegend variant="label">Conventions</FieldLegend>
         <div className="grid gap-5 md:grid-cols-2">
-          {(
-            [
-              "spellingVariant",
-              "quoteStyle",
-              "dashStyle",
-              "serialComma",
-              "numberStyle",
-              "headingCapitalization",
-              "dateFormat",
-            ] as const
-          ).map((convention) => (
+          {HOUSE_STYLE_CONVENTIONS.map((convention) => (
             <Field key={convention}>
               <FieldLabel>
                 {HOUSE_STYLE_CONVENTION_LABELS[convention]}

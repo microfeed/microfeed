@@ -1,8 +1,12 @@
 import {
-  isRangeExcluded,
-  quotedRangesInText,
-} from "./Proofreading";
+  occurrenceContext,
+  STYLE_MAX_FIX_CHARACTERS,
+  styleExceptionKey,
+  type ChecklistFinding,
+  type ChecklistStyleException,
+} from "./ChecklistFindings";
 import {
+  HOUSE_STYLE_RULES,
   HOUSE_STYLE_VALUE_LABELS,
   type DashStyle,
   type DateFormat,
@@ -14,19 +18,19 @@ import {
   type QuoteStyle,
   type SerialCommaStyle,
 } from "./HouseStyle";
+import {isRangeExcluded, quotedRangesInText} from "./Proofreading";
 
 /**
  * Deterministic house-style rules. This module is pure: it receives already
  * extracted prose and the author's typed conventions, and returns discrete
- * violations. It never reads the network, the database, or React state.
+ * findings. It never reads the network, the database, or React state.
  *
- * Every violation names the convention that produced it and, where the
+ * Every finding names the convention that produced it and, where the
  * replacement is mechanical, carries the exact text substitution. Rules that
  * need judgement (heading capitalization, serial comma) report only.
  */
 
-export const HOUSE_STYLE_FIELDS = ["description", "title"] as const;
-export type HouseStyleField = typeof HOUSE_STYLE_FIELDS[number];
+type HouseStyleField = "description" | "title";
 
 export interface HouseStyleSource {
   /** Prose from the body, with code and markup removed. */
@@ -35,33 +39,8 @@ export interface HouseStyleSource {
   title: string;
 }
 
-export interface StyleViolation {
-  context: string;
-  convention: HouseStyleConvention;
-  field: HouseStyleField;
-  message: string;
-  original: string;
-  replacement?: string;
-}
-
-/**
- * The exact occurrence key an exception stores. It is the surrounding text
- * rather than an index, so an unrelated edit earlier in the draft does not
- * move the exception onto a different occurrence. If the surrounding text
- * changes, the exception stops matching, which is the safe direction: the
- * author sees the finding again instead of silencing the wrong span.
- */
-const CONTEXT_CHARACTERS = 24;
-
-export function houseStyleExceptionContext(
-  text: string,
-  start: number,
-  length: number,
-): string {
-  const before = text.slice(Math.max(0, start - CONTEXT_CHARACTERS), start);
-  const after = text.slice(start + length, start + length + CONTEXT_CHARACTERS);
-  return `${before}\u0000${after}`;
-}
+/** Kept as a named export for the rule tests and any caller reading a key. */
+export const houseStyleExceptionContext = occurrenceContext;
 
 interface Span {
   end: number;
@@ -237,7 +216,7 @@ function outermost(spans: readonly Span[]): Span[] {
   return kept;
 }
 
-function violation(
+function findingFor(
   text: string,
   field: HouseStyleField,
   convention: HouseStyleConvention,
@@ -245,14 +224,21 @@ function violation(
   original: string,
   message: string,
   replacement?: string,
-): StyleViolation {
+): ChecklistFinding {
+  const context = occurrenceContext(text, start, original.length);
   return {
-    context: houseStyleExceptionContext(text, start, original.length),
     convention,
+    exceptionKey: {
+      context,
+      original: styleExceptionKey(original),
+    },
     field,
+    ...(replacement === undefined || original.length > STYLE_MAX_FIX_CHARACTERS
+      ? {}
+      : {fix: {context, original, replacement}}),
     message,
-    original,
-    ...(replacement === undefined ? {} : {replacement}),
+    rule: HOUSE_STYLE_RULES[convention],
+    severity: "warn",
   };
 }
 
@@ -260,7 +246,7 @@ function quoteViolations(
   text: string,
   field: HouseStyleField,
   expected: QuoteStyle,
-): StyleViolation[] {
+): ChecklistFinding[] {
   if (!text) return [];
   const double = doubleQuoteSpans(text, expected);
   const single = singleQuoteSpans(text, expected, double);
@@ -268,7 +254,7 @@ function quoteViolations(
     ? "Use curly quotes instead of straight ones."
     : "Use straight quotes instead of curly ones.";
   return outermost([...double, ...single]).map((span) =>
-    violation(
+    findingFor(
       text,
       field,
       "quoteStyle",
@@ -288,32 +274,46 @@ const DASH_LABELS = {
 
 function dashViolations(
   text: string,
+  field: HouseStyleField,
   expected: DashStyle,
-): StyleViolation[] {
+): ChecklistFinding[] {
   const expectedCharacter = expected === "em"
     ? "—"
     : expected === "en"
       ? "–"
       : "-";
-  const violations: StyleViolation[] = [];
+  const quoted = quotedRangesInText(text);
+  const violations: ChecklistFinding[] = [];
   for (const match of text.matchAll(/[ \t]*[–—][ \t]*|[ \t]+-[ \t]+/gu)) {
     if (match.index === undefined) continue;
     const original = match[0];
+    if (isRangeExcluded(quoted, match.index, match.index + original.length)) {
+      continue;
+    }
     const characterIndex = original.search(/[–—-]/u);
     if (characterIndex < 0) continue;
     const character = original[characterIndex]!;
     if (character === expectedCharacter) continue;
-    // A numeric range (`2020–2021`) is typography, not a dash convention.
-    const before = text[match.index + characterIndex - 1] ?? "";
-    const after = text[match.index + characterIndex + 1] ?? "";
+    // A numeric range (`2020–2021` or `2020 – 2021`) is typography, not a
+    // dash convention, so look past any spaces around the dash.
+    let beforeIndex = match.index + characterIndex - 1;
+    while (beforeIndex >= 0 && /[ \t]/u.test(text[beforeIndex] ?? "")) {
+      beforeIndex -= 1;
+    }
+    let afterIndex = match.index + characterIndex + 1;
+    while (afterIndex < text.length && /[ \t]/u.test(text[afterIndex] ?? "")) {
+      afterIndex += 1;
+    }
+    const before = text[beforeIndex] ?? "";
+    const after = text[afterIndex] ?? "";
     if (/\d/u.test(before) && /\d/u.test(after)) continue;
     // `--` and `---` are Markdown or deliberate repeated marks.
     if (/[–—-]/u.test(before) || /[–—-]/u.test(after)) continue;
     const leading = original.match(/^[ \t]*/u)?.[0] ?? "";
     const trailing = original.match(/[ \t]*$/u)?.[0] ?? "";
-    violations.push(violation(
+    violations.push(findingFor(
       text,
-      "description",
+      field,
       "dashStyle",
       match.index,
       original,
@@ -326,18 +326,23 @@ function dashViolations(
 
 function serialCommaViolations(
   text: string,
+  field: HouseStyleField,
   expected: SerialCommaStyle,
-): StyleViolation[] {
+): ChecklistFinding[] {
   const pattern = expected === "always"
     ? /\b([a-z][a-z'’-]*),\s+([a-z][a-z'’-]*)\s+(and|or)\s+([a-z][a-z'’-]*)\b/gu
     : /\b([a-z][a-z'’-]*),\s+([a-z][a-z'’-]*),\s+(and|or)\s+([a-z][a-z'’-]*)\b/gu;
-  const violations: StyleViolation[] = [];
+  const quoted = quotedRangesInText(text);
+  const violations: ChecklistFinding[] = [];
   for (const match of text.matchAll(pattern)) {
     if (match.index === undefined) continue;
+    if (isRangeExcluded(quoted, match.index, match.index + match[0].length)) {
+      continue;
+    }
     const conjunction = match[3] ?? "and";
-    violations.push(violation(
+    violations.push(findingFor(
       text,
-      "description",
+      field,
       "serialComma",
       match.index,
       match[0],
@@ -373,10 +378,12 @@ function matchCase(original: string, replacement: string): string {
 
 function numberViolations(
   text: string,
+  field: HouseStyleField,
   expected: NumberStyle,
   dateSpans: readonly DateMatch[],
-): StyleViolation[] {
-  const violations: StyleViolation[] = [];
+): ChecklistFinding[] {
+  const quoted = quotedRangesInText(text);
+  const violations: ChecklistFinding[] = [];
   const inDate = (start: number, end: number) =>
     dateSpans.some((span) => start >= span.start && end <= span.end);
   const skipContext = (start: number, end: number) => {
@@ -385,19 +392,34 @@ function numberViolations(
     if (/[0-9.,:/%$#–—-]/u.test(before) || /[0-9.,:/%$#–—-]/u.test(after)) {
       return true;
     }
-    return /(?:\bversion|\bchapter|\bpage|\bsection|\broom|\bno\.?|\bnumber)\s+$/iu
+    if (/(?:\bversion|\bchapter|\bpage|\bsection|\broom|\bno\.?|\bnumber)\s+$/iu
+      .test(text.slice(Math.max(0, start - 24), start))) {
+      return true;
+    }
+    // A number bound to a month is part of a partial date, which the rule
+    // deliberately leaves alone even when the year is absent.
+    const monthBefore = new RegExp(`(?:${MONTH_PATTERN})\\s+$`, "iu")
       .test(text.slice(Math.max(0, start - 24), start));
+    const monthAfter = new RegExp(`^\\s+(?:${MONTH_PATTERN})\\b`, "iu")
+      .test(text.slice(end, end + 24));
+    return monthBefore || monthAfter;
   };
 
   if (expected === "words") {
     for (const match of text.matchAll(/\b([0-9])\b/gu)) {
       if (match.index === undefined) continue;
       const start = match.index;
-      if (inDate(start, start + 1) || skipContext(start, start + 1)) continue;
+      if (
+        inDate(start, start + 1) ||
+        isRangeExcluded(quoted, start, start + 1) ||
+        skipContext(start, start + 1)
+      ) {
+        continue;
+      }
       const digit = Number(match[1]);
-      violations.push(violation(
+      violations.push(findingFor(
         text,
-        "description",
+        field,
         "numberStyle",
         start,
         match[1]!,
@@ -418,7 +440,15 @@ function numberViolations(
     const original = match[0];
     if (
       inDate(start, start + original.length) ||
+      isRangeExcluded(quoted, start, start + original.length) ||
       skipContext(start, start + original.length)
+    ) {
+      continue;
+    }
+    // `one of`, `one another` are pronouns, not counts.
+    if (
+      original.toLowerCase() === "one" &&
+      /^\s+(?:of|another)\b/iu.test(text.slice(start + original.length))
     ) {
       continue;
     }
@@ -426,9 +456,9 @@ function numberViolations(
       original.toLowerCase() as typeof NUMBER_WORDS[number],
     );
     if (index < 0) continue;
-    violations.push(violation(
+    violations.push(findingFor(
       text,
-      "description",
+      field,
       "numberStyle",
       start,
       original,
@@ -460,8 +490,8 @@ function startsUpper(word: string): boolean {
 function headingViolations(
   headings: HouseStyleSource["headings"],
   expected: HeadingCapitalization,
-): StyleViolation[] {
-  const violations: StyleViolation[] = [];
+): ChecklistFinding[] {
+  const violations: ChecklistFinding[] = [];
   for (const heading of headings) {
     const text = heading.text.trim();
     if (!text) continue;
@@ -475,7 +505,7 @@ function headingViolations(
         return !TITLE_CASE_SMALL_WORDS.has(core.toLowerCase());
       });
       if (!offending) continue;
-      violations.push(violation(
+      violations.push(findingFor(
         text,
         "description",
         "headingCapitalization",
@@ -492,7 +522,7 @@ function headingViolations(
         startsUpper(word) && !(word.length > 1 && word === word.toUpperCase())
       );
     if (!fullyCapitalized) continue;
-    violations.push(violation(
+    violations.push(findingFor(
       text,
       "description",
       "headingCapitalization",
@@ -608,24 +638,27 @@ function formatDate(match: DateMatch, expected: DateFormat): string {
 
 function dateViolations(
   text: string,
+  field: HouseStyleField,
   expected: DateFormat,
   dates: readonly DateMatch[],
-): StyleViolation[] {
+): ChecklistFinding[] {
   const expectedKind = expected === "us"
     ? "mdy"
     : expected === "uk"
       ? "dmy"
       : "iso";
+  const quoted = quotedRangesInText(text);
   return dates
     .filter((match) =>
       match.kind !== expectedKind &&
+      !isRangeExcluded(quoted, match.start, match.end) &&
       // A date inside a visible URL is part of the address, not prose.
       !/[/:]/u.test(text[match.start - 1] ?? "") &&
       !/[/:]/u.test(text[match.end] ?? "")
     )
-    .map((match) => violation(
+    .map((match) => findingFor(
       text,
-      "description",
+      field,
       "dateFormat",
       match.start,
       match.original,
@@ -697,8 +730,9 @@ const UK_TO_US = new Map(VARIANT_PAIRS.map(([us, uk]) => [uk, us]));
 
 function spellingViolations(
   text: string,
+  field: HouseStyleField,
   expected: HouseStyleSpellingVariant,
-): StyleViolation[] {
+): ChecklistFinding[] {
   const map = expected === "uk" ? US_TO_UK : UK_TO_US;
   const pattern = new RegExp(
     `\\b(${[...map.keys()].join("|")})\\b`,
@@ -706,7 +740,7 @@ function spellingViolations(
   );
   const label = expected === "uk" ? "UK" : "US";
   const quoted = quotedRangesInText(text);
-  const violations: StyleViolation[] = [];
+  const violations: ChecklistFinding[] = [];
   for (const match of text.matchAll(pattern)) {
     if (match.index === undefined) continue;
     const original = match[0];
@@ -718,9 +752,9 @@ function spellingViolations(
       continue;
     }
     const cased = matchCase(original, replacement);
-    violations.push(violation(
+    violations.push(findingFor(
       text,
-      "description",
+      field,
       "spellingVariant",
       match.index,
       original,
@@ -734,26 +768,64 @@ function spellingViolations(
 export function findHouseStyleViolations(
   source: HouseStyleSource,
   style: HouseStyle,
-): StyleViolation[] {
+  exceptions: readonly ChecklistStyleException[] = [],
+): ChecklistFinding[] {
   const body = source.body;
+  const title = source.title;
   // Date parsing is only needed by the two conventions that look at dates.
-  const dates = style.dateFormat || style.numberStyle ? detectDates(body) : [];
-  return [
-    ...quoteViolations(source.body, "description", style.quoteStyle),
-    ...quoteViolations(source.title, "title", style.quoteStyle),
-    ...(style.dashStyle ? dashViolations(body, style.dashStyle) : []),
+  const needsDates = Boolean(style.dateFormat || style.numberStyle);
+  const bodyDates = needsDates ? detectDates(body) : [];
+  const titleDates = needsDates ? detectDates(title) : [];
+  const findings: ChecklistFinding[] = [
+    ...quoteViolations(body, "description", style.quoteStyle),
+    ...quoteViolations(title, "title", style.quoteStyle),
+    ...(style.dashStyle
+      ? [
+          ...dashViolations(body, "description", style.dashStyle),
+          ...dashViolations(title, "title", style.dashStyle),
+        ]
+      : []),
     ...(style.serialComma
-      ? serialCommaViolations(body, style.serialComma)
+      ? [
+          ...serialCommaViolations(body, "description", style.serialComma),
+          ...serialCommaViolations(title, "title", style.serialComma),
+        ]
       : []),
     ...(style.numberStyle
-      ? numberViolations(body, style.numberStyle, dates)
+      ? [
+          ...numberViolations(
+            body,
+            "description",
+            style.numberStyle,
+            bodyDates,
+          ),
+          ...numberViolations(title, "title", style.numberStyle, titleDates),
+        ]
       : []),
     ...(style.headingCapitalization
       ? headingViolations(source.headings, style.headingCapitalization)
       : []),
-    ...(style.dateFormat ? dateViolations(body, style.dateFormat, dates) : []),
+    ...(style.dateFormat
+      ? [
+          ...dateViolations(body, "description", style.dateFormat, bodyDates),
+          ...dateViolations(title, "title", style.dateFormat, titleDates),
+        ]
+      : []),
     ...(style.spellingVariant
-      ? spellingViolations(body, style.spellingVariant)
+      ? [
+          ...spellingViolations(body, "description", style.spellingVariant),
+          ...spellingViolations(title, "title", style.spellingVariant),
+        ]
       : []),
   ];
+  return findings.filter((finding) => {
+    const key = finding.exceptionKey;
+    if (!key) return true;
+    return !exceptions.some((exception) =>
+      exception.field === finding.field &&
+      exception.rule === finding.rule &&
+      exception.original === key.original &&
+      exception.context === key.context
+    );
+  });
 }

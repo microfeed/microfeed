@@ -3,14 +3,24 @@ import {
   type DefaultTreeAdapterTypes,
 } from "parse5";
 
+import {
+  occurrenceContext,
+  type ChecklistFinding,
+} from "./ChecklistFindings";
+
 type ChildNode = DefaultTreeAdapterTypes.ChildNode;
 
 /**
  * Applying a house-style fix is the one place the editor changes stored HTML
- * from a finding. A fix is a verbatim substitution, and it only touches text
- * nodes: never an attribute, a tag name, or a code block. A substitution whose
- * text is not present verbatim (for example, it is stored as an HTML entity or
- * spans inline formatting) is reported as not applied rather than repaired.
+ * from a finding. A fix is a verbatim substitution for one reported occurrence:
+ * it only touches text nodes, never an attribute, a tag name, or a code block,
+ * and its context must match before anything changes. That is what keeps a
+ * fix-all from rewriting an excepted occurrence, a protected quotation, or a
+ * digit a rule deliberately skipped.
+ *
+ * A substitution whose text is not present verbatim (for example, it is stored
+ * as an HTML entity or spans inline formatting) is reported as not applied
+ * rather than repaired.
  */
 
 const EXCLUDED_TAGS = new Set([
@@ -28,6 +38,8 @@ const EXCLUDED_CLASSES = new Set([
 ]);
 
 export interface ChecklistTextFix {
+  /** The occurrence this fix belongs to; absent means every occurrence. */
+  context?: string;
   original: string;
   replacement: string;
 }
@@ -97,6 +109,16 @@ function escapeReplacementText(value: string): string {
     .replace(/>/gu, "&gt;");
 }
 
+function contextMatches(
+  fix: ChecklistTextFix,
+  text: string,
+  start: number,
+  length: number,
+): boolean {
+  return fix.context === undefined ||
+    occurrenceContext(text, start, length) === fix.context;
+}
+
 export function applyChecklistFixes(
   html: string,
   fixes: readonly ChecklistTextFix[],
@@ -115,10 +137,13 @@ export function applyChecklistFixes(
       while (index >= 0) {
         const start = range.start + index;
         const end = start + fix.original.length;
-        // The longest substitution wins when two fixes overlap.
-        if (!replacements.some((entry) =>
-          start < entry.end && entry.start < end
-        )) {
+        if (
+          contextMatches(fix, segment, index, fix.original.length) &&
+          // The longest substitution wins when two fixes overlap.
+          !replacements.some((entry) =>
+            start < entry.end && entry.start < end
+          )
+        ) {
           replacements.push({
             end,
             start,
@@ -151,17 +176,66 @@ export function applyChecklistTextFixes(
   text: string,
   fixes: readonly ChecklistTextFix[],
 ): ChecklistFixResult {
-  let result = text;
-  let replaced = 0;
+  const replacements: Replacement[] = [];
   const ordered = [...fixes].sort((left, right) =>
     right.original.length - left.original.length
   );
   for (const fix of ordered) {
     if (!fix.original || fix.original === fix.replacement) continue;
-    const parts = result.split(fix.original);
-    if (parts.length <= 1) continue;
-    replaced += parts.length - 1;
-    result = parts.join(fix.replacement);
+    let index = text.indexOf(fix.original);
+    while (index >= 0) {
+      const end = index + fix.original.length;
+      if (
+        contextMatches(fix, text, index, fix.original.length) &&
+        !replacements.some((entry) => index < entry.end && entry.start < end)
+      ) {
+        replacements.push({end, start: index, text: fix.replacement});
+      }
+      index = text.indexOf(fix.original, index + fix.original.length);
+    }
   }
-  return {applied: replaced > 0, html: result, replaced};
+  if (replacements.length === 0) {
+    return {applied: false, html: text, replaced: 0};
+  }
+  replacements.sort((left, right) => right.start - left.start);
+  let result = text;
+  for (const replacement of replacements) {
+    result = result.slice(0, replacement.start) +
+      replacement.text +
+      result.slice(replacement.end);
+  }
+  return {applied: true, html: result, replaced: replacements.length};
+}
+
+export interface ChecklistFieldValues {
+  body: string;
+  title: string;
+}
+
+export interface ChecklistFindingFixResult {
+  body?: string;
+  replaced: number;
+  title?: string;
+}
+
+/**
+ * Apply the fixes carried by a convention's findings in one edit. Only the
+ * fields that actually changed are returned, so the editor never overwrites an
+ * untouched field with a stale value.
+ */
+export function applyChecklistFindingFixes(
+  values: ChecklistFieldValues,
+  findings: readonly ChecklistFinding[],
+): ChecklistFindingFixResult {
+  const fixesFor = (field: ChecklistFinding["field"]) =>
+    findings
+      .filter((finding) => finding.field === field && finding.fix)
+      .map((finding) => finding.fix!);
+  const body = applyChecklistFixes(values.body, fixesFor("description"));
+  const title = applyChecklistTextFixes(values.title, fixesFor("title"));
+  return {
+    ...(body.applied ? {body: body.html} : {}),
+    replaced: body.replaced + title.replaced,
+    ...(title.applied ? {title: title.html} : {}),
+  };
 }

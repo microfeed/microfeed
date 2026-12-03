@@ -81,21 +81,32 @@ describe("house style migration", () => {
     try {
       await apply(db, "0034_house_style");
       const insert = db.prepare(`
-        INSERT INTO style_exceptions (item_id, rule, original, context)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO style_exceptions (item_id, field, rule, original, context)
+        VALUES (?, ?, ?, ?, ?)
       `);
-      insert.run("item-1", "quote-style", "It's", "before\u0000after");
-      insert.run("item-1", "quote-style", "It's", "other\u0000context");
-      insert.run("item-2", "quote-style", "It's", "before\u0000after");
+      insert.run(
+        "item-1", "description", "quote-style", "It's", "before\u0000after",
+      );
+      insert.run(
+        "item-1", "description", "quote-style", "It's", "other\u0000context",
+      );
+      insert.run(
+        "item-1", "title", "quote-style", "It's", "before\u0000after",
+      );
+      insert.run(
+        "item-2", "description", "quote-style", "It's", "before\u0000after",
+      );
       expect(() =>
-        insert.run("item-1", "quote-style", "It's", "before\u0000after")
+        insert.run(
+          "item-1", "description", "quote-style", "It's", "before\u0000after",
+        )
       ).toThrow();
       expect(db.prepare(
         "SELECT COUNT(*) AS count FROM style_exceptions",
-      ).get()).toEqual({count: 3});
+      ).get()).toEqual({count: 4});
       expect(db.prepare(
         "SELECT COUNT(*) AS count FROM style_exceptions WHERE item_id = 'item-1'",
-      ).get()).toEqual({count: 2});
+      ).get()).toEqual({count: 3});
     } finally {
       db.close();
     }

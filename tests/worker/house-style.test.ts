@@ -98,32 +98,25 @@ describe("house style settings", () => {
 
 describe("style exceptions", () => {
   it("records an exact occurrence for one item without duplicating it", async () => {
-    await recordStyleException(env.FEED_DB, ITEM_ID, {
+    const exception = {
       context: "before\u0000after",
+      field: "description" as const,
       original: "It's",
-      rule: "quote-style",
-    });
-    await recordStyleException(env.FEED_DB, ITEM_ID, {
-      context: "before\u0000after",
-      original: "It's",
-      rule: "quote-style",
-    });
-    await recordStyleException(env.FEED_DB, "otheritem01", {
-      context: "before\u0000after",
-      original: "It's",
-      rule: "quote-style",
-    });
-    expect(await listStyleExceptions(env.FEED_DB, ITEM_ID)).toEqual([{
-      context: "before\u0000after",
-      original: "It's",
-      rule: "quote-style",
-    }]);
+      rule: "quote-style" as const,
+    };
+    await recordStyleException(env.FEED_DB, ITEM_ID, exception);
+    await recordStyleException(env.FEED_DB, ITEM_ID, exception);
+    await recordStyleException(env.FEED_DB, "otheritem01", exception);
+    expect(await listStyleExceptions(env.FEED_DB, ITEM_ID)).toEqual([
+      exception,
+    ]);
   });
 
   it("rejects an unknown rule through the endpoint", async () => {
     const response = await recordAdminStyleException({
       request: exceptionRequest({
         context: "context",
+        field: "description",
         itemId: ITEM_ID,
         original: "word",
         rule: "repeated-words",
@@ -139,6 +132,7 @@ describe("house style in the checklist context", () => {
     await saveHouseStyle(env.FEED_DB, {numberStyle: "words"});
     await recordStyleException(env.FEED_DB, ITEM_ID, {
       context: "context",
+      field: "description",
       original: "3",
       rule: "number-style",
     });
@@ -146,6 +140,7 @@ describe("house style in the checklist context", () => {
     expect(context.style).toMatchObject({numberStyle: "words"});
     expect(context.styleExceptions).toEqual([{
       context: "context",
+      field: "description",
       original: "3",
       rule: "number-style",
     }]);
@@ -201,6 +196,7 @@ describe("house style through the public checklist endpoint", () => {
     expect(finding?.exceptionKey).toBeDefined();
     await recordStyleException(env.FEED_DB, ITEM_ID, {
       ...finding.exceptionKey,
+      field: finding.field,
       rule: "number-style",
     });
     const second = await check({id: ITEM_ID, ...payload});

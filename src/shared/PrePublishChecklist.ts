@@ -2,15 +2,19 @@ import {
   parseFragment,
   type DefaultTreeAdapterTypes,
 } from "parse5";
-import * as z from "zod";
 
 import {
-  HOUSE_STYLE_CONVENTIONS,
-  HOUSE_STYLE_DEFAULTS,
-  HOUSE_STYLE_RULES,
-  type HouseStyle,
-  type HouseStyleConvention,
-} from "./HouseStyle";
+  CHECKLIST_SEVERITIES,
+  CHECKLIST_FIELDS,
+  CHECKLIST_RULES,
+  checklistFindingSchema,
+  type ChecklistField,
+  type ChecklistFinding,
+  type ChecklistRule,
+  type ChecklistSeverity,
+  type ChecklistStyleException,
+} from "./ChecklistFindings";
+import {HOUSE_STYLE_DEFAULTS, type HouseStyle} from "./HouseStyle";
 import {
   findHouseStyleViolations,
   type HouseStyleSource,
@@ -18,6 +22,16 @@ import {
 import {normalizeItemSlug} from "./ItemUrls";
 import {defaultSeoDescription} from "./Seo";
 import {htmlToPlainText} from "./StringUtils";
+
+export {CHECKLIST_FIELDS, CHECKLIST_RULES, CHECKLIST_SEVERITIES, checklistFindingSchema};
+export type {
+  ChecklistField,
+  ChecklistFinding,
+  ChecklistRule,
+  ChecklistSeverity,
+  ChecklistStyleException,
+};
+export type {ChecklistFix} from "./ChecklistFindings";
 
 type ChildNode = DefaultTreeAdapterTypes.ChildNode;
 type Element = DefaultTreeAdapterTypes.Element;
@@ -28,95 +42,7 @@ type Element = DefaultTreeAdapterTypes.Element;
  * every server write path run exactly the same rules. Findings are derived
  * values: nothing here is persisted, and the public feed and API item shapes
  * never gain a checklist field.
- */
-
-export const CHECKLIST_SEVERITIES = {
-  BLOCK: "block",
-  WARN: "warn",
-} as const;
-export type ChecklistSeverity =
-  typeof CHECKLIST_SEVERITIES[keyof typeof CHECKLIST_SEVERITIES];
-
-export const CHECKLIST_FIELDS = [
-  "title",
-  "description",
-  "seo.description",
-  "seo.slug",
-  "categories",
-  "series.series_number",
-  "date_published",
-] as const;
-export type ChecklistField = typeof CHECKLIST_FIELDS[number];
-
-export const CHECKLIST_RULES = [
-  "repeated-words",
-  "stray-whitespace",
-  "missing-title",
-  "missing-description",
-  "missing-category",
-  "missing-series-number",
-  "heading-skip",
-  "slug-collision",
-  "broken-internal-link",
-  "missing-image-alt",
-  "placeholder-text",
-  "future-publish-date",
-  "quote-style",
-  "dash-style",
-  "serial-comma",
-  "number-style",
-  "heading-capitalization",
-  "date-format",
-  "spelling-variant",
-  // Kept so an override recorded before house style became typed settings can
-  // still be read and displayed. New findings use the ids above.
-  "straight-quotes",
-] as const;
-export type ChecklistRule = typeof CHECKLIST_RULES[number];
-
-export interface ChecklistFix {
-  /** Exact text that must appear in the stored field before the fix applies. */
-  original: string;
-  replacement: string;
-}
-
-/** The occurrence key an allowed exception records for a style finding. */
-export interface ChecklistStyleException {
-  context: string;
-  original: string;
-  rule: ChecklistRule;
-}
-
-export interface ChecklistFinding {
-  field: ChecklistField;
-  message: string;
-  rule: ChecklistRule;
-  severity: ChecklistSeverity;
-  /** Present on house-style findings; names the setting that produced it. */
-  convention?: HouseStyleConvention;
-  /** A mechanical, verbatim replacement for this occurrence. */
-  fix?: ChecklistFix;
-  /** Stable key the editor records when the author allows this occurrence. */
-  exceptionKey?: {context: string; original: string};
-}
-
-export const checklistFindingSchema = z.object({
-  convention: z.enum(HOUSE_STYLE_CONVENTIONS).optional(),
-  exceptionKey: z.object({
-    context: z.string().max(200),
-    original: z.string().min(1).max(500),
-  }).optional(),
-  field: z.enum(CHECKLIST_FIELDS),
-  fix: z.object({
-    original: z.string().min(1).max(500),
-    replacement: z.string().max(500),
-  }).optional(),
-  message: z.string().min(1).max(500),
-  rule: z.enum(CHECKLIST_RULES),
-  severity: z.enum(["block", "warn"]),
-}).meta({id: "ChecklistFinding"});
-
-/**
+ *
  * The checklist's only input contract. Each transport maps its own item shape
  * to this value at the boundary: the editor from its internal draft, the API
  * from the public item input. Rules never guess which shape they received.
@@ -390,24 +316,12 @@ function finding(
   return {field, message, rule, severity};
 }
 
-function styleRule(convention: HouseStyleConvention): ChecklistRule {
-  return HOUSE_STYLE_RULES[convention] as ChecklistRule;
-}
-
-/**
- * An exception key is a bounded prefix, not the whole span: a long quoted
- * paragraph still gets a stable key without making the API contract carry an
- * unbounded string. A fix, by contrast, must be the exact full substitution, so
- * an over-long span is reported for manual correction instead.
- */
-const STYLE_EXCEPTION_KEY_CHARACTERS = 200;
-const STYLE_MAX_FIX_CHARACTERS = 500;
-
 /**
  * House-style findings are derived from the same item and context as every
  * other checklist rule. They stay advisory: a convention the author disagrees
- * with must never lock publishing. An exception suppresses one exact
- * occurrence, not the convention or the whole item.
+ * with must never lock publishing. Exceptions are applied inside the rule
+ * module so the finding shape, the exception key, and its bounds stay in one
+ * place.
  */
 function houseStyleFindings(
   item: ChecklistItem,
@@ -419,43 +333,11 @@ function houseStyleFindings(
     headings: facts.headings,
     title: item.title,
   };
-  const exceptions = context.styleExceptions ?? [];
   return findHouseStyleViolations(
     source,
     context.style ?? HOUSE_STYLE_DEFAULTS,
-  )
-    .filter((violation) => {
-      const rule = styleRule(violation.convention);
-      const key = violation.original.slice(0, STYLE_EXCEPTION_KEY_CHARACTERS);
-      return !exceptions.some((exception) =>
-        exception.rule === rule &&
-        exception.original === key &&
-        exception.context === violation.context
-      );
-    })
-    .map((violation): ChecklistFinding => {
-      const rule = styleRule(violation.convention);
-      return {
-        convention: violation.convention,
-        exceptionKey: {
-          context: violation.context,
-          original: violation.original.slice(0, STYLE_EXCEPTION_KEY_CHARACTERS),
-        },
-        field: violation.field,
-        ...(violation.replacement === undefined ||
-            violation.original.length > STYLE_MAX_FIX_CHARACTERS
-          ? {}
-          : {
-              fix: {
-                original: violation.original,
-                replacement: violation.replacement,
-              },
-            }),
-        message: violation.message,
-        rule,
-        severity: CHECKLIST_SEVERITIES.WARN,
-      };
-    });
+    context.styleExceptions ?? [],
+  );
 }
 
 export function checkItemForPublication(

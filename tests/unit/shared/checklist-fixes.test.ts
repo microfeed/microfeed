@@ -1,7 +1,10 @@
 import {describe, expect, it} from "vitest";
 
+import type {ChecklistFinding} from "@/shared/ChecklistFindings";
+import {occurrenceContext} from "@/shared/ChecklistFindings";
 import {
   applyChecklistFixes,
+  applyChecklistFindingFixes,
   applyChecklistTextFixes,
 } from "@/shared/ChecklistFixes";
 
@@ -59,5 +62,72 @@ describe("checklist fix application to a plain-text field", () => {
     expect(result.html).toBe(
       "A “quoted” title and another “quoted” phrase",
     );
+  });
+});
+
+describe("occurrence-specific fixes", () => {
+  it("applies a fix only at the occurrence its context names", () => {
+    const text = "It's here. Later, It's there.";
+    const first = text.indexOf("It's");
+    const second = text.indexOf("It's", first + 1);
+    const result = applyChecklistFixes(`<p>${text}</p>`, [{
+      context: occurrenceContext(text, second, 4),
+      original: "It's",
+      replacement: "It’s",
+    }]);
+    expect(result.html).toBe("<p>It's here. Later, It’s there.</p>");
+  });
+
+  it("reports a fix whose context no longer matches as not applied", () => {
+    const text = "It's here.";
+    const result = applyChecklistFixes(`<p>${text}</p>`, [{
+      context: occurrenceContext("Something else entirely", 0, 4),
+      original: "It's",
+      replacement: "It’s",
+    }]);
+    expect(result).toEqual({applied: false, html: `<p>${text}</p>`, replaced: 0});
+  });
+});
+
+describe("applying a convention's findings", () => {
+  it("applies body and title fixes and returns only the changed fields", () => {
+    const findings: ChecklistFinding[] = [
+      {
+        field: "description",
+        fix: {original: '"a"', replacement: "“a”"},
+        message: "Use curly quotes.",
+        rule: "quote-style",
+        severity: "warn",
+      },
+      {
+        field: "title",
+        fix: {original: '"b"', replacement: "“b”"},
+        message: "Use curly quotes.",
+        rule: "quote-style",
+        severity: "warn",
+      },
+    ];
+    expect(applyChecklistFindingFixes(
+      {body: '<p>"a"</p>', title: '"b"'},
+      findings,
+    )).toEqual({
+      body: "<p>“a”</p>",
+      replaced: 2,
+      title: "“b”",
+    });
+  });
+
+  it("does not return a field whose finding could not be applied", () => {
+    const findings: ChecklistFinding[] = [{
+      field: "description",
+      fix: {original: '"missing"', replacement: "“missing”"},
+      message: "Use curly quotes.",
+      rule: "quote-style",
+      severity: "warn",
+    }];
+    expect(applyChecklistFindingFixes(
+      {body: "<p>No quotes here.</p>", title: "A title"},
+      findings,
+    )).toEqual({replaced: 0});
   });
 });

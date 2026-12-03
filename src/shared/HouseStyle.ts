@@ -281,12 +281,3 @@ export function houseStyleFromStored(
     ),
   };
 }
-
-/** True when a convention has been chosen and should produce findings. */
-export function houseStyleConventionConfigured(
-  style: HouseStyle,
-  convention: HouseStyleConvention,
-): boolean {
-  if (convention === "quoteStyle") return true;
-  return style[convention] !== null;
-}

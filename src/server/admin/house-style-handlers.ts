@@ -14,6 +14,7 @@ import {
   HouseStyleValidationError,
   type HouseStyleInput,
 } from "@/shared/HouseStyle";
+import {STYLE_EXCEPTION_KEY_CHARACTERS} from "@/shared/ChecklistFindings";
 import {ITEM_ID_PATTERN} from "@/shared/StringUtils";
 
 /**
@@ -36,8 +37,9 @@ async function jsonBody(request: Request): Promise<Record<string, unknown>> {
 
 const styleExceptionSchema = z.object({
   context: z.string().min(1).max(200),
+  field: z.enum(["description", "title"]),
   itemId: z.string().regex(ITEM_ID_PATTERN),
-  original: z.string().min(1).max(500),
+  original: z.string().min(1).max(STYLE_EXCEPTION_KEY_CHARACTERS),
   rule: z.enum(HOUSE_STYLE_RULE_IDS),
 }).strict();
 
@@ -80,8 +82,13 @@ export const recordAdminStyleException: APIRoute = async ({request}) => {
   if (!parsed.success) {
     return requestError("Invalid style exception.");
   }
-  const {context, itemId, original, rule} = parsed.data;
-  await recordStyleException(env.FEED_DB, itemId, {context, original, rule});
+  const {context, field, itemId, original, rule} = parsed.data;
+  await recordStyleException(env.FEED_DB, itemId, {
+    context,
+    field,
+    original,
+    rule,
+  });
   return jsonResponse({recorded: true}, {
     headers: {"cache-control": "no-store"},
   });

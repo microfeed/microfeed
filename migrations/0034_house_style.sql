@@ -24,11 +24,12 @@ CREATE TABLE IF NOT EXISTS house_style (
 CREATE TABLE IF NOT EXISTS style_exceptions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   item_id TEXT NOT NULL,
+  field TEXT NOT NULL DEFAULT 'description' CHECK (field IN ('description', 'title')),
   rule TEXT NOT NULL,
   original TEXT NOT NULL,
   context TEXT NOT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE (item_id, rule, original, context)
+  UNIQUE (item_id, field, rule, original, context)
 );
 
 CREATE INDEX IF NOT EXISTS style_exceptions_item
