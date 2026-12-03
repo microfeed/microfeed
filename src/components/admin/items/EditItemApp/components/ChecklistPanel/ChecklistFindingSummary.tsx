@@ -1,4 +1,5 @@
 import {cn} from "@/lib/utils";
+import {HOUSE_STYLE_CONVENTION_LABELS} from "@/shared/HouseStyle";
 import type {ChecklistFinding} from "@/shared/PrePublishChecklist";
 
 const SEVERITY_LABELS = {
@@ -27,6 +28,11 @@ export default function ChecklistFindingSummary({
       >
         {SEVERITY_LABELS[finding.severity]}
       </span>
+      {finding.convention && (
+        <span className="ml-2 text-xs font-semibold tracking-wide text-primary uppercase">
+          House style · {HOUSE_STYLE_CONVENTION_LABELS[finding.convention]}
+        </span>
+      )}
       <span className="mt-0.5 block text-sm leading-5">
         {finding.message}
       </span>

@@ -63,6 +63,11 @@ history** in the checklist panel. Autosaving an Unpublished draft never runs the
 gate; only the Published transition does. The public feed and JSON item output
 gain no checklist fields.
 
+The same rules can reflect the conventions you save under **Settings → House
+style**. House-style findings appear in their own group, and you can allow an
+exception for one occurrence. See [Keep your house style
+consistent](/dashboard/house-style/).
+
 API callers can run the same rules without writing anything by sending the item
 payload to `POST /api/v1/items/checklist/`. Findings are returned for the caller
 to act on and never block the request.

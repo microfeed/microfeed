@@ -1,5 +1,7 @@
 import {describe, expect, it} from "vitest";
 
+import {applyChecklistFixes} from "@/shared/ChecklistFixes";
+import {HOUSE_STYLE_DEFAULTS} from "@/shared/HouseStyle";
 import {
   blockingFindings,
   checkItemForPublication,
@@ -347,39 +349,83 @@ describe("pre-publish checklist", () => {
     )).toEqual([]);
   });
 
-  it("flags straight quotes where the style calls for curly ones as advisory", () => {
-    const finding = only(
-      checkItemForPublication(
-        item({content_html: `<p>It's a "quote".</p>`}),
-        context(),
-      ),
-      "straight-quotes",
+  it("reports each straight quote as an advisory style finding naming the convention", () => {
+    const findings = checkItemForPublication(
+      item({content_html: `<p>It's a "quote".</p>`}),
+      context(),
     );
-    expect(finding).toEqual({
-      field: "description",
-      message:
-        "Straight quotation marks where the house style uses curly ones.",
-      rule: "straight-quotes",
-      severity: "warn",
-    });
+    expect(findings.map(({rule}) => rule))
+      .toEqual(["quote-style", "quote-style"]);
+    for (const finding of findings) {
+      expect(finding).toMatchObject({
+        convention: "quoteStyle",
+        field: "description",
+        severity: "warn",
+      });
+      expect(finding.fix).toBeDefined();
+      expect(finding.exceptionKey?.context).toEqual(expect.any(String));
+    }
 
     expect(checkItemForPublication(
       item({content_html: "<p>It’s a “quote”.</p>"}),
       context(),
     )).toEqual([]);
 
-    const titleFinding = only(
-      checkItemForPublication(
-        item({content_html: "<p>Body.</p>", title: 'A "quoted" title'}),
-        context(),
-      ),
-      "straight-quotes",
+    const titleFindings = checkItemForPublication(
+      item({content_html: "<p>Body.</p>", title: 'A "quoted" title'}),
+      context(),
     );
-    expect(titleFinding.field).toBe("title");
+    expect(titleFindings).toHaveLength(1);
+    expect(titleFindings[0]?.field).toBe("title");
     expect(checkItemForPublication(
       item({content_html: "<p><code>const value = 'straight';</code></p>"}),
       context(),
     )).toEqual([]);
+  });
+
+  it("runs no new convention until the author configures it", () => {
+    const plain = item({content_html: "<p>I have 3 cats and a colourful hat.</p>"});
+    expect(checkItemForPublication(plain, context())).toEqual([]);
+
+    const findings = checkItemForPublication(plain, {
+      ...context(),
+      style: {...HOUSE_STYLE_DEFAULTS, numberStyle: "words"},
+    });
+    expect(findings).toContainEqual(expect.objectContaining({
+      convention: "numberStyle",
+      rule: "number-style",
+    }));
+
+    const numberFinding = findings.find(({rule}) => rule === "number-style")!;
+    expect(checkItemForPublication(plain, {
+      ...context(),
+      style: {...HOUSE_STYLE_DEFAULTS, numberStyle: "words"},
+      styleExceptions: [{
+        context: numberFinding.exceptionKey!.context,
+        field: "description",
+        original: numberFinding.exceptionKey!.original,
+        rule: "number-style",
+      }],
+    })).toEqual([]);
+  });
+
+  it("re-evaluates an item when a convention changes", () => {
+    const body = "<p>Published 3 December 2026.</p>";
+    expect(checkItemForPublication(item({content_html: body}), {
+      ...context(),
+      style: {...HOUSE_STYLE_DEFAULTS, dateFormat: "uk"},
+    })).toEqual([]);
+    expect(checkItemForPublication(item({content_html: body}), {
+      ...context(),
+      style: {...HOUSE_STYLE_DEFAULTS, dateFormat: "us"},
+    })).toContainEqual(expect.objectContaining({
+      convention: "dateFormat",
+      rule: "date-format",
+      fix: expect.objectContaining({
+        original: "3 December 2026",
+        replacement: "December 3, 2026",
+      }),
+    }));
   });
 
   it("classifies blocking and advisory findings separately", () => {
@@ -406,4 +452,111 @@ describe("pre-publish checklist", () => {
   });
 
 
+});
+
+  it("reports an over-long quote for manual correction without an unbounded fix", () => {
+    const longQuote = `"${"word ".repeat(140).trim()}"`;
+    const findings = checkItemForPublication(
+      item({content_html: `<p>${longQuote}</p>`}),
+      context(),
+    ).filter(({convention}) => convention === "quoteStyle");
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.convention).toBe("quoteStyle");
+    expect(findings[0]?.fix).toBeUndefined();
+    expect(findings[0]?.exceptionKey?.original.length).toBeLessThanOrEqual(200);
+  });
+
+describe("style fixes stay at the reported occurrence", () => {
+  it("does not rewrite a digit a date rule deliberately skipped", () => {
+    const body = "<p>I have 3 cats on December 3, 2026.</p>";
+    const findings = checkItemForPublication(
+      item({content_html: body}),
+      {...context(), style: {...HOUSE_STYLE_DEFAULTS, numberStyle: "words"}},
+    ).filter(({convention}) => convention === "numberStyle");
+    expect(findings).toHaveLength(1);
+    const result = applyChecklistFixes(body, findings.map(({fix}) => fix!));
+    expect(result.html).toBe(
+      "<p>I have three cats on December 3, 2026.</p>",
+    );
+  });
+
+  it("does not rewrite an occurrence the author allowed", () => {
+    const body = '<p>He said "hi". She said "hi".</p>';
+    const all = checkItemForPublication(item({content_html: body}), context());
+    expect(all).toHaveLength(2);
+    const first = all[0]!;
+    const remaining = checkItemForPublication(
+      item({content_html: body}),
+      {
+        ...context(),
+        styleExceptions: [{
+          context: first.exceptionKey!.context,
+          field: "description",
+          original: first.exceptionKey!.original,
+          rule: "quote-style",
+        }],
+      },
+    );
+    expect(remaining).toHaveLength(1);
+    const result = applyChecklistFixes(
+      body,
+      remaining.map(({fix}) => fix!),
+    );
+    expect(result.html).toBe('<p>He said "hi". She said “hi”.</p>');
+  });
+
+  it("does not rewrite a spelling variant inside quoted material", () => {
+    const body =
+      '<p>He wrote, “the color is fine”, but the color here is mine.</p>';
+    const findings = checkItemForPublication(
+      item({content_html: body}),
+      {...context(), style: {...HOUSE_STYLE_DEFAULTS, spellingVariant: "uk"}},
+    ).filter(({convention}) => convention === "spellingVariant");
+    expect(findings).toHaveLength(1);
+    const result = applyChecklistFixes(body, findings.map(({fix}) => fix!));
+    expect(result.html).toContain("“the color is fine”");
+    expect(result.html).toContain("the colour here is mine");
+  });
+});
+
+describe("style occurrence identity", () => {
+  it("distinguishes two identical occurrences when one is excepted", () => {
+    const body = '<p>He said "hi".</p><p>He said "hi".</p>';
+    const all = checkItemForPublication(item({content_html: body}), context());
+    expect(all).toHaveLength(2);
+    const first = all[0]!;
+    const remaining = checkItemForPublication(
+      item({content_html: body}),
+      {
+        ...context(),
+        styleExceptions: [{
+          context: first.exceptionKey!.context,
+          field: "description",
+          original: first.exceptionKey!.original,
+          rule: "quote-style",
+        }],
+      },
+    );
+    expect(remaining).toHaveLength(1);
+    const result = applyChecklistFixes(
+      body,
+      remaining.map(({fix}) => fix!),
+    );
+    expect(result.html).toBe(
+      '<p>He said "hi".</p><p>He said “hi”.</p>',
+    );
+  });
+
+  it("applies every reported quote fix across inline formatting", () => {
+    const body = '<p>It\'s <em>fine</em> and "quoted" text.</p>';
+    const findings = checkItemForPublication(
+      item({content_html: body}),
+      context(),
+    );
+    expect(findings).toHaveLength(2);
+    const result = applyChecklistFixes(body, findings.map(({fix}) => fix!));
+    expect(result.html).toBe(
+      '<p>It’s <em>fine</em> and “quoted” text.</p>',
+    );
+  });
 });

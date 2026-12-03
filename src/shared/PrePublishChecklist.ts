@@ -2,11 +2,36 @@ import {
   parseFragment,
   type DefaultTreeAdapterTypes,
 } from "parse5";
-import * as z from "zod";
 
+import {
+  CHECKLIST_SEVERITIES,
+  CHECKLIST_FIELDS,
+  CHECKLIST_RULES,
+  checklistFindingSchema,
+  type ChecklistField,
+  type ChecklistFinding,
+  type ChecklistRule,
+  type ChecklistSeverity,
+  type ChecklistStyleException,
+} from "./ChecklistFindings";
+import {HOUSE_STYLE_DEFAULTS, type HouseStyle} from "./HouseStyle";
+import {
+  findHouseStyleViolations,
+  type HouseStyleSource,
+} from "./HouseStyleRules";
 import {normalizeItemSlug} from "./ItemUrls";
 import {defaultSeoDescription} from "./Seo";
 import {htmlToPlainText} from "./StringUtils";
+
+export {CHECKLIST_FIELDS, CHECKLIST_RULES, CHECKLIST_SEVERITIES, checklistFindingSchema};
+export type {
+  ChecklistField,
+  ChecklistFinding,
+  ChecklistRule,
+  ChecklistSeverity,
+  ChecklistStyleException,
+};
+export type {ChecklistFix} from "./ChecklistFindings";
 
 type ChildNode = DefaultTreeAdapterTypes.ChildNode;
 type Element = DefaultTreeAdapterTypes.Element;
@@ -17,58 +42,7 @@ type Element = DefaultTreeAdapterTypes.Element;
  * every server write path run exactly the same rules. Findings are derived
  * values: nothing here is persisted, and the public feed and API item shapes
  * never gain a checklist field.
- */
-
-export const CHECKLIST_SEVERITIES = {
-  BLOCK: "block",
-  WARN: "warn",
-} as const;
-export type ChecklistSeverity =
-  typeof CHECKLIST_SEVERITIES[keyof typeof CHECKLIST_SEVERITIES];
-
-export const CHECKLIST_FIELDS = [
-  "title",
-  "description",
-  "seo.description",
-  "seo.slug",
-  "categories",
-  "series.series_number",
-  "date_published",
-] as const;
-export type ChecklistField = typeof CHECKLIST_FIELDS[number];
-
-export const CHECKLIST_RULES = [
-  "repeated-words",
-  "stray-whitespace",
-  "straight-quotes",
-  "missing-title",
-  "missing-description",
-  "missing-category",
-  "missing-series-number",
-  "heading-skip",
-  "slug-collision",
-  "broken-internal-link",
-  "missing-image-alt",
-  "placeholder-text",
-  "future-publish-date",
-] as const;
-export type ChecklistRule = typeof CHECKLIST_RULES[number];
-
-export interface ChecklistFinding {
-  field: ChecklistField;
-  message: string;
-  rule: ChecklistRule;
-  severity: ChecklistSeverity;
-}
-
-export const checklistFindingSchema = z.object({
-  field: z.enum(CHECKLIST_FIELDS),
-  message: z.string().min(1).max(500),
-  rule: z.enum(CHECKLIST_RULES),
-  severity: z.enum(["block", "warn"]),
-}).meta({id: "ChecklistFinding"});
-
-/**
+ *
  * The checklist's only input contract. Each transport maps its own item shape
  * to this value at the boundary: the editor from its internal draft, the API
  * from the public item input. Rules never guess which shape they received.
@@ -96,6 +70,10 @@ export interface ChecklistContext {
   /** Same-origin paths that resolve, including item, Page, category, and series URLs. */
   knownPaths?: readonly string[];
   now?: number;
+  /** Site-wide typed conventions. Absent means defaults, with curly quotes. */
+  style?: HouseStyle;
+  /** Occurrences the author has explicitly allowed for this item. */
+  styleExceptions?: readonly ChecklistStyleException[];
 }
 
 const BLOCK_TAGS = new Set([
@@ -157,11 +135,10 @@ const PLACEHOLDER_PATTERNS: ReadonlyArray<{
 const ALLOWED_REPEATS = new Set(["had", "that"]);
 
 interface HtmlFacts {
-  headings: number[];
+  headings: Array<{level: number; text: string}>;
   images: Array<{alt: string | null}>;
   lines: string[];
   links: string[];
-  straightQuote: boolean;
   strayWhitespace: boolean;
 }
 
@@ -172,13 +149,13 @@ function elementAttribute(element: Element, name: string): string | null {
 
 function collectHtmlFacts(html: string): HtmlFacts {
   const fragment = parseFragment(html);
-  const headings: number[] = [];
+  const headings: HtmlFacts["headings"] = [];
   const images: HtmlFacts["images"] = [];
   const lines: string[] = [];
   const links: string[] = [];
   let current = "";
   let headingLevel: number | null = null;
-  let straightQuote = false;
+  let headingText = "";
   let skipDepth = 0;
 
   const flush = () => {
@@ -205,6 +182,7 @@ function collectHtmlFacts(html: string): HtmlFacts {
       if (isCode) skipDepth += 1;
       if (headingMatch && headingLevel === null) {
         headingLevel = Number(headingMatch[1]);
+        headingText = "";
       }
       if (tag === "img") {
         images.push({alt: elementAttribute(node, "alt")});
@@ -216,15 +194,16 @@ function collectHtmlFacts(html: string): HtmlFacts {
       for (const child of node.childNodes) visit(child);
       if (isBlock) flush();
       if (headingMatch && headingLevel !== null) {
-        headings.push(headingLevel);
+        headings.push({level: headingLevel, text: headingText.trim()});
         headingLevel = null;
+        headingText = "";
       }
       if (isCode) skipDepth -= 1;
       return;
     }
     if (!("value" in node) || skipDepth > 0) return;
     const value = node.value;
-    if (value.includes('"') || value.includes("'")) straightQuote = true;
+    if (headingLevel !== null) headingText += value;
     append(value);
   };
 
@@ -243,7 +222,7 @@ function collectHtmlFacts(html: string): HtmlFacts {
     }
   }
 
-  return {headings, images, lines, links, straightQuote, strayWhitespace};
+  return {headings, images, lines, links, strayWhitespace};
 }
 
 function repeatedWord(lines: readonly string[]): string | undefined {
@@ -337,6 +316,30 @@ function finding(
   return {field, message, rule, severity};
 }
 
+/**
+ * House-style findings are derived from the same item and context as every
+ * other checklist rule. They stay advisory: a convention the author disagrees
+ * with must never lock publishing. Exceptions are applied inside the rule
+ * module so the finding shape, the exception key, and its bounds stay in one
+ * place.
+ */
+function houseStyleFindings(
+  item: ChecklistItem,
+  facts: HtmlFacts,
+  context: ChecklistContext,
+): ChecklistFinding[] {
+  const source: HouseStyleSource = {
+    body: facts.lines.join("\n"),
+    headings: facts.headings,
+    title: item.title,
+  };
+  return findHouseStyleViolations(
+    source,
+    context.style ?? HOUSE_STYLE_DEFAULTS,
+    context.styleExceptions ?? [],
+  );
+}
+
 export function checkItemForPublication(
   item: ChecklistItem,
   context: ChecklistContext = {},
@@ -360,24 +363,6 @@ export function checkItemForPublication(
       "description",
       "Remove the extra or trailing whitespace.",
       "stray-whitespace",
-      CHECKLIST_SEVERITIES.WARN,
-    ));
-  }
-
-  if (facts.straightQuote) {
-    findings.push(finding(
-      "description",
-      "Straight quotation marks where the house style uses curly ones.",
-      "straight-quotes",
-      CHECKLIST_SEVERITIES.WARN,
-    ));
-  }
-
-  if (/["']/u.test(item.title)) {
-    findings.push(finding(
-      "title",
-      "Straight quotation marks where the house style uses curly ones.",
-      "straight-quotes",
       CHECKLIST_SEVERITIES.WARN,
     ));
   }
@@ -429,14 +414,14 @@ export function checkItemForPublication(
     ));
   }
 
-  const firstHeading = facts.headings[0];
+  const firstHeading = facts.headings[0]?.level;
   let skippedHeading: [number, number] | undefined;
   if (firstHeading !== undefined && firstHeading > 2) {
     skippedHeading = [2, firstHeading];
   } else {
     for (let index = 1; index < facts.headings.length; index += 1) {
-      const previous = facts.headings[index - 1]!;
-      const current = facts.headings[index]!;
+      const previous = facts.headings[index - 1]!.level;
+      const current = facts.headings[index]!.level;
       if (current > previous + 1) {
         skippedHeading = [previous, current];
         break;
@@ -509,6 +494,8 @@ export function checkItemForPublication(
       CHECKLIST_SEVERITIES.WARN,
     ));
   }
+
+  findings.push(...houseStyleFindings(item, facts, context));
 
   return [
     ...findings.filter(({severity}) => severity === CHECKLIST_SEVERITIES.BLOCK),

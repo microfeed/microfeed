@@ -411,7 +411,9 @@ describe("migration upgrades from historical snapshot positions", () => {
       source.close();
       restored.close();
     }
-  }, 15_000);
+  // Every historical position applies the full migration list twice. One more
+  // migration adds a complete pass, so allow for a slower CI machine.
+  }, 30_000);
 
   it("covers column, data, index, and authentication transformations in fixture history", async () => {
     const fixtureDirectory = path.join(

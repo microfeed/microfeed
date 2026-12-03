@@ -251,7 +251,10 @@ export const OPENAPI_DOCUMENT = createDocument({
           "missing-category finding is expected for API-written items until the " +
           "dashboard editor assigns one. Internal link checks use only the paths " +
           "this instance can enumerate, so an unrecognised asset or API path is " +
-          "not reported.",
+          "not reported. When the site has house-style conventions configured, " +
+          "the checklist adds advisory findings that name the convention and, " +
+          "where the replacement is mechanical, carry the exact text fix. " +
+          "Exceptions the author allowed for the supplied item id are applied.",
         tags: ["Items"],
         requestBody: {
           required: true,

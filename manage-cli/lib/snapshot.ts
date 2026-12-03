@@ -52,6 +52,10 @@ export const SNAPSHOT_TABLES = {
     // An item's own image description is authored content and belongs with the
     // item; the library description it falls back to travels with media_library.
     "item_image_alt_text",
+    // House style and its per-occurrence exceptions are authored preferences,
+    // not deployment state, so they cross a snapshot with the archive.
+    "house_style",
+    "style_exceptions",
   ],
   ephemeral: [
     "item_create_idempotency",

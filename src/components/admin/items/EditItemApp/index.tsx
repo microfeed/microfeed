@@ -77,7 +77,9 @@ import {
   type ChecklistContext,
   type ChecklistFinding,
   type ChecklistOverrideRecord,
+  type ChecklistStyleException,
 } from "@/shared/PrePublishChecklist";
+import {applyChecklistFindingFixes} from "@/shared/ChecklistFixes";
 import {nativeWebMcpAvailable} from "@/client/webmcp/feature-detection";
 import {WEBMCP_INTERACTION_HEADERS} from "@/shared/WebMcp";
 import type {SaveItemDraftInput} from "@/client/webmcp/schemas";
@@ -206,6 +208,8 @@ export default class EditItemApp extends React.Component<Props, any> {
     this.rejectProofreading = this.rejectProofreading.bind(this);
     this.addPersonalWord = this.addPersonalWord.bind(this);
     this.checkProofreading = this.checkProofreading.bind(this);
+    this.allowStyleException = this.allowStyleException.bind(this);
+    this.fixStyleFindings = this.fixStyleFindings.bind(this);
 
     const action = props.itemId ? 'edit' : 'create';
     const itemId = props.itemId || randomShortUUID();
@@ -247,6 +251,9 @@ export default class EditItemApp extends React.Component<Props, any> {
         proposals: [],
       } satisfies SpellcheckState,
       spellingReady: false,
+      styleExceptions: [
+        ...(props.checklistContext?.styleExceptions ?? []),
+      ] as ChecklistStyleException[],
     };
 
     this.spellcheckController = new SpellcheckController({
@@ -373,7 +380,11 @@ export default class EditItemApp extends React.Component<Props, any> {
       ...(seriesNumber !== "" ? {series_number: Number(seriesNumber)} : {}),
       ...(typeof item.applySlug === "string" ? {slug: item.applySlug} : {}),
       title: String(item.title ?? ""),
-    }, {...this.props.checklistContext, now: Date.now()});
+    }, {
+      ...this.props.checklistContext,
+      now: Date.now(),
+      styleExceptions: this.state.styleExceptions,
+    });
   }
 
   openOverride(findings: ChecklistFinding[]) {
@@ -632,6 +643,66 @@ export default class EditItemApp extends React.Component<Props, any> {
     } finally {
       if (this.mounted) this.setState({proofreadingChecking: false});
     }
+  }
+
+  /**
+   * An allowed exception is scoped to this item and this exact occurrence.
+   * It is added optimistically so the finding disappears at once; a failed
+   * save puts it back rather than hiding a finding that will return on reload.
+   */
+  allowStyleException(finding: ChecklistFinding) {
+    const key = finding.exceptionKey;
+    if (!key) return;
+    const exception: ChecklistStyleException = {
+      context: key.context,
+      field: finding.field,
+      original: key.original,
+      rule: finding.rule,
+    };
+    const previous = this.state.styleExceptions;
+    this.setState({styleExceptions: [...previous, exception]});
+    Requests.axiosPost(ADMIN_URLS.ajaxHouseStyleException(), {
+      itemId: this.state.itemId,
+      ...exception,
+    }).catch(() => {
+      if (!this.mounted) return;
+      this.setState({styleExceptions: previous});
+      showToast(
+        "Couldn’t save the exception. The finding is still shown.",
+        "error",
+      );
+    });
+  }
+
+  /**
+   * One action fixes every mechanical occurrence in the convention's group.
+   * A fix that cannot be applied verbatim is reported instead of guessed at;
+   * heading case and serial comma never reach here because they carry no fix.
+   */
+  fixStyleFindings(findings: ChecklistFinding[]) {
+    if (!findings.some((finding) => finding.fix)) return;
+    const result = applyChecklistFindingFixes(
+      {
+        body: String(this.state.item.description ?? ""),
+        title: String(this.state.item.title ?? ""),
+      },
+      findings,
+    );
+    if (result.replaced === 0) {
+      showToast(
+        "That convention can’t be fixed automatically here. Fix it in the editor.",
+        "error",
+      );
+      return;
+    }
+    const patch: Record<string, unknown> = {};
+    if (result.body !== undefined) patch.description = result.body;
+    if (result.title !== undefined) patch.title = result.title;
+    this.onUpdateItemMeta(patch);
+    showToast(
+      `Fixed ${result.replaced} ${result.replaced === 1 ? "occurrence" : "occurrences"}.`,
+      "success",
+    );
   }
 
   async onDelete() {
@@ -1198,6 +1269,8 @@ export default class EditItemApp extends React.Component<Props, any> {
           <div className="grid gap-4 xl:sticky xl:top-4">
             <ChecklistPanel
               findings={checklist}
+              onAllowException={this.allowStyleException}
+              onFixStyle={this.fixStyleFindings}
               overrides={this.state.publishOverrides}
             />
             <ProofreadingPanel
