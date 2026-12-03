@@ -20,7 +20,8 @@ and work whether or not an AI assistant is configured.
 Open **Settings → House style** and choose a value for each convention you want
 enforced.
 
-- **Spelling variant** — US English or UK English.
+- **Spelling variant** — US English or UK English. The same choice sets the
+  dictionary variant used while proofreading.
 - **Quote style** — curly (“ ”) or straight (" ").
 - **Dash style** — em dash (—), en dash (–), or hyphen (-).
 - **Serial comma** — always (*a, b, and c*) or never (*a, b and c*).
@@ -33,8 +34,8 @@ existing archive unchanged until you opt in. Quote style is the exception:
 curly quotes are the default and the pre-publish checklist already reported
 straight quotes before this setting existed.
 
-Select **Update** to save. Changing a convention re-checks the item the next time
-the editor loads it.
+Each choice saves immediately. The item is re-checked against the saved
+convention the next time the editor loads it.
 
 ## Review house-style findings
 

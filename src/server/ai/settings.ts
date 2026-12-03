@@ -22,6 +22,7 @@ import {
   normalizeTaskModels,
   resolveTaskModel,
 } from "@/shared/AiSettings";
+import {getHouseStyle} from "@/server/style/settings";
 import {budgetFromRow, consumeAiRequest} from "./budget";
 import type {AiTransport} from "./client";
 import {AiRequestError, AiUnavailableError} from "./errors";
@@ -192,15 +193,19 @@ export async function listPersonalWords(
 export async function getProofreadingSettings(
   database: D1Database,
 ): Promise<ProofreadingSettings> {
-  const [row, personalWords] = await Promise.all([
+  const [row, personalWords, houseStyle] = await Promise.all([
     rowFromDb(database),
     listPersonalWords(database),
+    getHouseStyle(database),
   ]);
   return {
     personalWords,
+    // The proofreading dictionary and the house-style check share one
+    // user-facing spelling variant. An existing AI settings row is
+    // authoritative; without one, the house-style choice is the fallback.
     spellingVariant: isSpellingVariant(row?.spelling_variant)
       ? row.spelling_variant
-      : "us",
+      : houseStyle.spellingVariant ?? "us",
   };
 }
 
@@ -227,9 +232,10 @@ async function readSavedApiKey(
 export async function getAiSettingsView(
   runtimeEnv: Env,
 ): Promise<AiSettingsView> {
-  const [row, personalWords] = await Promise.all([
+  const [row, personalWords, houseStyle] = await Promise.all([
     rowFromDb(runtimeEnv.FEED_DB),
     listPersonalWords(runtimeEnv.FEED_DB),
+    getHouseStyle(runtimeEnv.FEED_DB),
   ]);
   const apiKey = await readSavedApiKey(row, runtimeEnv);
   const config = configFromRow(row, runtimeEnv, apiKey !== null);
@@ -244,7 +250,7 @@ export async function getAiSettingsView(
     personalWords,
     spellingVariant: isSpellingVariant(row?.spelling_variant)
       ? row.spelling_variant
-      : "us",
+      : houseStyle.spellingVariant ?? "us",
     taskAvailability: AI_TASKS.map((task) => taskState(config, task)),
     taskModels: config.taskModels,
   };
@@ -272,6 +278,7 @@ export async function saveAiSettings(
   input: AiSettingsInput,
 ): Promise<AiSettingsView> {
   const row = await rowFromDb(runtimeEnv.FEED_DB);
+  const houseStyle = await getHouseStyle(runtimeEnv.FEED_DB);
   const baseUrl = normalizeBaseUrl(
     input.baseUrl ?? row?.base_url ?? AI_DEFAULT_BASE_URL,
   );
@@ -295,7 +302,10 @@ export async function saveAiSettings(
       `Extra instructions can be up to ${AI_MAX_EXTRA_INSTRUCTIONS} characters.`,
     );
   }
-  const spellingVariant = input.spellingVariant ?? row?.spelling_variant ?? "us";
+  const spellingVariant = input.spellingVariant ??
+    row?.spelling_variant ??
+    houseStyle.spellingVariant ??
+    "us";
   if (!isSpellingVariant(spellingVariant)) {
     throw new AiRequestError("Choose US or UK spelling.");
   }
@@ -371,6 +381,15 @@ export async function saveAiSettings(
   ).run();
   if (personalWords) {
     await replacePersonalWords(runtimeEnv.FEED_DB, personalWords);
+  }
+  // Keep the house-style spelling convention in step when the author changes
+  // the proofreading variant, but do not switch on a convention they have not
+  // chosen (an unset house_style value stays null).
+  if (input.spellingVariant !== undefined &&
+      houseStyle.spellingVariant !== null) {
+    await runtimeEnv.FEED_DB.prepare(
+      "UPDATE house_style SET spelling_variant = ? WHERE id = 1",
+    ).bind(spellingVariant).run();
   }
   return getAiSettingsView(runtimeEnv);
 }

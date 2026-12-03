@@ -5,10 +5,12 @@ import {
   normalizeHouseStyle,
   type HouseStyle,
 } from "@/shared/HouseStyle";
-import type {ChecklistFinding} from "@/shared/ChecklistFindings";
+import {
+  occurrenceContext,
+  type ChecklistFinding,
+} from "@/shared/ChecklistFindings";
 import {
   findHouseStyleViolations,
-  houseStyleExceptionContext,
   type HouseStyleSource,
 } from "@/shared/HouseStyleRules";
 
@@ -150,10 +152,10 @@ describe("quote style rule", () => {
 
   it("builds a stable context key from the surrounding text", () => {
     const text = "Before “quote” after";
-    expect(houseStyleExceptionContext(text, text.indexOf("“"), 7))
-      .toBe(houseStyleExceptionContext(text, text.indexOf("“"), 7));
-    expect(houseStyleExceptionContext(text, text.indexOf("“"), 7))
-      .not.toBe(houseStyleExceptionContext("Other “quote” text", 6, 7));
+    expect(occurrenceContext(text, text.indexOf("“"), 7))
+      .toBe("Before \u0000 after");
+    expect(occurrenceContext(text, text.indexOf("“"), 7))
+      .not.toBe(occurrenceContext("Other “quote” text", 6, 7));
   });
 });
 
@@ -466,5 +468,13 @@ describe("convention scope", () => {
     );
     expect(remaining).toHaveLength(1);
     expect(remaining[0]?.field).toBe("title");
+  });
+});
+
+describe("word variants that are valid in both dialects", () => {
+  it("does not rewrite license, which is valid UK English as a verb", () => {
+    expect(violations(source({body: "You may license the work."}), {
+      spellingVariant: "uk",
+    })).toEqual([]);
   });
 });

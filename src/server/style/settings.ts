@@ -108,6 +108,15 @@ export async function saveHouseStyle(
     style.headingCapitalization,
     style.dateFormat,
   ).run();
+  // The proofreading dictionary and the house-style check share one
+  // user-facing spelling variant. If the AI settings row exists, mirror the
+  // choice into it; with no row, getProofreadingSettings falls back to this
+  // value instead.
+  if (input.spellingVariant !== undefined && style.spellingVariant) {
+    await database.prepare(
+      "UPDATE ai_settings SET spelling_variant = ? WHERE id = 1",
+    ).bind(style.spellingVariant).run();
+  }
   return style;
 }
 

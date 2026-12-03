@@ -1,7 +1,6 @@
 import {describe, expect, it} from "vitest";
 
 import type {ChecklistFinding} from "@/shared/ChecklistFindings";
-import {occurrenceContext} from "@/shared/ChecklistFindings";
 import {
   applyChecklistFixes,
   applyChecklistFindingFixes,
@@ -66,26 +65,36 @@ describe("checklist fix application to a plain-text field", () => {
 });
 
 describe("occurrence-specific fixes", () => {
-  it("applies a fix only at the occurrence its context names", () => {
+  it("applies a fix only at the occurrence its ordinal names", () => {
     const text = "It's here. Later, It's there.";
-    const first = text.indexOf("It's");
-    const second = text.indexOf("It's", first + 1);
     const result = applyChecklistFixes(`<p>${text}</p>`, [{
-      context: occurrenceContext(text, second, 4),
+      ordinal: 1,
       original: "It's",
       replacement: "It’s",
     }]);
     expect(result.html).toBe("<p>It's here. Later, It’s there.</p>");
   });
 
-  it("reports a fix whose context no longer matches as not applied", () => {
+  it("reports a fix whose ordinal is past the occurrences as not applied", () => {
     const text = "It's here.";
     const result = applyChecklistFixes(`<p>${text}</p>`, [{
-      context: occurrenceContext("Something else entirely", 0, 4),
+      ordinal: 5,
       original: "It's",
       replacement: "It’s",
     }]);
     expect(result).toEqual({applied: false, html: `<p>${text}</p>`, replaced: 0});
+  });
+
+  it("applies fixes whose occurrences sit beside inline formatting", () => {
+    const html = '<p>It\'s <em>fine</em> and "quoted" text.</p>';
+    const result = applyChecklistFixes(html, [
+      {ordinal: 0, original: "It's", replacement: "It’s"},
+      {ordinal: 0, original: '"quoted"', replacement: "“quoted”"},
+    ]);
+    expect(result.html).toBe(
+      '<p>It’s <em>fine</em> and “quoted” text.</p>',
+    );
+    expect(result.replaced).toBe(2);
   });
 });
 

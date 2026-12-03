@@ -518,3 +518,45 @@ describe("style fixes stay at the reported occurrence", () => {
     expect(result.html).toContain("the colour here is mine");
   });
 });
+
+describe("style occurrence identity", () => {
+  it("distinguishes two identical occurrences when one is excepted", () => {
+    const body = '<p>He said "hi".</p><p>He said "hi".</p>';
+    const all = checkItemForPublication(item({content_html: body}), context());
+    expect(all).toHaveLength(2);
+    const first = all[0]!;
+    const remaining = checkItemForPublication(
+      item({content_html: body}),
+      {
+        ...context(),
+        styleExceptions: [{
+          context: first.exceptionKey!.context,
+          field: "description",
+          original: first.exceptionKey!.original,
+          rule: "quote-style",
+        }],
+      },
+    );
+    expect(remaining).toHaveLength(1);
+    const result = applyChecklistFixes(
+      body,
+      remaining.map(({fix}) => fix!),
+    );
+    expect(result.html).toBe(
+      '<p>He said "hi".</p><p>He said “hi”.</p>',
+    );
+  });
+
+  it("applies every reported quote fix across inline formatting", () => {
+    const body = '<p>It\'s <em>fine</em> and "quoted" text.</p>';
+    const findings = checkItemForPublication(
+      item({content_html: body}),
+      context(),
+    );
+    expect(findings).toHaveLength(2);
+    const result = applyChecklistFixes(body, findings.map(({fix}) => fix!));
+    expect(result.html).toBe(
+      '<p>It’s <em>fine</em> and “quoted” text.</p>',
+    );
+  });
+});

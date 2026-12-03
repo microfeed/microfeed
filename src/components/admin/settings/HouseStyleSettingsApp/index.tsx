@@ -3,7 +3,6 @@ import axios from "axios";
 
 import {showToast} from "@/client/ToastUtils";
 import AdminRadioGroup from "@/components/admin/shared/AdminRadioGroup";
-import {Button} from "@/components/ui/button";
 import {
   Field,
   FieldDescription,
@@ -38,7 +37,7 @@ const CONVENTION_DESCRIPTIONS: Record<HouseStyleConvention, string> = {
   serialComma:
     "Only simple three-item lists are checked. The rule reports but never rewrites the list.",
   spellingVariant:
-    "Checks the archive for the other variant's spelling. The dictionary used while typing is set under AI assistant.",
+    "Checks the archive for the other variant's spelling. The same choice sets the dictionary used while proofreading.",
 };
 
 function valueOf(
@@ -82,26 +81,18 @@ export default function HouseStyleSettingsApp() {
       .catch(() => setError("Could not load house style. Refresh to try again."));
   }, []);
 
-  const setConvention = (
-    convention: HouseStyleConvention,
-    value: string,
-  ) => {
-    setDraft((previous) => ({
-      ...previous,
-      [convention]: value === "" ? null : value,
-    }) as HouseStyle);
-  };
-
-  const save = async () => {
+  const save = async (next: HouseStyle, previous: HouseStyle) => {
     setSaving(true);
     try {
       const response = await axios.patch<HouseStyle>(
         ADMIN_URLS.ajaxHouseStyleSettings(),
-        draft,
+        next,
       );
       apply(response.data);
-      showToast("Updated!", "success");
     } catch (requestError: any) {
+      // Put the control back on the saved value rather than leaving the page
+      // showing a convention the server rejected.
+      setDraft(previous);
       showToast(
         requestError?.response?.data?.error ?? "Failed. Please try again.",
         "error",
@@ -110,6 +101,19 @@ export default function HouseStyleSettingsApp() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const setConvention = (
+    convention: HouseStyleConvention,
+    value: string,
+  ) => {
+    const previous = draft;
+    const next = {
+      ...draft,
+      [convention]: value === "" ? null : value,
+    } as HouseStyle;
+    setDraft(next);
+    void save(next, previous);
   };
 
   const disabled = saving || !loaded;
@@ -146,15 +150,11 @@ export default function HouseStyleSettingsApp() {
           ))}
         </div>
       </FieldSet>
-      <div className="mt-6 flex flex-wrap gap-2">
-        <Button
-          disabled={disabled}
-          onClick={() => void save()}
-          type="button"
-        >
-          {saving ? "Updating..." : "Update"}
-        </Button>
-      </div>
+      {saving && (
+        <p className="mt-4 text-xs text-muted-foreground" role="status">
+          Saving…
+        </p>
+      )}
     </SettingsBase>
   );
 }

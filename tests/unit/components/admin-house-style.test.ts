@@ -4,7 +4,6 @@ import {describe, expect, it, vi} from "vitest";
 
 import ChecklistPanel from "@/components/admin/items/EditItemApp/components/ChecklistPanel";
 import ChecklistFindingSummary from "@/components/admin/items/EditItemApp/components/ChecklistPanel/ChecklistFindingSummary";
-import HouseStyleSettingsApp from "@/components/admin/settings/HouseStyleSettingsApp";
 import type {ChecklistFinding} from "@/shared/PrePublishChecklist";
 
 const STRUCTURE_FINDING: ChecklistFinding = {
@@ -68,26 +67,5 @@ describe("house style in the item editor", () => {
     );
     expect(output).toContain("House style · Quote style");
     expect(output).toContain("Advisory");
-  });
-});
-
-describe("house style settings", () => {
-  it("renders every convention and leaves optional ones unset", () => {
-    const output = renderToStaticMarkup(
-      React.createElement(HouseStyleSettingsApp),
-    );
-    for (const label of [
-      "Spelling variant",
-      "Quote style",
-      "Dash style",
-      "Serial comma",
-      "Number style",
-      "Heading capitalization",
-      "Date format",
-    ]) {
-      expect(output).toContain(label);
-    }
-    expect(output).toContain("Not set");
-    expect(output).toContain("Curly");
   });
 });

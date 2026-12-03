@@ -1,5 +1,5 @@
 import {
-  occurrenceContext,
+  occurrenceKey,
   STYLE_MAX_FIX_CHARACTERS,
   styleExceptionKey,
   type ChecklistFinding,
@@ -39,14 +39,21 @@ export interface HouseStyleSource {
   title: string;
 }
 
-/** Kept as a named export for the rule tests and any caller reading a key. */
-export const houseStyleExceptionContext = occurrenceContext;
-
 interface Span {
   end: number;
   original: string;
   replacement: string;
   start: number;
+}
+
+/** Numbers each occurrence of an original so identical spans stay distinct. */
+function ordinalTracker(): (original: string) => number {
+  const counts = new Map<string, number>();
+  return (original) => {
+    const ordinal = counts.get(original) ?? 0;
+    counts.set(original, ordinal + 1);
+    return ordinal;
+  };
 }
 
 function quoteReplacement(
@@ -221,21 +228,21 @@ function findingFor(
   field: HouseStyleField,
   convention: HouseStyleConvention,
   start: number,
+  ordinal: number,
   original: string,
   message: string,
   replacement?: string,
 ): ChecklistFinding {
-  const context = occurrenceContext(text, start, original.length);
   return {
     convention,
     exceptionKey: {
-      context,
+      context: occurrenceKey(text, start, original.length, ordinal),
       original: styleExceptionKey(original),
     },
     field,
     ...(replacement === undefined || original.length > STYLE_MAX_FIX_CHARACTERS
       ? {}
-      : {fix: {context, original, replacement}}),
+      : {fix: {ordinal, original, replacement}}),
     message,
     rule: HOUSE_STYLE_RULES[convention],
     severity: "warn",
@@ -253,12 +260,14 @@ function quoteViolations(
   const message = expected === "curly"
     ? "Use curly quotes instead of straight ones."
     : "Use straight quotes instead of curly ones.";
+  const nextOrdinal = ordinalTracker();
   return outermost([...double, ...single]).map((span) =>
     findingFor(
       text,
       field,
       "quoteStyle",
       span.start,
+      nextOrdinal(span.original),
       span.original,
       message,
       span.replacement,
@@ -283,10 +292,12 @@ function dashViolations(
       ? "–"
       : "-";
   const quoted = quotedRangesInText(text);
+  const nextOrdinal = ordinalTracker();
   const violations: ChecklistFinding[] = [];
   for (const match of text.matchAll(/[ \t]*[–—][ \t]*|[ \t]+-[ \t]+/gu)) {
     if (match.index === undefined) continue;
     const original = match[0];
+    const ordinal = nextOrdinal(original);
     if (isRangeExcluded(quoted, match.index, match.index + original.length)) {
       continue;
     }
@@ -316,8 +327,9 @@ function dashViolations(
       field,
       "dashStyle",
       match.index,
+      ordinal,
       original,
-      `Use an ${DASH_LABELS[expected]} instead of this dash.`,
+      `Use ${expected === "hyphen" ? "a" : "an"} ${DASH_LABELS[expected]} instead of this dash.`,
       `${leading}${expectedCharacter}${trailing}`,
     ));
   }
@@ -333,9 +345,11 @@ function serialCommaViolations(
     ? /\b([a-z][a-z'’-]*),\s+([a-z][a-z'’-]*)\s+(and|or)\s+([a-z][a-z'’-]*)\b/gu
     : /\b([a-z][a-z'’-]*),\s+([a-z][a-z'’-]*),\s+(and|or)\s+([a-z][a-z'’-]*)\b/gu;
   const quoted = quotedRangesInText(text);
+  const nextOrdinal = ordinalTracker();
   const violations: ChecklistFinding[] = [];
   for (const match of text.matchAll(pattern)) {
     if (match.index === undefined) continue;
+    const ordinal = nextOrdinal(match[0]);
     if (isRangeExcluded(quoted, match.index, match.index + match[0].length)) {
       continue;
     }
@@ -345,6 +359,7 @@ function serialCommaViolations(
       field,
       "serialComma",
       match.index,
+      ordinal,
       match[0],
       expected === "always"
         ? `Use a serial comma before “${conjunction}”.`
@@ -383,6 +398,7 @@ function numberViolations(
   dateSpans: readonly DateMatch[],
 ): ChecklistFinding[] {
   const quoted = quotedRangesInText(text);
+  const nextOrdinal = ordinalTracker();
   const violations: ChecklistFinding[] = [];
   const inDate = (start: number, end: number) =>
     dateSpans.some((span) => start >= span.start && end <= span.end);
@@ -409,6 +425,7 @@ function numberViolations(
     for (const match of text.matchAll(/\b([0-9])\b/gu)) {
       if (match.index === undefined) continue;
       const start = match.index;
+      const ordinal = nextOrdinal(match[1]!);
       if (
         inDate(start, start + 1) ||
         isRangeExcluded(quoted, start, start + 1) ||
@@ -422,6 +439,7 @@ function numberViolations(
         field,
         "numberStyle",
         start,
+        ordinal,
         match[1]!,
         `Write “${NUMBER_WORDS[digit]}” as a word, not a digit.`,
         NUMBER_WORDS[digit],
@@ -438,6 +456,7 @@ function numberViolations(
     if (match.index === undefined) continue;
     const start = match.index;
     const original = match[0];
+    const ordinal = nextOrdinal(original);
     if (
       inDate(start, start + original.length) ||
       isRangeExcluded(quoted, start, start + original.length) ||
@@ -461,6 +480,7 @@ function numberViolations(
       field,
       "numberStyle",
       start,
+      ordinal,
       original,
       `Write “${index}” as a digit, not a word.`,
       String(index),
@@ -491,10 +511,12 @@ function headingViolations(
   headings: HouseStyleSource["headings"],
   expected: HeadingCapitalization,
 ): ChecklistFinding[] {
+  const nextOrdinal = ordinalTracker();
   const violations: ChecklistFinding[] = [];
   for (const heading of headings) {
     const text = heading.text.trim();
     if (!text) continue;
+    const ordinal = nextOrdinal(text);
     const words = text.split(/\s+/u);
     if (expected === "title") {
       const offending = words.find((word, index) => {
@@ -510,6 +532,7 @@ function headingViolations(
         "description",
         "headingCapitalization",
         0,
+        ordinal,
         text,
         `Capitalize “${wordCore(offending)}” for title case.`,
       ));
@@ -527,6 +550,7 @@ function headingViolations(
       "description",
       "headingCapitalization",
       0,
+      ordinal,
       text,
       "Use sentence case for headings.",
     ));
@@ -648,23 +672,31 @@ function dateViolations(
       ? "dmy"
       : "iso";
   const quoted = quotedRangesInText(text);
-  return dates
-    .filter((match) =>
-      match.kind !== expectedKind &&
-      !isRangeExcluded(quoted, match.start, match.end) &&
+  const nextOrdinal = ordinalTracker();
+  const violations: ChecklistFinding[] = [];
+  for (const match of dates) {
+    const ordinal = nextOrdinal(match.original);
+    if (
+      match.kind === expectedKind ||
+      isRangeExcluded(quoted, match.start, match.end) ||
       // A date inside a visible URL is part of the address, not prose.
-      !/[/:]/u.test(text[match.start - 1] ?? "") &&
-      !/[/:]/u.test(text[match.end] ?? "")
-    )
-    .map((match) => findingFor(
+      /[/:]/u.test(text[match.start - 1] ?? "") ||
+      /[/:]/u.test(text[match.end] ?? "")
+    ) {
+      continue;
+    }
+    violations.push(findingFor(
       text,
       field,
       "dateFormat",
       match.start,
+      ordinal,
       match.original,
       `Use the ${HOUSE_STYLE_VALUE_LABELS.dateFormat[expected]} format.`,
       formatDate(match, expected),
     ));
+  }
+  return violations;
 }
 
 /**
@@ -701,7 +733,6 @@ const VARIANT_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["jewelry", "jewellery"],
   ["labor", "labour"],
   ["labeled", "labelled"],
-  ["license", "licence"],
   ["modeling", "modelling"],
   ["neighbor", "neighbour"],
   ["neighbors", "neighbours"],
@@ -740,10 +771,12 @@ function spellingViolations(
   );
   const label = expected === "uk" ? "UK" : "US";
   const quoted = quotedRangesInText(text);
+  const nextOrdinal = ordinalTracker();
   const violations: ChecklistFinding[] = [];
   for (const match of text.matchAll(pattern)) {
     if (match.index === undefined) continue;
     const original = match[0];
+    const ordinal = nextOrdinal(original);
     const replacement = map.get(original.toLowerCase());
     if (!replacement) continue;
     // Quoted material is someone else's text; a house-style spelling rule must
@@ -757,6 +790,7 @@ function spellingViolations(
       field,
       "spellingVariant",
       match.index,
+      ordinal,
       original,
       `Use the ${label} spelling “${cased}”.`,
       cased,

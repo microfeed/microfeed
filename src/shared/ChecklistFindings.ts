@@ -60,11 +60,13 @@ export type ChecklistRule = typeof CHECKLIST_RULES[number];
 
 export interface ChecklistFix {
   /**
-   * The occurrence this fix belongs to. Without it, the fix would have to
-   * replace every identical occurrence, including one the author excepted or
-   * one a rule deliberately skipped (a date, a quotation, or a link).
+   * The zero-based occurrence of `original` in the field. Without it, the fix
+   * would have to replace every identical occurrence, including one the author
+   * excepted or one a rule deliberately skipped (a date, a quotation, or a
+   * link). An ordinal survives inline formatting, where a surrounding-text
+   * context would not.
    */
-  context?: string;
+  ordinal?: number;
   /** Exact text that must appear in the stored field before the fix applies. */
   original: string;
   replacement: string;
@@ -127,6 +129,21 @@ export function occurrenceContext(
   return `${before}\u0000${after}`;
 }
 
+/**
+ * The stored exception key: the surrounding line plus the occurrence ordinal.
+ * The context keeps an exception stable across unrelated edits; the ordinal
+ * separates otherwise identical occurrences (two identical short paragraphs,
+ * or two identical headings) that the context alone cannot tell apart.
+ */
+export function occurrenceKey(
+  text: string,
+  start: number,
+  length: number,
+  ordinal: number,
+): string {
+  return `${occurrenceContext(text, start, length)}\u0000#${ordinal}`;
+}
+
 export const checklistFindingSchema = z.object({
   convention: z.enum(HOUSE_STYLE_CONVENTIONS).optional(),
   exceptionKey: z.object({
@@ -135,7 +152,7 @@ export const checklistFindingSchema = z.object({
   }).optional(),
   field: z.enum(CHECKLIST_FIELDS),
   fix: z.object({
-    context: z.string().max(200).optional(),
+    ordinal: z.number().int().nonnegative().optional(),
     original: z.string().min(1).max(STYLE_MAX_FIX_CHARACTERS),
     replacement: z.string().max(STYLE_MAX_FIX_CHARACTERS),
   }).optional(),

@@ -6,6 +6,10 @@ import {
   recordAdminStyleException,
   updateAdminHouseStyle,
 } from "@/server/admin/house-style-handlers";
+import {
+  getProofreadingSettings,
+  saveAiSettings,
+} from "@/server/ai/settings";
 import {checkApiItem} from "@/server/api/handlers";
 import {loadChecklistContext} from "@/server/items/checklist";
 import {
@@ -44,6 +48,7 @@ async function readJson(response: Response): Promise<any> {
 
 beforeEach(async () => {
   await env.FEED_DB.batch([
+    env.FEED_DB.prepare("DELETE FROM ai_settings"),
     env.FEED_DB.prepare("DELETE FROM house_style"),
     env.FEED_DB.prepare("DELETE FROM style_exceptions"),
   ]);
@@ -93,6 +98,32 @@ describe("house style settings", () => {
       request: settingsRequest("PATCH", {tone: "warm"}),
     } as never);
     expect(unknown.status).toBe(400);
+  });
+});
+
+describe("one spelling variant for proofreading and house style", () => {
+  it("falls back to the house-style choice when no AI settings exist", async () => {
+    await saveHouseStyle(env.FEED_DB, {spellingVariant: "uk"});
+    expect((await getProofreadingSettings(env.FEED_DB)).spellingVariant)
+      .toBe("uk");
+  });
+
+  it("mirrors a house-style change into an existing AI settings row", async () => {
+    await saveAiSettings(env, {spellingVariant: "us"});
+    await saveHouseStyle(env.FEED_DB, {spellingVariant: "uk"});
+    expect((await getProofreadingSettings(env.FEED_DB)).spellingVariant)
+      .toBe("uk");
+  });
+
+  it("mirrors a proofreading change into a configured house-style convention", async () => {
+    await saveHouseStyle(env.FEED_DB, {spellingVariant: "uk"});
+    await saveAiSettings(env, {spellingVariant: "us"});
+    expect((await getHouseStyle(env.FEED_DB)).spellingVariant).toBe("us");
+  });
+
+  it("does not switch on a convention the author has not chosen", async () => {
+    await saveAiSettings(env, {spellingVariant: "uk"});
+    expect((await getHouseStyle(env.FEED_DB)).spellingVariant).toBeNull();
   });
 });
 
