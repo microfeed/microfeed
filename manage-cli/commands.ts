@@ -354,7 +354,7 @@ async function configuredAdminPath(
   return normalizeAdminPath(value);
 }
 
-async function authenticate(
+export async function authenticate(
   context: CommandContext,
   requiredAccountId?: string,
 ): Promise<Account> {

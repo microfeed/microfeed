@@ -18,6 +18,7 @@ If the Cloudflare terms below are unfamiliar, start with
 
 | Outcome | Start here |
 | --- | --- |
+| Create or update a site in one guided run | `npx @microfeed/cli manage deploy-site` |
 | Verify the hosted application, database, media, and login | `npx @microfeed/cli manage status` |
 | Deploy the latest microfeed release | `npx @microfeed/cli manage deploy` |
 | Connect local launcher state to an existing site | `npx @microfeed/cli manage connect` |
@@ -46,3 +47,7 @@ use named API keys and do not reuse the dashboard password or Cloudflare login.
 The [management CLI reference](/manage-cli/) is authoritative if this
 task-oriented guide and an option listing ever appear to differ. Its examples
 use the recommended `npx @microfeed/cli manage` prefix.
+
+In a Git clone with dependencies installed, `yarn deploy` runs
+`deploy-site` and is the shortest path from an unchanged checkout to a verified
+site.
