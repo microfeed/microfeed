@@ -28,6 +28,7 @@ const OTHER_ITEM_ID = "proofitem02";
 const CONNECTION = {
   apiKey: KEY,
   baseUrl: "https://ollama.com",
+  consumeRequest: async () => {},
   extraInstructions: "",
   model: "m",
   taskModels: {},

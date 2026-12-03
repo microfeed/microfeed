@@ -42,7 +42,7 @@ export const generateAdminProofreading: APIRoute = async ({request}) => {
   const {html, itemId} = parsed.data;
   try {
     const [connection, rejected] = await Promise.all([
-      loadAiConnection(env),
+      loadAiConnection(env, "proofreading"),
       listRejectionFingerprints(env.FEED_DB, itemId),
     ]);
     const result = await generateProofreadingProposals(

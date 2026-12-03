@@ -78,6 +78,7 @@ export default defineConfig({
           items: [
             { label: "Dashboard tour", link: "/dashboard/" },
             { label: "Create and edit items", link: "/dashboard/publish/" },
+            { label: "Configure the AI assistant", link: "/dashboard/ai-assistant/" },
             { label: "Proofread an item", link: "/dashboard/proofreading/" },
             { label: "Edit channel", link: "/dashboard/edit-channel/" },
             { label: "Media and feeds", link: "/dashboard/media-and-feeds/" },

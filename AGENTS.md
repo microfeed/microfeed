@@ -140,10 +140,15 @@ Every change is sent to my fork not to the main repo
 - **AI assistant** — Ollama Cloud connection stored in `ai_settings`
   (migration `0025`), edited under Settings → AI assistant. The API key is
   AES-GCM encrypted (key derived from `BETTER_AUTH_SECRET`) and never sent to
-  the browser. Server code in `src/server/ai/`; handlers in
-  `src/server/admin/ai-handlers.ts`; the SEO / GEO editor's "Generate with AI"
-  button drafts a 120–140 character description. Test:
-  `tests/worker/ai-settings.test.ts`.
+  the browser. A daily request budget and per-task switches live in the same
+  table (migrations `0031`, `0032`); every outbound request is counted once per
+  UTC day and refused past the limit, and a switched-off or unconfigured task
+  reports itself unavailable without sending anything. Server code in
+  `src/server/ai/`; handlers in `src/server/admin/ai-handlers.ts`; the SEO / GEO
+  editor's "Generate with AI" button drafts a 120–140 character description.
+  Tests: `tests/worker/ai-settings.test.ts`,
+  `tests/worker/ai-request-budget.test.ts`, and
+  `tests/worker/ai-task-availability.test.ts`.
 - **Pre-publish checklist** — pure rules in
   `src/shared/PrePublishChecklist.ts`, run live in the item editor and again
   before every transition to Published. Blocking findings require an explicit

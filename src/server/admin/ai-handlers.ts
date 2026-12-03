@@ -45,14 +45,15 @@ function optionalString(
   return value;
 }
 
-function optionalStringArray(
+function optionalStringList(
   body: Record<string, unknown>,
   key: string,
+  label: string,
 ): string[] | undefined {
   const value = body[key];
   if (value === undefined) return undefined;
   if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string")) {
-    throw new AiRequestError(`\`${key}\` must be a list of words.`);
+    throw new AiRequestError(`\`${key}\` must be ${label}.`);
   }
   return value as string[];
 }
@@ -79,6 +80,7 @@ export const updateAdminAiSettings: APIRoute = async ({request}) =>
     const allowed = new Set([
       "apiKey",
       "baseUrl",
+      "disabledTasks",
       "extraInstructions",
       "model",
       "personalWords",
@@ -91,9 +93,10 @@ export const updateAdminAiSettings: APIRoute = async ({request}) =>
     return saveAiSettings(env, {
       apiKey: optionalString(body, "apiKey"),
       baseUrl: optionalString(body, "baseUrl"),
+      disabledTasks: optionalStringList(body, "disabledTasks", "a list of task names"),
       extraInstructions: optionalString(body, "extraInstructions"),
       model: optionalString(body, "model"),
-      personalWords: optionalStringArray(body, "personalWords"),
+      personalWords: optionalStringList(body, "personalWords", "a list of words"),
       spellingVariant: optionalString(body, "spellingVariant"),
       taskModels: optionalTaskModels(body),
     });
@@ -106,7 +109,7 @@ export const generateAdminSeoDescription: APIRoute = async ({request}) =>
     if (itemId !== undefined && !ITEM_ID_PATTERN.test(itemId)) {
       throw new AiRequestError("Invalid item id.");
     }
-    return generateSeoDescription(await loadAiConnection(env), {
+    return generateSeoDescription(await loadAiConnection(env, "seoDescription"), {
       content: optionalString(body, "content") ?? "",
       title: optionalString(body, "title") ?? "",
     }, itemId ? {cache: {database: env.FEED_DB, itemId}} : {});

@@ -9,6 +9,7 @@ const DRAFT = "The unfinished sentence that must never be echoed.";
 const transport: AiTransport = {
   apiKey: KEY,
   baseUrl: "https://ollama.com",
+  consumeRequest: async () => {},
 };
 
 const messages = [

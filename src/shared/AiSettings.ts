@@ -19,6 +19,42 @@ export const AI_SPELLING_VARIANT_LABELS: Record<AiSpellingVariant, string> = {
 export const AI_TASKS = ["proofreading", "seoDescription"] as const;
 export type AiTask = typeof AI_TASKS[number];
 
+/**
+ * One deployment-wide ceiling on model requests per UTC day. It exists so a
+ * retry loop against a slow upstream cannot burn a monthly quota in an
+ * afternoon; a request refused here costs one click, never data.
+ */
+export const AI_DAILY_REQUEST_LIMIT = 200;
+
+/** The daily count resets when this UTC day rolls over; no scheduler runs. */
+export const AI_DAILY_REQUEST_RESET_LABEL = "00:00 UTC";
+
+/** Today's count as the settings page and the refusal message report it. */
+export interface AiBudgetView {
+  exhausted: boolean;
+  limit: number;
+  remaining: number;
+  used: number;
+}
+
+export function describeAiBudget(
+  used: number,
+  limit = AI_DAILY_REQUEST_LIMIT,
+): AiBudgetView {
+  const counted = Math.max(0, Math.min(used, limit));
+  return {
+    exhausted: counted >= limit,
+    limit,
+    remaining: limit - counted,
+    used: counted,
+  };
+}
+
+/** One message for exhaustion, wherever the author meets it. */
+export function aiBudgetExhaustedMessage(limit = AI_DAILY_REQUEST_LIMIT): string {
+  return `The daily AI request budget is used up (${limit} requests). It resets at ${AI_DAILY_REQUEST_RESET_LABEL}.`;
+}
+
 /** Task order and wording shared by the settings page and validation. */
 export const AI_TASK_LABELS: Record<AiTask, string> = {
   proofreading: "Grammar and usage suggestions",
@@ -31,6 +67,75 @@ export type AiTaskModels = Partial<Record<AiTask, string>>;
 export function isAiTask(value: unknown): value is AiTask {
   return typeof value === "string" &&
     (AI_TASKS as readonly string[]).includes(value);
+}
+
+/**
+ * Tasks the author has switched off. An absent task is enabled; an unknown
+ * name is rejected rather than dropped, so a typo cannot silently disable a
+ * capability the author never chose to stop.
+ */
+export function normalizeDisabledTasks(values: readonly string[]): AiTask[] {
+  const disabled = new Set<AiTask>();
+  for (const value of values) {
+    if (!isAiTask(value)) {
+      throw new Error(`Unknown AI task “${value}”.`);
+    }
+    disabled.add(value);
+  }
+  return AI_TASKS.filter((task) => disabled.has(task));
+}
+
+/** Shown when a saved ciphertext cannot be decrypted, usually after a secret rotation. */
+export const AI_API_KEY_UNREADABLE_REASON =
+  "The saved API key could not be read. Enter it again in Settings → AI assistant.";
+
+/** One task as the settings page and the request gateway see it. */
+export type AiTaskState =
+  | {enabled: false; reason: string; status: "off"; task: AiTask}
+  | {enabled: true; reason: string; status: "unavailable"; task: AiTask}
+  | {enabled: true; status: "ready"; task: AiTask};
+
+/**
+ * The one rule for whether a task may run. The settings view and the request
+ * gateway are both built from this state, so what is shown and what is
+ * enforced cannot drift. Budget exhaustion is deliberately not here: a cached result can
+ * still be served, and the count is reported separately.
+ */
+export function describeAiTaskState(input: {
+  apiKeyConfigured: boolean;
+  apiKeyReadable: boolean;
+  enabled: boolean;
+  encryptionAvailable: boolean;
+  model: string;
+  task: AiTask;
+}): AiTaskState {
+  if (!input.enabled) {
+    return {
+      enabled: false,
+      reason: "This task is turned off in Settings → AI assistant.",
+      status: "off",
+      task: input.task,
+    };
+  }
+  const unavailable = (reason: string): AiTaskState => ({
+    enabled: true,
+    reason,
+    status: "unavailable",
+    task: input.task,
+  });
+  if (!input.apiKeyConfigured) {
+    return unavailable("Add your Ollama Cloud API key in Settings → AI assistant.");
+  }
+  if (!input.encryptionAvailable) {
+    return unavailable("This deployment has no encryption secret, so the saved API key cannot be read.");
+  }
+  if (!input.apiKeyReadable) {
+    return unavailable(AI_API_KEY_UNREADABLE_REASON);
+  }
+  if (!isValidModelName(input.model)) {
+    return unavailable("The saved model name is not usable. Enter a model in Settings → AI assistant.");
+  }
+  return {enabled: true, status: "ready", task: input.task};
 }
 
 /**
@@ -100,11 +205,13 @@ export interface AiSettingsView {
   apiKeyConfigured: boolean;
   apiKeyHint: string | null;
   baseUrl: string;
+  budget: AiBudgetView;
   encryptionAvailable: boolean;
   extraInstructions: string;
   model: string;
   personalWords: string[];
   spellingVariant: AiSpellingVariant;
+  taskAvailability: AiTaskState[];
   taskModels: AiTaskModels;
 }
 
@@ -119,6 +226,8 @@ export interface AiSettingsInput {
   spellingVariant?: string;
   /** Replaces the whole override map when present. */
   taskModels?: Readonly<Record<string, unknown>>;
+  /** Replaces the whole toggle list when present. */
+  disabledTasks?: readonly string[];
 }
 
 export interface AiSeoDescriptionResult {
