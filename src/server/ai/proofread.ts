@@ -1,11 +1,16 @@
+import * as z from "zod";
+
 import {resolveTaskModel} from "@/shared/AiSettings";
 import {
+  PROOFREADING_MAX_PROPOSALS,
   PROOFREADING_MAX_SOURCE_CHARACTERS,
   extractProofreadingText,
+  proofreadingProposalSchema,
   validateProofreadingProposals,
   type ProofreadingProposal,
   type ProofreadingSource,
 } from "@/shared/Proofreading";
+import {aiCacheFingerprint, cachedAiResult, type AiCacheTarget} from "./cache";
 import {chatJson, type AiChatMessage} from "./client";
 import {AiRequestError} from "./errors";
 import type {AiConnection} from "./settings";
@@ -56,9 +61,47 @@ export interface ProofreadingResult {
 }
 
 export interface ProofreadingOptions {
+  /** The item the result belongs to, so an unchanged draft can reuse it. */
+  cache?: AiCacheTarget;
   fetcher?: typeof fetch;
   /** Fingerprints the author already rejected for this item. */
   rejected?: ReadonlySet<string>;
+}
+
+const cachedProofreadingResultSchema = z.object({
+  discarded: z.number().int().min(0),
+  proposals: z.array(proofreadingProposalSchema).max(PROOFREADING_MAX_PROPOSALS),
+  truncated: z.boolean(),
+});
+
+function parseCachedProofreadingResult(
+  value: unknown,
+): ProofreadingResult | null {
+  const parsed = cachedProofreadingResultSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * Re-run the shared validation over a result, which removes any proposal the
+ * author rejected since it was cached and any cached proposal that is no
+ * longer valid for the current source. A cached result is never trusted
+ * beyond what the same validator would accept from the model.
+ */
+function withRejectedProposals(
+  result: ProofreadingResult,
+  source: ProofreadingSource,
+  rejected?: ReadonlySet<string>,
+): ProofreadingResult {
+  const accepted = validateProofreadingProposals(
+    {proposals: result.proposals},
+    source,
+    rejected ? {rejected} : {},
+  );
+  return {
+    discarded: result.discarded + accepted.discarded,
+    proposals: accepted.proposals,
+    truncated: result.truncated,
+  };
 }
 
 /**
@@ -75,24 +118,42 @@ export async function generateProofreadingProposals(
   if (!bounded.source.text.trim()) {
     throw new AiRequestError("Add some text first.");
   }
-  const messages: AiChatMessage[] = [
-    {content: systemPrompt(connection.extraInstructions), role: "system"},
-    {
-      content: `Text fragment:\n"""\n${bounded.source.text}\n"""`,
-      role: "user",
-    },
-  ];
-  const raw = await chatJson(connection, {
-    messages,
-    model: resolveTaskModel(connection, "proofreading"),
-    temperature: 0.1,
-  }, options.fetcher);
-  const validated = validateProofreadingProposals(raw, bounded.source, {
-    ...(options.rejected ? {rejected: options.rejected} : {}),
-  });
-  return {
-    discarded: validated.discarded,
-    proposals: validated.proposals,
-    truncated: bounded.truncated,
+  const cacheScope = options.cache
+    ? {...options.cache, task: "proofreading" as const}
+    : null;
+  const model = resolveTaskModel(connection, "proofreading");
+  const produce = async (): Promise<ProofreadingResult> => {
+    const messages: AiChatMessage[] = [
+      {content: systemPrompt(connection.extraInstructions), role: "system"},
+      {
+        content: `Text fragment:\n"""\n${bounded.source.text}\n"""`,
+        role: "user",
+      },
+    ];
+    const raw = await chatJson(connection, {
+      messages,
+      model,
+      temperature: 0.1,
+    }, options.fetcher);
+    const validated = validateProofreadingProposals(raw, bounded.source);
+    return {
+      discarded: validated.discarded,
+      proposals: validated.proposals,
+      truncated: bounded.truncated,
+    };
   };
+  const result = cacheScope
+    ? await cachedAiResult(
+      cacheScope,
+      aiCacheFingerprint(
+        {extraInstructions: connection.extraInstructions, model},
+        bounded.source.text,
+      ),
+      parseCachedProofreadingResult,
+      produce,
+    )
+    : await produce();
+  // A rejected suggestion is removed after the cache write, so the cached
+  // result stays reusable when the same draft is checked again.
+  return withRejectedProposals(result, bounded.source, options.rejected);
 }

@@ -9,6 +9,7 @@ import {
   saveAiSettings,
 } from "@/server/ai/settings";
 import {jsonResponse} from "@/server/http";
+import {ITEM_ID_PATTERN} from "@/shared/StringUtils";
 
 async function respond(action: () => Promise<unknown>): Promise<Response> {
   try {
@@ -101,8 +102,12 @@ export const updateAdminAiSettings: APIRoute = async ({request}) =>
 export const generateAdminSeoDescription: APIRoute = async ({request}) =>
   respond(async () => {
     const body = await jsonBody(request);
+    const itemId = optionalString(body, "itemId");
+    if (itemId !== undefined && !ITEM_ID_PATTERN.test(itemId)) {
+      throw new AiRequestError("Invalid item id.");
+    }
     return generateSeoDescription(await loadAiConnection(env), {
       content: optionalString(body, "content") ?? "",
       title: optionalString(body, "title") ?? "",
-    });
+    }, itemId ? {cache: {database: env.FEED_DB, itemId}} : {});
   });

@@ -81,6 +81,7 @@ export default function SeoEditor({value, channel, itemId, feed, publicBucketUrl
       const {data} = await axios.post<AiSeoDescriptionResult>(ADMIN_URLS.ajaxAiSeoDescription(), {
         title: value.title || "",
         content: htmlToPlainText(value.description || ""),
+        itemId,
       });
       setSeo("description", data.description);
       showToast(`Description drafted (${data.length} characters). Review it before saving.`, "success");

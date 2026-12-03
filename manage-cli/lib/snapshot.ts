@@ -75,6 +75,9 @@ export const SNAPSHOT_TABLES = {
     // design: losing them costs re-teaching, never item content.
     "proofreading_rejections",
     "spelling_dictionary",
+    // Cached model results are deployment-local and disposable by design, so
+    // a snapshot never carries them to a restored site.
+    "ai_result_cache",
     // Webhook endpoint secrets are encrypted with a deployment-specific key.
     // Endpoint configuration, delivery history, and the account-specific cost
     // guard therefore do not cross a snapshot boundary; operators recreate

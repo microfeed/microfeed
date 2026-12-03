@@ -120,6 +120,9 @@ export function canonicalPathname(pathname: string) {
     : `${pathnameWithoutTrailingSlash}/`;
 }
 
+/** The shape every generated item id has, shared by the admin validation paths. */
+export const ITEM_ID_PATTERN = /^[A-Za-z0-9_-]{1,11}$/u;
+
 export function randomShortUUID(length: any = 11) {
   const asciiLowercase = 'abcdefghijklmnopqrstuvwxyz';
   const asciiUppercase = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
