@@ -721,6 +721,14 @@
         "image": {
           "type": "string"
         },
+        "image_alt": {
+          "description": "The description to render for `image`, already resolved from the item override and the media asset. Empty when the image is decorative.",
+          "type": "string"
+        },
+        "image_alt_specified": {
+          "description": "True when the author specified how `image` should be described, including an empty description for a decorative image. When absent, fall back to the item title.",
+          "type": "boolean"
+        },
         "language": {
           "type": "string"
         },
@@ -1019,6 +1027,14 @@
           },
           "image": {
             "type": "string"
+          },
+          "image_alt": {
+            "description": "The description to render for `image`, already resolved from the item override and the media asset. Empty when the image is decorative.",
+            "type": "string"
+          },
+          "image_alt_specified": {
+            "description": "True when the author specified how `image` should be described, including an empty description for a decorative image. When absent, fall back to the item title.",
+            "type": "boolean"
           },
           "language": {
             "type": "string"

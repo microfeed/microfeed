@@ -4,7 +4,7 @@
   <article>
     {{#image}}
     <div class="mf-item-cover">
-      <img src="{{.}}" alt="{{title}}" loading="eager" fetchpriority="high" />
+      <img src="{{.}}" alt="{{#image_alt_specified}}{{image_alt}}{{/image_alt_specified}}{{^image_alt_specified}}{{title}}{{/image_alt_specified}}" loading="eager" fetchpriority="high" />
     </div>
     {{/image}}
     <h1 class="mf-item-title">{{title}}</h1>

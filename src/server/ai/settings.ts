@@ -250,6 +250,23 @@ export async function getAiSettingsView(
   };
 }
 
+/**
+ * One task's state for a surface that shows its own action, such as the image
+ * description field. The settings page uses the whole view; a feature only
+ * needs to know whether its button can do anything and, if not, why.
+ */
+export async function getAiTaskState(
+  runtimeEnv: Env,
+  task: AiTask,
+): Promise<AiTaskState> {
+  const view = await getAiSettingsView(runtimeEnv);
+  const state = view.taskAvailability.find((entry) => entry.task === task);
+  if (!state) {
+    throw new Error(`Unknown AI task “${task}”.`);
+  }
+  return state;
+}
+
 export async function saveAiSettings(
   runtimeEnv: Env,
   input: AiSettingsInput,

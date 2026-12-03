@@ -10,8 +10,10 @@ function entry(
   overrides: Partial<MediaLibraryRecord> = {},
 ): MediaLibraryRecord {
   return {
+    alt_text: null,
     content_type: "image/avif",
     created_at: "2025-01-01T00:00:00.000Z",
+    decorative: false,
     filename: "photo.avif",
     format: "avif",
     height: 800,

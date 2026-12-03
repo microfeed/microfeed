@@ -463,6 +463,8 @@ export const ADMIN_URLS = {
   ajaxMediaLibrary: () => adminUrl("ajax/media-library", browserAdminPath()),
   ajaxMediaLibraryEntry: (id: string) =>
     adminUrl(`ajax/media-library/${id}`, browserAdminPath()),
+  ajaxItemImageAltText: (id: string) =>
+    adminUrl(`ajax/items/${id}/image-alt`, browserAdminPath()),
   ajaxPreviewSiteFile: () =>
     adminUrl("ajax/site-files/preview", browserAdminPath()),
   ajaxPublishSiteFile: (id: string) =>
@@ -477,6 +479,7 @@ export const ADMIN_URLS = {
     adminUrl("ajax/ai/proofread", browserAdminPath()),
   ajaxAiProofreadingRejection: () =>
     adminUrl("ajax/ai/proofreading/rejection", browserAdminPath()),
+  ajaxAiAltText: () => adminUrl("ajax/ai/alt-text", browserAdminPath()),
   ajaxApiSettings: () => adminUrl("ajax/api/settings", browserAdminPath()),
   ajaxApiKeys: () => adminUrl("ajax/api/keys", browserAdminPath()),
   ajaxApiKey: (id: string) =>

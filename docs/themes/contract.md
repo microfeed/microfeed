@@ -81,6 +81,19 @@ cover or thumbnail; it is not guaranteed to have known dimensions, so reserve
 space with a CSS `aspect-ratio` box or a capped `max-height` rather than
 inventing `width` and `height` numbers.
 
+When an item's image has an author-supplied description, the render context adds
+`image_alt` (the text) and `image_alt_specified` (true when the author set it,
+including an empty value for a decorative image). Use the pair so a missing
+description still falls back to the item title rather than to an empty alt:
+
+```mustache
+alt="{{#image_alt_specified}}{{image_alt}}{{/image_alt_specified}}{{^image_alt_specified}}{{title}}{{/image_alt_specified}}"
+```
+
+An `image_alt_specified` with an empty `image_alt` is deliberate: the image is
+decorative and should render `alt=""`. The values appear only in the render
+context; the JSON Feed keeps its existing fields.
+
 Mustache remains logicless: variables, escaped and unescaped values, sections,
 inverted sections, and iteration are supported. Owner-authored rich HTML such
 as item or Page `content_html` is sanitised against a fixed allowlist when it

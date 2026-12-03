@@ -7,6 +7,7 @@ import {themeAssetBaseUrl} from "@/server/themes/ThemeAssets";
 import {navigationPages} from "@/server/pages/service";
 import {getCategoryBySlug} from "@/server/categories/service";
 import {getSeriesBySlug} from "@/server/series/service";
+import {enrichThemeFeedWithImageAltText} from "@/server/themes/ThemeImageAltText";
 import type {PublicFeed} from "@/types";
 
 interface TaxonomyLandingLayout {
@@ -57,17 +58,20 @@ async function buildLandingLayout(
     loaded.content.activeTheme?.bundle.assets,
   );
   const extraContext = {navigation_pages: navigation};
-  const landingFeed = {
-    ...loaded.publicFeed,
-    title: options.title,
-    description: options.description || undefined,
-    items: options.items,
-    _microfeed: {
-      ...loaded.publicFeed._microfeed,
-      next_url: undefined,
-      prev_url: undefined,
+  const landingFeed = await enrichThemeFeedWithImageAltText(
+    loaded.database.FEED_DB,
+    {
+      ...loaded.publicFeed,
+      title: options.title,
+      description: options.description || undefined,
+      items: options.items,
+      _microfeed: {
+        ...loaded.publicFeed._microfeed,
+        next_url: undefined,
+        prev_url: undefined,
+      },
     },
-  };
+  );
   const theme = new Theme(
     landingFeed,
     loaded.content.settings,

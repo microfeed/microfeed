@@ -17,6 +17,7 @@ import {
   AI_SPELLING_VARIANT_LABELS,
   AI_TASKS,
   AI_TASK_LABELS,
+  aiTaskRequiresVisionModel,
   normalizePersonalWords,
   type AiSettingsView,
   type AiSpellingVariant,
@@ -167,7 +168,8 @@ export default function AiSettingsApp() {
           <FieldLegend variant="label">Models per task (optional)</FieldLegend>
           <FieldDescription className="text-xs">
             Pin a task to a faster or stronger model. Leave a task blank to use
-            the model above.
+            the model above. Image descriptions need a model that can see an
+            image, so that task must name its own.
           </FieldDescription>
           <div className="grid gap-4 md:grid-cols-2">
             {AI_TASKS.map((task) => (
@@ -179,7 +181,9 @@ export default function AiSettingsApp() {
                   id={`ai-task-model-${task}`}
                   autoComplete="off"
                   disabled={disabled}
-                  placeholder={model || AI_DEFAULT_MODEL}
+                  placeholder={aiTaskRequiresVisionModel(task)
+                    ? "A vision-capable model"
+                    : model || AI_DEFAULT_MODEL}
                   spellCheck={false}
                   value={taskModels[task] ?? ""}
                   onChange={(event) => setTaskModels({
@@ -187,6 +191,12 @@ export default function AiSettingsApp() {
                     [task]: event.target.value,
                   })}
                 />
+                {aiTaskRequiresVisionModel(task) && (
+                  <FieldDescription className="text-xs">
+                    Required. Image descriptions stay unavailable until this is
+                    set.
+                  </FieldDescription>
+                )}
               </Field>
             ))}
           </div>

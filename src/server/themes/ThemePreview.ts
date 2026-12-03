@@ -1,4 +1,5 @@
 import {loadFeed, loadPublishedFeed} from "@/server/feed/feed";
+import {enrichThemeFeedWithImageAltText} from "./ThemeImageAltText";
 import FeedPublicRssBuilder from "@/server/feed/FeedPublicRssBuilder";
 import Theme from "@/server/themes/Theme";
 import {themeAssetBaseUrl} from "@/server/themes/ThemeAssets";
@@ -106,7 +107,12 @@ export async function themePreviewResponse(
     : await loadFeed(runtimeEnv, request, {includeItems: false});
   const publicFeed = (dataSource === "fixture"
     ? previewTheme.previewFixture
-    : "publicFeed" in loaded ? loaded.publicFeed : null) as PublicFeed;
+    : "publicFeed" in loaded
+      ? await enrichThemeFeedWithImageAltText(
+        loaded.database.FEED_DB,
+        loaded.publicFeed as PublicFeed,
+      )
+      : null) as PublicFeed;
   const previewPublishedAt = publicFeed.items
     .map((item) => item.date_published)
     .find((value): value is string => typeof value === "string") ??

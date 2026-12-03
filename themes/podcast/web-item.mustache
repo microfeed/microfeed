@@ -2,7 +2,7 @@
   <a class="pod-back" href="/">← All episodes</a>
   <article class="pod-item">
     <div class="pod-item-art">
-      {{#items.0.image}}<img src="{{items.0.image}}" alt="{{items.0.title}}" loading="eager" fetchpriority="high" />{{/items.0.image}}
+      {{#items.0.image}}<img src="{{items.0.image}}" alt="{{#items.0.image_alt_specified}}{{items.0.image_alt}}{{/items.0.image_alt_specified}}{{^items.0.image_alt_specified}}{{items.0.title}}{{/items.0.image_alt_specified}}" loading="eager" fetchpriority="high" />{{/items.0.image}}
       {{^items.0.image}}{{#icon}}<img src="{{icon}}" alt="{{title}} cover art" loading="eager" />{{/icon}}{{/items.0.image}}
     </div>
     <div class="pod-item-intro">

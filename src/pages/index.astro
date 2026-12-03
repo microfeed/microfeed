@@ -8,6 +8,7 @@ import PublicLayout from "../layouts/PublicLayout.astro";
 import {loadPublishedFeed, shouldHidePublicWeb} from "@/server/feed/feed";
 import {themeAssetBaseUrl} from "@/server/themes/ThemeAssets";
 import {navigationPages} from "@/server/pages/service";
+import {enrichThemeFeedWithImageAltText} from "@/server/themes/ThemeImageAltText";
 
 const loaded = await loadPublishedFeed(env, Astro.request, {
   includeActiveTheme: true,
@@ -32,8 +33,14 @@ const assetBaseUrl = themeAssetBaseUrl(
 );
 const navigation = await navigationPages(loaded.database.FEED_DB, Astro.request);
 const extraContext = {navigation_pages: navigation};
-const theme = new Theme(
+// Alt text is a rendering concern only: the served feed JSON keeps exactly the
+// fields it had before, while the theme receives the description to render.
+const themeFeed = await enrichThemeFeedWithImageAltText(
+  loaded.database.FEED_DB,
   loaded.publicFeed,
+);
+const theme = new Theme(
+  themeFeed,
   loaded.content.settings,
   null,
   loaded.content.activeTheme,
@@ -41,7 +48,7 @@ const theme = new Theme(
   extraContext,
 );
 const sharedTheme = new Theme(
-  loaded.publicFeed,
+  themeFeed,
   loaded.content.settings,
   CODE_TYPES.SHARED,
   loaded.content.activeTheme,

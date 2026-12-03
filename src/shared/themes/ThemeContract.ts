@@ -243,6 +243,12 @@ export const themeItemSchema = z.object({
   external_url: z.string().optional(),
   id: z.string(),
   image: z.string().optional(),
+  image_alt: z.string().optional().meta({
+    description: "The description to render for `image`, already resolved from the item override and the media asset. Empty when the image is decorative.",
+  }),
+  image_alt_specified: z.boolean().optional().meta({
+    description: "True when the author specified how `image` should be described, including an empty description for a decorative image. When absent, fall back to the item title.",
+  }),
   language: z.string().optional(),
   title: z.string(),
   url: z.string().optional(),

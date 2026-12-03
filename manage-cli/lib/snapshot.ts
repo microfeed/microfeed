@@ -49,6 +49,9 @@ export const SNAPSHOT_TABLES = {
     // The override audit is part of the authored record, not deployment
     // state, so it crosses a snapshot boundary with the item.
     "item_publish_overrides",
+    // An item's own image description is authored content and belongs with the
+    // item; the library description it falls back to travels with media_library.
+    "item_image_alt_text",
   ],
   ephemeral: [
     "item_create_idempotency",

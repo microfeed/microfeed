@@ -1,14 +1,19 @@
 import {useState} from "react";
-import {ImageIcon, Trash2Icon} from "lucide-react";
+import {ImageIcon, PencilIcon, Trash2Icon} from "lucide-react";
 
 import {Button} from "@/components/ui/button";
 import AdminConfirmDialog from "@/components/admin/shared/AdminConfirmDialog";
+import AdminDialog from "@/components/admin/shared/AdminDialog";
+import ImageDescriptionEditor from "@/components/admin/shared/ImageDescriptionEditor";
 import {showToast} from "@/client/ToastUtils";
 import {ADMIN_URLS, humanFileSize, urlJoinWithRelative} from "@/shared/StringUtils";
+import type {AiTaskState} from "@/shared/AiSettings";
 import type {MediaLibraryRecord} from "@/shared/MediaLibrary";
 
 interface Props {
+  altTextAvailability?: AiTaskState;
   entries: MediaLibraryRecord[];
+  language?: string;
   publicBucketUrl?: string;
 }
 
@@ -24,10 +29,25 @@ function absoluteUrl(url: string, publicBucketUrl: string): string {
   return urlJoinWithRelative(publicBucketUrl, url) ?? url;
 }
 
-export default function MediaLibraryApp({entries: initialEntries, publicBucketUrl = "/media/"}: Props) {
+function isImage(entry: MediaLibraryRecord): boolean {
+  return entry.content_type?.toLowerCase().startsWith("image/") ?? false;
+}
+
+function descriptionLabel(entry: MediaLibraryRecord): string {
+  if (entry.decorative) return "Decorative — nothing is read aloud";
+  return entry.alt_text?.trim() || "No description yet";
+}
+
+export default function MediaLibraryApp({
+  altTextAvailability,
+  entries: initialEntries,
+  language = "",
+  publicBucketUrl = "/media/",
+}: Props) {
   const [entries, setEntries] = useState(initialEntries);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<MediaLibraryRecord | null>(null);
+  const [editing, setEditing] = useState<MediaLibraryRecord | null>(null);
 
   const remove = async (entry: MediaLibraryRecord) => {
     setBusy(true);
@@ -48,13 +68,23 @@ export default function MediaLibraryApp({entries: initialEntries, publicBucketUr
     }
   };
 
+  const applySaved = (saved: MediaLibraryRecord) => {
+    // The editor keeps its own current value; the grid only needs the record.
+    // `editing` is left alone so a save that finishes after the dialog closes
+    // cannot reopen it.
+    setEntries((current) => current.map((entry) =>
+      entry.id === saved.id ? saved : entry
+    ));
+  };
+
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           Every image you upload lands here. Pick one from the library when
           adding a post cover or inline image so you never re-upload the same
-          file.
+          file. A description saved here is read aloud wherever the image is
+          reused.
         </p>
       </div>
       {entries.length === 0 ? (
@@ -70,9 +100,9 @@ export default function MediaLibraryApp({entries: initialEntries, publicBucketUr
               key={entry.id}
             >
               <div className="relative aspect-square w-full overflow-hidden bg-muted">
-                {entry.content_type?.startsWith("image/") ? (
+                {isImage(entry) ? (
                   <img
-                    alt={entry.filename}
+                    alt={entry.decorative ? "" : entry.alt_text || entry.filename}
                     className="h-full w-full object-cover"
                     loading="lazy"
                     src={absoluteUrl(entry.url, publicBucketUrl)}
@@ -93,6 +123,28 @@ export default function MediaLibraryApp({entries: initialEntries, publicBucketUr
                     ? ` · ${humanFileSize(entry.size_bytes)}`
                     : ""}
                 </p>
+                {isImage(entry) && (
+                  <p
+                    className={entry.alt_text || entry.decorative
+                      ? "mt-2 text-xs"
+                      : "mt-2 text-xs italic text-muted-foreground"}
+                    title={entry.alt_text ?? undefined}
+                  >
+                    {descriptionLabel(entry)}
+                  </p>
+                )}
+                {isImage(entry) && (
+                  <Button
+                    className="mt-2 w-full"
+                    disabled={busy}
+                    onClick={() => setEditing(entry)}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    <PencilIcon aria-hidden="true" /> Describe
+                  </Button>
+                )}
                 <Button
                   className="mt-2 w-full text-destructive hover:bg-destructive/10 hover:text-destructive"
                   disabled={busy}
@@ -120,6 +172,26 @@ export default function MediaLibraryApp({entries: initialEntries, publicBucketUr
         open={deleting !== null}
         title={`Delete “${deleting?.filename ?? ""}” from the media library?`}
       />
+      <AdminDialog
+        onOpenChange={(open) => {
+          if (!open) setEditing(null);
+        }}
+        open={editing !== null}
+        title={`Describe “${editing?.filename ?? ""}”`}
+      >
+        <div className="p-4">
+          {editing && (
+            <ImageDescriptionEditor
+              availability={altTextAvailability}
+              entry={editing}
+              key={editing.id}
+              language={language}
+              onSaved={applySaved}
+              scope="library"
+            />
+          )}
+        </div>
+      </AdminDialog>
     </div>
   );
 }

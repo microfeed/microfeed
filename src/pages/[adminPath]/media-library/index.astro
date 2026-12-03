@@ -7,12 +7,14 @@ import AdminShell from "@/layouts/AdminShell.astro";
 import {NAV_ITEMS} from "@/shared/Constants";
 import {resolvePublicBucketUrl} from "@/shared/StringUtils";
 import {listMediaLibrary} from "@/server/media/library";
+import {getAiTaskState} from "@/server/ai/settings";
 
 const {feedContent, onboardingResult} = Astro.locals;
 if (!feedContent || !onboardingResult) {
   throw new Error("Admin feed context was not initialized.");
 }
 const entries = await listMediaLibrary(env.FEED_DB);
+const altTextAvailability = await getAiTaskState(env, "altText");
 const publicBucketUrl = resolvePublicBucketUrl(
   feedContent.settings?.webGlobalSettings?.publicBucketUrl,
   new URL(Astro.request.url).hostname,
@@ -20,7 +22,13 @@ const publicBucketUrl = resolvePublicBucketUrl(
 ---
 
 <AdminShell activeNavItem={NAV_ITEMS.MEDIA_LIBRARY} documentTitle="Media library | microfeed.org" {feedContent} {onboardingResult} pageTitle="Media library">
-  <MediaLibraryApp client:load entries={entries} publicBucketUrl={publicBucketUrl}>
+  <MediaLibraryApp
+    client:load
+    altTextAvailability={altTextAvailability}
+    entries={entries}
+    language={String(feedContent.channel?.language ?? "")}
+    publicBucketUrl={publicBucketUrl}
+  >
     <AdminPageFallback slot="fallback" kind="list" />
   </MediaLibraryApp>
 </AdminShell>

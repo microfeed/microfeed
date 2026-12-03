@@ -7,6 +7,11 @@ export type AiChatRole = "assistant" | "system" | "user";
 
 export interface AiChatMessage {
   content: string;
+  /**
+   * Base64 image bytes for a vision request. The service reads them from the
+   * message itself, so the image never needs a public URL or a second request.
+   */
+  images?: string[];
   role: AiChatRole;
 }
 
