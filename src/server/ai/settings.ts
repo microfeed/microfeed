@@ -4,12 +4,16 @@ import {
   AI_DEFAULT_MODEL,
   AI_MAX_API_KEY_LENGTH,
   AI_MAX_EXTRA_INSTRUCTIONS,
-  AI_MAX_MODEL_LENGTH,
+  AI_TASKS,
   type AiSettingsInput,
   type AiSettingsView,
   type AiSpellingVariant,
+  type AiTaskModels,
   isSpellingVariant,
+  isValidModelName,
+  normalizeModelName,
   normalizePersonalWords,
+  normalizeTaskModels,
 } from "@/shared/AiSettings";
 import type {AiTransport} from "./client";
 import {AiRequestError, AiUnavailableError} from "./errors";
@@ -21,6 +25,7 @@ interface AiRow extends Record<string, unknown> {
   extra_instructions: string | null;
   model: string;
   spelling_variant: string;
+  task_models: string | null;
 }
 
 export interface ProofreadingSettings {
@@ -61,6 +66,44 @@ export function normalizeBaseUrl(value: string): string {
 
 function rowFromDb(database: D1Database): Promise<AiRow | null> {
   return database.prepare("SELECT * FROM ai_settings WHERE id = 1").first<AiRow>();
+}
+
+/** Turn a shared validation failure into the client error the settings UI shows. */
+function validated<T>(action: () => T): T {
+  try {
+    return action();
+  } catch (error) {
+    if (error instanceof AiRequestError) throw error;
+    throw new AiRequestError(
+      error instanceof Error ? error.message : "Invalid AI setting.",
+    );
+  }
+}
+
+/**
+ * Overrides are written through `normalizeTaskModels`. A stored value that
+ * could not have passed that validation — a manual edit, or a restored snapshot
+ * — is ignored rather than sent to the service, so the configured model still
+ * works. Malformed JSON is ignored for the same reason.
+ */
+function taskModelsFromRow(raw: unknown): AiTaskModels {
+  if (typeof raw !== "string" || !raw) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return {};
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+  const stored = parsed as Record<string, unknown>;
+  const models: AiTaskModels = {};
+  for (const task of AI_TASKS) {
+    const model = stored[task];
+    if (typeof model === "string" && isValidModelName(model)) {
+      models[task] = model.trim();
+    }
+  }
+  return models;
 }
 
 export async function listPersonalWords(
@@ -110,6 +153,7 @@ export async function getAiSettingsView(
     spellingVariant: isSpellingVariant(row?.spelling_variant)
       ? row.spelling_variant
       : "us",
+    taskModels: taskModelsFromRow(row?.task_models),
   };
 }
 
@@ -121,10 +165,15 @@ export async function saveAiSettings(
   const baseUrl = normalizeBaseUrl(
     input.baseUrl ?? row?.base_url ?? AI_DEFAULT_BASE_URL,
   );
-  const model = (input.model ?? row?.model ?? AI_DEFAULT_MODEL).trim();
-  if (!model || model.length > AI_MAX_MODEL_LENGTH || /\s/u.test(model)) {
-    throw new AiRequestError("Enter a model name such as gpt-oss:120b.");
-  }
+  const model = validated(() =>
+    normalizeModelName(input.model ?? row?.model ?? AI_DEFAULT_MODEL)
+  );
+  const requestedTaskModels = input.taskModels;
+  // Absent means this caller does not manage overrides, so the column is left
+  // alone below; an older tab cannot erase a newer save by omitting the field.
+  const taskModels = requestedTaskModels === undefined
+    ? undefined
+    : validated(() => normalizeTaskModels(requestedTaskModels));
   const extraInstructions = (input.extraInstructions ??
     row?.extra_instructions ?? "").trim();
   if (Array.from(extraInstructions).length > AI_MAX_EXTRA_INSTRUCTIONS) {
@@ -170,9 +219,16 @@ export async function saveAiSettings(
     );
   }
 
+  const taskModelsJson = taskModels && Object.keys(taskModels).length
+    ? JSON.stringify(taskModels)
+    : null;
+  const taskModelsUpdate = taskModels === undefined
+    ? ""
+    : "task_models = excluded.task_models,";
+
   await runtimeEnv.FEED_DB.prepare(`
-    INSERT INTO ai_settings (id, base_url, model, api_key_ciphertext, api_key_hint, extra_instructions, spelling_variant, updated_at)
-    VALUES (1, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+    INSERT INTO ai_settings (id, base_url, model, api_key_ciphertext, api_key_hint, extra_instructions, spelling_variant, task_models, updated_at)
+    VALUES (1, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
     ON CONFLICT (id) DO UPDATE SET
       base_url = excluded.base_url,
       model = excluded.model,
@@ -180,6 +236,7 @@ export async function saveAiSettings(
       api_key_hint = excluded.api_key_hint,
       extra_instructions = excluded.extra_instructions,
       spelling_variant = excluded.spelling_variant,
+      ${taskModelsUpdate}
       updated_at = CURRENT_TIMESTAMP
   `).bind(
     baseUrl,
@@ -188,6 +245,7 @@ export async function saveAiSettings(
     hint,
     extraInstructions || null,
     spellingVariant,
+    taskModelsJson,
   ).run();
   if (personalWords) {
     await replacePersonalWords(runtimeEnv.FEED_DB, personalWords);
@@ -217,6 +275,7 @@ export async function replacePersonalWords(
 export interface AiConnection extends AiTransport {
   extraInstructions: string;
   model: string;
+  taskModels: AiTaskModels;
 }
 
 /** Server-only: returns the decrypted key. Never pass the result to a response. */
@@ -246,5 +305,6 @@ export async function loadAiConnection(
     baseUrl: row.base_url,
     extraInstructions: row.extra_instructions ?? "",
     model: row.model,
+    taskModels: taskModelsFromRow(row.task_models),
   };
 }

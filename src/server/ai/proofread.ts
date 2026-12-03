@@ -1,3 +1,4 @@
+import {resolveTaskModel} from "@/shared/AiSettings";
 import {
   PROOFREADING_MAX_SOURCE_CHARACTERS,
   extractProofreadingText,
@@ -83,7 +84,7 @@ export async function generateProofreadingProposals(
   ];
   const raw = await chatJson(connection, {
     messages,
-    model: connection.model,
+    model: resolveTaskModel(connection, "proofreading"),
     temperature: 0.1,
   }, options.fetcher);
   const validated = validateProofreadingProposals(raw, bounded.source, {

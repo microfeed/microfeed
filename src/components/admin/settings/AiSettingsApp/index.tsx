@@ -4,7 +4,7 @@ import axios from "axios";
 import {showToast} from "@/client/ToastUtils";
 import AdminRadioGroup from "@/components/admin/shared/AdminRadioGroup";
 import {Button} from "@/components/ui/button";
-import {Field, FieldDescription, FieldLabel} from "@/components/ui/field";
+import {Field, FieldDescription, FieldLabel, FieldLegend, FieldSet} from "@/components/ui/field";
 import {Input} from "@/components/ui/input";
 import {Textarea} from "@/components/ui/textarea";
 import {
@@ -13,9 +13,12 @@ import {
   AI_MAX_EXTRA_INSTRUCTIONS,
   AI_SPELLING_VARIANTS,
   AI_SPELLING_VARIANT_LABELS,
+  AI_TASKS,
+  AI_TASK_LABELS,
   normalizePersonalWords,
   type AiSettingsView,
   type AiSpellingVariant,
+  type AiTaskModels,
 } from "@/shared/AiSettings";
 import {ADMIN_URLS} from "@/shared/StringUtils";
 import SettingsBase from "../SettingsBase";
@@ -36,6 +39,7 @@ export default function AiSettingsApp() {
   const [personalWordDraft, setPersonalWordDraft] = useState("");
   const [spellingVariant, setSpellingVariant] =
     useState<AiSpellingVariant>("us");
+  const [taskModels, setTaskModels] = useState<AiTaskModels>({});
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState("");
 
@@ -48,6 +52,7 @@ export default function AiSettingsApp() {
     setPersonalWords(view.personalWords);
     setPersonalWordDraft("");
     setSpellingVariant(view.spellingVariant);
+    setTaskModels(view.taskModels ?? {});
   };
 
   const addPersonalWord = () => {
@@ -121,6 +126,34 @@ export default function AiSettingsApp() {
             onChange={(event) => setModel(event.target.value)} />
           <FieldDescription className="text-xs">Use the exact name from ollama.com/api/tags.</FieldDescription>
         </Field>
+        <FieldSet className="md:col-span-2">
+          <FieldLegend variant="label">Models per task (optional)</FieldLegend>
+          <FieldDescription className="text-xs">
+            Pin a task to a faster or stronger model. Leave a task blank to use
+            the model above.
+          </FieldDescription>
+          <div className="grid gap-4 md:grid-cols-2">
+            {AI_TASKS.map((task) => (
+              <Field key={task}>
+                <FieldLabel htmlFor={`ai-task-model-${task}`}>
+                  {AI_TASK_LABELS[task]}
+                </FieldLabel>
+                <Input
+                  id={`ai-task-model-${task}`}
+                  autoComplete="off"
+                  disabled={disabled}
+                  placeholder={model || AI_DEFAULT_MODEL}
+                  spellCheck={false}
+                  value={taskModels[task] ?? ""}
+                  onChange={(event) => setTaskModels({
+                    ...taskModels,
+                    [task]: event.target.value,
+                  })}
+                />
+              </Field>
+            ))}
+          </div>
+        </FieldSet>
         <Field className="md:col-span-2">
           <FieldLabel htmlFor="ai-instructions">Extra instructions (optional)</FieldLabel>
           <Textarea id="ai-instructions" rows={3} value={instructions} disabled={disabled}
@@ -205,11 +238,20 @@ export default function AiSettingsApp() {
         </Field>
       </div>
       <div className="mt-6 flex flex-wrap gap-2">
-        <Button type="button" disabled={disabled} onClick={() => save({
-          baseUrl, model, extraInstructions: instructions, personalWords,
-          spellingVariant,
-          ...(apiKey ? {apiKey} : {}),
-        })}>{saving ? "Updating..." : "Update"}</Button>
+        <Button type="button" disabled={disabled} onClick={() => {
+          const changes: Record<string, unknown> = {
+            baseUrl, extraInstructions: instructions, model, personalWords,
+            spellingVariant,
+          };
+          // Omitted unless edited, so a tab that loaded before an override was
+          // saved cannot wipe it by updating an unrelated setting.
+          if (AI_TASKS.some((task) =>
+            (taskModels[task] ?? "") !== (saved?.taskModels?.[task] ?? ""))) {
+            changes.taskModels = taskModels;
+          }
+          if (apiKey) changes.apiKey = apiKey;
+          save(changes);
+        }}>{saving ? "Updating..." : "Update"}</Button>
         {saved?.apiKeyConfigured && <Button type="button" variant="outline" disabled={disabled}
           onClick={() => save({apiKey: ""}, "API key removed.")}>Remove key</Button>}
       </div>

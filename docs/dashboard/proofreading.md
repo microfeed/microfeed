@@ -35,6 +35,14 @@ editor lists the suggestions and the number that remain.
 
 Select **Update** to save the variant and the personal dictionary.
 
+## Choose a model per task
+
+**Settings → AI assistant** has a **Models per task** field for each AI task, so
+a fast mechanical check need not wait on the largest model you configured. Leave
+a task blank to use the model above it. An override is used the next time that
+task sends a request; nothing needs to be redeployed, and the API key is
+unchanged.
+
 ## Review suggestions
 
 1. Open an item and write in the description field. Misspellings appear with a

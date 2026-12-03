@@ -59,7 +59,7 @@ describe("AI settings storage", () => {
 });
 
 describe("SEO description generation", () => {
-  const connection = {apiKey: KEY, baseUrl: "https://ollama.com", extraInstructions: "", model: "m"};
+  const connection = {apiKey: KEY, baseUrl: "https://ollama.com", extraInstructions: "", model: "m", taskModels: {}};
   const good = "A practical look at how small teams plan, publish, and maintain a personal website without extra tools or recurring costs.";
 
   it("sends a bearer-authenticated non-streaming request and returns in-range text", async () => {
@@ -107,7 +107,7 @@ describe("AI request failures", () => {
   it("refuses to follow a redirect with the key", async () => {
     const fetcher = (async () => new Response(null, {headers: {location: "https://evil.example"}, status: 302})) as unknown as typeof fetch;
     await expect(generateSeoDescription(
-      {apiKey: KEY, baseUrl: "https://ollama.com", extraInstructions: "", model: "m"},
+      {apiKey: KEY, baseUrl: "https://ollama.com", extraInstructions: "", model: "m", taskModels: {}},
       {content: "c", title: "t"}, fetcher,
     )).rejects.toThrow(/redirected the request/u);
   });
@@ -115,7 +115,7 @@ describe("AI request failures", () => {
   it("names the host and the underlying reason when the request cannot be sent", async () => {
     const fetcher = (async () => { throw new TypeError("redirect mode is set to error"); }) as unknown as typeof fetch;
     await expect(generateSeoDescription(
-      {apiKey: KEY, baseUrl: "https://ollama.com", extraInstructions: "", model: "m"},
+      {apiKey: KEY, baseUrl: "https://ollama.com", extraInstructions: "", model: "m", taskModels: {}},
       {content: "c", title: "t"}, fetcher,
     )).rejects.toThrow(/ollama\.com.*redirect mode is set to error/u);
   });

@@ -30,6 +30,7 @@ const CONNECTION = {
   baseUrl: "https://ollama.com",
   extraInstructions: "",
   model: "m",
+  taskModels: {},
 };
 
 beforeEach(async () => {

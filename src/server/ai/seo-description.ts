@@ -9,6 +9,7 @@ import {
   cleanGeneratedDescription,
   fitDescription,
   isWithinSeoRange,
+  resolveTaskModel,
 } from "@/shared/AiSettings";
 import {chat, type AiChatMessage} from "./client";
 import {AiRequestError, AiUnavailableError} from "./errors";
@@ -45,7 +46,7 @@ export async function generateSeoDescription(
     const candidate = cleanGeneratedDescription(
       await chat(connection, {
         messages,
-        model: connection.model,
+        model: resolveTaskModel(connection, "seoDescription"),
         temperature: 0.4,
       }, fetcher),
     );
