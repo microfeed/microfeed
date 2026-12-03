@@ -6,6 +6,7 @@ import {
 import {
   occurrenceContext,
   type ChecklistFinding,
+  type ChecklistFix,
 } from "./ChecklistFindings";
 
 type ChildNode = DefaultTreeAdapterTypes.ChildNode;
@@ -37,12 +38,11 @@ const EXCLUDED_CLASSES = new Set([
   "ql-code-block-container",
 ]);
 
-export interface ChecklistTextFix {
-  /** The occurrence this fix belongs to; absent means every occurrence. */
-  context?: string;
-  original: string;
-  replacement: string;
-}
+/**
+ * The fix value and the apply input are the same shape; this alias keeps the
+ * call sites readable without introducing a second contract.
+ */
+export type ChecklistTextFix = ChecklistFix;
 
 export interface ChecklistFixResult {
   applied: boolean;
