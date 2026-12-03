@@ -16,6 +16,10 @@
     {
       "checksumSha256": "7cd6f7e7f119e76b0d231e63290ecfdc8fd3e5e8166682768f310de6cc10b4f9",
       "version": "1.0.3"
+    },
+    {
+      "checksumSha256": "dc82efab820dd99794d536e4070620a7a4c70bec72d93f05b6901da029a9c8f2",
+      "version": "1.0.4"
     }
   ]
 }

@@ -235,3 +235,28 @@ Both were settled at approval and now bind the design.
    The core signature stays stable, no per-item default is required, and changing
    a convention re-checks the whole archive against a single source of truth.
    Per-item override is out of scope until a post actually needs to break a rule.
+
+## Superseding decision: per-item alt text override
+
+Status: supersedes resolved question 1 in part. Recorded while implementing
+issue #51, as this document requires for a later shape change.
+
+The resolved question said alt text is stored on the media record and needs no
+compatibility work. Issue #51 adds one requirement it did not anticipate: an
+individual item can override the asset description for that item alone. Storing
+only the asset value cannot satisfy that without copying text into posts.
+
+The change of shape is deliberately small:
+
+- the asset description still lives on the media record and is still rendered by
+  the theme;
+- one item's override lives in its own additive table, keyed by item and media
+  object key, so no item field is introduced;
+- the public feed and API contract are unchanged, because resolution happens on
+  a render-only copy of the feed;
+- the precedence rule stays one pure function in the runtime-neutral layer:
+  item override, then the asset's decorative marker, then the asset description,
+  then the existing title fallback.
+
+The alternative — a new item field — was rejected because it would have changed
+the feed contract and the webhook payload for a value that only rendering reads.

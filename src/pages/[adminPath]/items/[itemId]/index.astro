@@ -13,7 +13,10 @@ import {
   listPublishOverrides,
   loadChecklistContext,
 } from "@/server/items/checklist";
-import {getProofreadingSettings} from "@/server/ai/settings";
+import {
+  getAiTaskState,
+  getProofreadingSettings,
+} from "@/server/ai/settings";
 import {listRejectionFingerprints} from "@/server/proofreading/rejections";
 
 const itemId = Astro.params.itemId ?? "";
@@ -31,6 +34,7 @@ const checklistContext = await loadChecklistContext(env.FEED_DB, {
 });
 const publishOverrides = await listPublishOverrides(env.FEED_DB, itemId);
 const proofreadingSettings = await getProofreadingSettings(env.FEED_DB);
+const altTextAvailability = await getAiTaskState(env, "altText");
 const proofreadingRejections = await listRejectionFingerprints(
   env.FEED_DB,
   itemId,
@@ -65,6 +69,7 @@ if (missing) {
     ) : (
       <EditItemApp
         client:only="react"
+        altTextAvailability={altTextAvailability}
         categories={categories}
         checklistContext={checklistContext}
         publishOverrides={publishOverrides}

@@ -14,9 +14,11 @@ import {randomShortUUID} from "@/shared/StringUtils";
 export class MediaLibraryRequestError extends Error {}
 
 interface MediaLibraryRow extends Record<string, unknown> {
+  alt_text: string | null;
   content_type: string | null;
   created_at: string;
   filename: string;
+  decorative: number | null;
   format: string | null;
   height: number | null;
   id: string;
@@ -28,8 +30,12 @@ interface MediaLibraryRow extends Record<string, unknown> {
 
 function recordFromRow(row: MediaLibraryRow): MediaLibraryRecord {
   return {
+    alt_text: row.alt_text === null || row.alt_text === undefined
+      ? null
+      : String(row.alt_text),
     content_type: row.content_type === null ? null : String(row.content_type),
     created_at: String(row.created_at),
+    decorative: Number(row.decorative ?? 0) === 1,
     filename: String(row.filename),
     format: row.format === null ? null : String(row.format),
     height: row.height === null ? null : Number(row.height),
@@ -136,8 +142,10 @@ export async function recordUploadedMedia(
     now,
   ).run();
   return {
+    alt_text: null,
     content_type: validated.content_type,
     created_at: now,
+    decorative: false,
     filename: validated.filename,
     format: validated.format,
     height: validated.height,

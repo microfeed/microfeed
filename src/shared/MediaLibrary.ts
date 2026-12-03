@@ -3,8 +3,12 @@ export const MEDIA_LIBRARY_URL_MAX_LENGTH = 2048;
 export const MEDIA_LIBRARY_OBJECT_KEY_MAX_LENGTH = 1024;
 
 export interface MediaLibraryRecord {
+  /** The confirmed description, or null while the image is undescribed. */
+  alt_text: string | null;
   content_type: string | null;
   created_at: string;
+  /** True when the image should render no alternative text at all. */
+  decorative: boolean;
   filename: string;
   format: string | null;
   height: number | null;

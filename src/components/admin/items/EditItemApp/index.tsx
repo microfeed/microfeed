@@ -22,6 +22,7 @@ import {datetimeLocalStringToMs, datetimeLocalToMs} from "@/shared/TimeUtils";
 import AdminRadioGroup from "@/components/admin/shared/AdminRadioGroup";
 import {showToast} from "@/client/ToastUtils";
 import MediaManager from "./components/MediaManager";
+import ImageDescriptionEditor from "@/components/admin/shared/ImageDescriptionEditor";
 import ChecklistPanel from "./components/ChecklistPanel";
 import ProofreadingPanel, {
   type ProofreadingSuggestion,
@@ -33,6 +34,7 @@ import {
   ITEM_STATUSES_DICT,
   ENCLOSURE_CATEGORIES,
 } from "@/shared/Constants";
+import type {AiTaskState} from "@/shared/AiSettings";
 import {AdminSideQuickLinks, SideQuickLink} from "@/components/admin/shared/AdminSideQuickLinks";
 import AdminRichEditor from "@/components/admin/shared/AdminRichEditor";
 import AdminHelpLabel from "@/components/admin/shared/AdminHelpLabel";
@@ -159,6 +161,7 @@ function initItem(itemId: string) {
 }
 
 interface Props {
+  altTextAvailability?: AiTaskState;
   categories: CategoryRecord[];
   checklistContext: ChecklistContext;
   feedContent: FeedContent;
@@ -942,6 +945,15 @@ export default class EditItemApp extends React.Component<Props, any> {
                   <div className="text-muted-color text-xs" dangerouslySetInnerHTML={{__html: (ITEM_STATUSES_DICT[status] as any).description}} />
                 </div>
               </div>
+            </div>
+            <div className="mt-4">
+              <ImageDescriptionEditor
+                availability={this.props.altTextAvailability}
+                language={String(item.language || feed.channel?.language || "")}
+                mediaUrl={typeof item.image === "string" ? item.image : undefined}
+                itemId={itemId}
+                scope="item"
+              />
             </div>
             <div className="mt-8 pt-8 border-t">
               <div data-checklist-field="description">

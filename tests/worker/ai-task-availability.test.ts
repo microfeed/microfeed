@@ -9,6 +9,7 @@ import {AiRequestError, AiUnavailableError} from "@/server/ai/errors";
 import {generateProofreadingProposals} from "@/server/ai/proofread";
 import {
   getAiSettingsView,
+  getAiTaskState,
   loadAiConnection,
   saveAiSettings,
 } from "@/server/ai/settings";
@@ -63,13 +64,64 @@ async function expectNoModelRequest(): Promise<Response> {
 }
 
 describe("per-task availability", () => {
-  it("reports every task ready once a key and model are saved", async () => {
+  it("reports the text tasks ready once a key and model are saved", async () => {
     await saveAiSettings(env, {apiKey: KEY, model: "m"});
     const view = await getAiSettingsView(env);
-    expect(view.taskAvailability).toEqual([
-      {enabled: true, status: "ready", task: "proofreading"},
-      {enabled: true, status: "ready", task: "seoDescription"},
-    ]);
+    expect(taskState(view, "proofreading")).toEqual({
+      enabled: true,
+      status: "ready",
+      task: "proofreading",
+    });
+    expect(taskState(view, "seoDescription")).toEqual({
+      enabled: true,
+      status: "ready",
+      task: "seoDescription",
+    });
+  });
+
+  it("reports alt text unavailable until a vision model is chosen", async () => {
+    await saveAiSettings(env, {apiKey: KEY, model: "m"});
+    const view = await getAiSettingsView(env);
+    expect(taskState(view, "altText")).toMatchObject({
+      enabled: true,
+      reason: expect.stringMatching(/vision/u),
+      status: "unavailable",
+    });
+    await expect(loadAiConnection(env, "altText"))
+      .rejects.toThrow(/vision/u);
+  });
+
+  it("reports one task's state to the surface that shows its action", async () => {
+    await saveAiSettings(env, {apiKey: KEY, model: "m"});
+    expect(await getAiTaskState(env, "altText")).toMatchObject({
+      reason: expect.stringMatching(/vision/u),
+      status: "unavailable",
+    });
+
+    await saveAiSettings(env, {taskModels: {altText: "vision:7b"}});
+    expect(await getAiTaskState(env, "altText")).toEqual({
+      enabled: true,
+      status: "ready",
+      task: "altText",
+    });
+  });
+
+  it("reports alt text ready when its own vision model is pinned", async () => {
+    await saveAiSettings(env, {
+      apiKey: KEY,
+      model: "m",
+      taskModels: {altText: "vision:7b"},
+    });
+    const view = await getAiSettingsView(env);
+    expect(taskState(view, "altText")).toEqual({
+      enabled: true,
+      status: "ready",
+      task: "altText",
+    });
+    await expect(loadAiConnection(env, "altText")).resolves.toMatchObject({
+      model: "m",
+      taskModels: {altText: "vision:7b"},
+    });
   });
 
   it("turns one task off without affecting the other", async () => {
@@ -181,12 +233,13 @@ describe("per-task availability", () => {
       request: patch({disabledTasks: ["proofreading"]}),
     } as never);
     expect(saved.status).toBe(200);
-    expect(await saved.json()).toMatchObject({
-      taskAvailability: [
-        {enabled: false, task: "proofreading"},
-        {enabled: true, task: "seoDescription"},
-      ],
-    });
+    const savedBody = await saved.json() as {
+      taskAvailability: Array<{enabled: boolean; task: string}>;
+    };
+    expect(savedBody.taskAvailability.find((task) => task.task === "proofreading"))
+      .toMatchObject({enabled: false});
+    expect(savedBody.taskAvailability.find((task) => task.task === "seoDescription"))
+      .toMatchObject({enabled: true});
 
     for (const body of [
       {disabledTasks: ["madeUpTask"]},

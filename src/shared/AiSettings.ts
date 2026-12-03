@@ -16,7 +16,7 @@ export const AI_SPELLING_VARIANT_LABELS: Record<AiSpellingVariant, string> = {
 };
 
 /** Every AI task that can be pinned to its own model. */
-export const AI_TASKS = ["proofreading", "seoDescription"] as const;
+export const AI_TASKS = ["proofreading", "seoDescription", "altText"] as const;
 export type AiTask = typeof AI_TASKS[number];
 
 /**
@@ -57,9 +57,20 @@ export function aiBudgetExhaustedMessage(limit = AI_DAILY_REQUEST_LIMIT): string
 
 /** Task order and wording shared by the settings page and validation. */
 export const AI_TASK_LABELS: Record<AiTask, string> = {
+  altText: "Image descriptions",
   proofreading: "Grammar and usage suggestions",
   seoDescription: "SEO description",
 };
+
+/**
+ * Alt text is the one task that needs a model able to see an image. There is no
+ * reliable way to ask a provider which models can see, so the author names one:
+ * the task's own model override is the vision model. That makes "no vision
+ * capability" an explicit, reportable state rather than a failed request.
+ */
+export function aiTaskRequiresVisionModel(task: AiTask): boolean {
+  return task === "altText";
+}
 
 /** Tasks with an override; an absent task uses the configured model. */
 export type AiTaskModels = Partial<Record<AiTask, string>>;
@@ -133,7 +144,11 @@ export function describeAiTaskState(input: {
     return unavailable(AI_API_KEY_UNREADABLE_REASON);
   }
   if (!isValidModelName(input.model)) {
-    return unavailable("The saved model name is not usable. Enter a model in Settings → AI assistant.");
+    // The missing-model reason is task-specific: a blank model for a task that
+    // must see images is the expected state, not a typo in the shared model.
+    return unavailable(aiTaskRequiresVisionModel(input.task)
+      ? "Choose a vision-capable model for image descriptions in Settings → AI assistant."
+      : "The saved model name is not usable. Enter a model in Settings → AI assistant.");
   }
   return {enabled: true, status: "ready", task: input.task};
 }
@@ -197,6 +212,12 @@ export function resolveTaskModel(
   selection: AiModelSelection,
   task: AiTask,
 ): string {
+  // A vision task has no safe default: falling back to the configured model
+  // would send an image to a model that cannot see it. The empty name is what
+  // `describeAiTaskState` reports as the actionable "choose a vision model".
+  if (aiTaskRequiresVisionModel(task)) {
+    return selection.taskModels[task] ?? "";
+  }
   return selection.taskModels[task] ?? selection.model;
 }
 

@@ -110,10 +110,10 @@
       <div class="mb-4">
         <a href="{{items.0.image}}" target="_blank">
           {{#items.0._microfeed.is_image}}
-          <img class="mf-item-cover" src="{{items.0.image}}" alt="{{items.0.title}}" loading="lazy"/>
+          <img class="mf-item-cover" src="{{items.0.image}}" alt="{{#items.0.image_alt_specified}}{{items.0.image_alt}}{{/items.0.image_alt_specified}}{{^items.0.image_alt_specified}}{{items.0.title}}{{/items.0.image_alt_specified}}" loading="lazy"/>
           {{/items.0._microfeed.is_image}}
           {{^items.0._microfeed.is_image}}
-          <img class="mf-item-cover" src="{{items.0.image}}" alt="{{items.0.title}}" loading="eager" fetchpriority="high"/>
+          <img class="mf-item-cover" src="{{items.0.image}}" alt="{{#items.0.image_alt_specified}}{{items.0.image_alt}}{{/items.0.image_alt_specified}}{{^items.0.image_alt_specified}}{{items.0.title}}{{/items.0.image_alt_specified}}" loading="eager" fetchpriority="high"/>
           {{/items.0._microfeed.is_image}}
         </a>
       </div>

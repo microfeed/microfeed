@@ -4,11 +4,13 @@ description: Connect Ollama Cloud, choose a model per task, set a daily request 
 ---
 
 The AI assistant in the admin proposes text for you to review. It never publishes
-an item and never rewrites your prose on its own. Two features use it today:
+an item and never rewrites your prose on its own. Three features use it today:
 
 - **SEO description** drafts a 120–140 character description for an item.
 - **Grammar and usage** offers suggestions in the proofreading panel, with each
   change waiting for your decision. See [Proofread an item](/dashboard/proofreading/).
+- **Image descriptions** drafts alternative text for a media library image. See
+  [Describe images for screen readers](/dashboard/image-descriptions/).
 
 Spelling is checked in your browser and does not use the assistant. The whole
 archive is never sent to the service: a request carries only the item or

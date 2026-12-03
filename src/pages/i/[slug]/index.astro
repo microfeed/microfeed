@@ -10,6 +10,7 @@ import {loadPublishedFeed, shouldHidePublicWeb} from "@/server/feed/feed";
 import {themeAssetBaseUrl} from "@/server/themes/ThemeAssets";
 import {navigationPages} from "@/server/pages/service";
 import {loadPublicNotFoundPageRoute} from "@/server/pages/public";
+import {enrichThemeFeedWithImageAltText} from "@/server/themes/ThemeImageAltText";
 
 const itemId = await resolveItemRoute(env.FEED_DB, Astro.params.slug ?? "");
 const loaded = await loadPublishedFeed(env, Astro.request, {
@@ -20,7 +21,11 @@ const loaded = await loadPublishedFeed(env, Astro.request, {
     "status__in": [STATUSES.PUBLISHED, STATUSES.UNLISTED],
   },
 });
-const item = loaded.publicFeed.items[0];
+const themeFeed = await enrichThemeFeedWithImageAltText(
+  loaded.database.FEED_DB,
+  loaded.publicFeed,
+);
+const item = themeFeed.items[0];
 const hidePublicWeb = shouldHidePublicWeb(loaded.content);
 if (!hidePublicWeb && !loaded.onboarding.requiredOk) {
   return Astro.redirect(
@@ -46,7 +51,7 @@ const assetBaseUrl = themeAssetBaseUrl(
 const navigation = await navigationPages(loaded.database.FEED_DB, Astro.request);
 const extraContext = {navigation_pages: navigation};
 const theme = new Theme(
-  loaded.publicFeed,
+  themeFeed,
   loaded.content.settings,
   null,
   loaded.content.activeTheme,
@@ -54,7 +59,7 @@ const theme = new Theme(
   extraContext,
 );
 const sharedTheme = new Theme(
-  loaded.publicFeed,
+  themeFeed,
   loaded.content.settings,
   CODE_TYPES.SHARED,
   loaded.content.activeTheme,
