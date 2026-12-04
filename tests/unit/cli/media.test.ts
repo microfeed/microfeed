@@ -168,7 +168,13 @@ describe("CLI item image uploads", () => {
 });
 
 describe("CLI media attachment uploads", () => {
-  it("uploads a local file as attachments[0] rather than the item image", async () => {
+  it.each([
+    ["cover.png", "image", "image/png"],
+    ["clip.WEBM", "video", "video/webm"],
+    ["clip.MOV", "video", "video/quicktime"],
+  ])("uploads %s as the main attachment with its MIME type", async (filename, category, mimeType) => {
+    const attachmentPath = path.join(directory, filename);
+    await writeFile(attachmentPath, new Uint8Array([1, 2, 3, 4]));
     const fetchMock = vi.fn(async (
       input: string | URL | Request,
       init?: RequestInit,
@@ -178,30 +184,32 @@ describe("CLI media attachment uploads", () => {
         expect(new Headers(init?.headers).get("authorization"))
           .toBe("Bearer environment-secret");
         expect(JSON.parse(String(init?.body))).toEqual({
-          category: "image",
-          full_local_file_path: "cover.png",
+          category,
+          full_local_file_path: filename,
           item_id: "item-id",
           size: 4,
-          type: "image/png",
+          type: mimeType,
         });
         return preparedResponse();
       }
       if (url.startsWith("https://feed.example/media-upload/")) {
-        expect(new Headers(init?.headers).get("authorization")).toBeNull();
+        const headers = new Headers(init?.headers);
+        expect(headers.get("authorization")).toBeNull();
+        expect(headers.get("content-type")).toBe(mimeType);
         expect(init?.redirect).toBe("manual");
         return Response.json({etag: "etag"});
       }
       expect(url).toBe("https://feed.example/api/v1/items/item-id/");
       expect(JSON.parse(String(init?.body))).toEqual({
         attachments: [{
-          category: "image",
-          mime_type: "image/png",
+          category,
+          mime_type: mimeType,
           size_in_bytes: 4,
           url: "https://feed.example/media/production/media/image.png",
         }],
       });
       return Response.json({
-        attachments: [{category: "image"}],
+        attachments: [{category}],
         id: "item-id",
       });
     });
@@ -213,7 +221,7 @@ describe("CLI media attachment uploads", () => {
       "update",
       "item-id",
       "--attachment-file",
-      imagePath,
+      attachmentPath,
     ], {json: true});
 
     expect(fetchMock).toHaveBeenCalledTimes(3);

@@ -77,7 +77,7 @@ const itemInputOptions = [
   ),
   option(
     "--attachment-file <path>",
-    "Upload one local main media attachment (JSON Feed attachments[0]; RSS enclosure). Supports .mp3, .m4b, .flac, .mp4, .pdf, .doc, .docx, .xlsx, .ppt, .pptx, .txt, .avif, .gif, .heic, .jpeg, .jpg, .png, .webp, and .cr2. Do not combine with --input.",
+    "Upload one local main media attachment (JSON Feed attachments[0]; RSS enclosure). Supports .mp3, .m4b, .flac, .mp4, .webm, .mov, .pdf, .doc, .docx, .xlsx, .ppt, .pptx, .txt, .avif, .gif, .heic, .jpeg, .jpg, .png, .webp, and .cr2. Do not combine with --input.",
   ),
   option(
     "--image <url>",
@@ -477,7 +477,7 @@ export const CLI_HELP_TOPICS: readonly CliHelpTopic[] = [
     details: [
       "Creates an item with POST /api/v1/items/ on the selected instance.",
       "Choose exactly one input form: common item flags, or --input with a JSON object. Use JSON input for _microfeed.seo, _microfeed.authors, _microfeed.slug, and language. Omitted fields stay unchanged; null clears metadata overrides. Slug conflicts return 409.",
-      "Use --attachment-file for the one main media attachment exported as JSON Feed attachments[0] and the RSS enclosure. Supported files: mp3, m4b, flac, mp4, pdf, doc, docx, xlsx, ppt, pptx, txt, avif, gif, heic, jpeg, jpg, png, webp, and cr2.",
+      "Use --attachment-file for the one main media attachment exported as JSON Feed attachments[0] and the RSS enclosure. Supported files: mp3, m4b, flac, mp4, webm, mov, pdf, doc, docx, xlsx, ppt, pptx, txt, avif, gif, heic, jpeg, jpg, png, webp, and cr2.",
       "A new item must exist before its media attachment can be prepared. The CLI creates the item, uploads the file, then updates the item. If either later step fails, it reports the created item ID so the partial result can be recovered.",
       "Use --image-file only for item cover art or a thumbnail. It does not create a JSON Feed attachment or RSS enclosure.",
       "For either file option, the CLI prepares a same-site upload, sends the bytes without a Bearer credential, never prints the short-lived upload URL, and rejects redirects or another-site upload URLs.",
@@ -585,7 +585,7 @@ export const CLI_HELP_TOPICS: readonly CliHelpTopic[] = [
   },
   {
     details: [
-      "<file> is one readable local file. Supported extensions are .mp3, .m4b, .flac, .mp4, .pdf, .doc, .docx, .xlsx, .ppt, .pptx, .txt, .avif, .gif, .heic, .jpeg, .jpg, .png, .webp, and .cr2. Category and MIME type are inferred from the extension.",
+      "<file> is one readable local file. Supported extensions are .mp3, .m4b, .flac, .mp4, .webm, .mov, .pdf, .doc, .docx, .xlsx, .ppt, .pptx, .txt, .avif, .gif, .heic, .jpeg, .jpg, .png, .webp, and .cr2. Category and MIME type are inferred from the extension.",
       "Images may be uploaded without an item ID, matching the visual editor's inline-image flow. Audio, video, and document uploads require --item-id because the current REST upload contract associates those categories with an existing item.",
       "Use this standalone upload for rich-content media. Use --image-file on item create or update for cover art, and --attachment-file for the item's main JSON Feed attachment and RSS enclosure.",
       "The command creates a stored media object but does not edit an item. Read media_url from the JSON result, insert it into content_html or another field, and save the item. An uploaded object remains stored if it is never referenced; there is no CLI media-delete command.",

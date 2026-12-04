@@ -45,6 +45,7 @@ const MEDIA_TYPES: Readonly<Record<string, MediaType>> = {
   ".jpeg": {category: "image", contentType: "image/jpeg"},
   ".jpg": {category: "image", contentType: "image/jpeg"},
   ".m4b": {category: "audio", contentType: "audio/mp4"},
+  ".mov": {category: "video", contentType: "video/quicktime"},
   ".mp3": {category: "audio", contentType: "audio/mpeg"},
   ".mp4": {category: "video", contentType: "video/mp4"},
   ".pdf": {category: "document", contentType: "application/pdf"},
@@ -55,6 +56,7 @@ const MEDIA_TYPES: Readonly<Record<string, MediaType>> = {
     contentType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   },
   ".txt": {category: "document", contentType: "text/plain"},
+  ".webm": {category: "video", contentType: "video/webm"},
   ".webp": {category: "image", contentType: "image/webp"},
   ".xlsx": {
     category: "document",

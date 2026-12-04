@@ -145,6 +145,13 @@ export const ENCLOSURE_CATEGORIES = {
   IMAGE: 'image',
   EXTERNAL_URL: 'external_url',
 };
+
+export const VIDEO_UPLOAD_CONTENT_TYPES: ReadonlyMap<string, string> = new Map([
+  ["mp4", "video/mp4"],
+  ["webm", "video/webm"],
+  ["mov", "video/quicktime"],
+]);
+
 export const ENCLOSURE_CATEGORIES_DICT = {
   [ENCLOSURE_CATEGORIES.AUDIO]: {
     name: 'audio',
@@ -152,7 +159,7 @@ export const ENCLOSURE_CATEGORIES_DICT = {
   },
   [ENCLOSURE_CATEGORIES.VIDEO]: {
     name: 'video',
-    fileTypes: ['mp4'],
+    fileTypes: [...VIDEO_UPLOAD_CONTENT_TYPES.keys()],
   },
   [ENCLOSURE_CATEGORIES.DOCUMENT]: {
     name: 'document',

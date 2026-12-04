@@ -19,7 +19,7 @@ import FileUploader from "@/components/admin/shared/AdminFileUploader";
 import {CloudUploadIcon} from "lucide-react";
 import {getPublicBaseUrl} from "@/client/ClientUrlUtils";
 import {showToast} from "@/client/ToastUtils";
-import {getMediaFileFromUrl} from "@/shared/MediaFileUtils";
+import {getMediaFileFromUrl, videoUploadContentType} from "@/shared/MediaFileUtils";
 import MediaStorageUnavailableDialog from "@/components/admin/shared/MediaStorageUnavailableDialog";
 
 const UPLOAD_STATUS__START = 1;
@@ -201,13 +201,14 @@ export default class MediaManager extends React.Component<any, any> {
     }
     const {category} = this.state;
     this.setState({uploadStatus: UPLOAD_STATUS__START});
-    const {name, size, type} = file;
+    const {name, size} = file;
     const extension = name.slice((name.lastIndexOf('.') - 1 >>> 0) + 2);
     let newFilename = `${category}-${randomHex(32)}`;
     if (extension && extension.length > 0) {
       newFilename += `.${extension}`;
     }
     const cdnFilename = `media/${newFilename}`;
+    const contentType = videoUploadContentType(cdnFilename) ?? file.type;
 
     const updateState = (cdnUrl: any) => {
       this.setState({
@@ -215,13 +216,13 @@ export default class MediaManager extends React.Component<any, any> {
         uploadStatus: null,
 
         url: cdnUrl,
-        contentType: type,
+        contentType,
         sizeByte: size,
       }, () => {
         this.props.onMediaFileUpdated({
           url: cdnUrl,
           sizeByte: size,
-          contentType: type,
+          contentType,
           category,
         }, {immediate: true});
         if (this.audioRef && category === ENCLOSURE_CATEGORIES.AUDIO) {

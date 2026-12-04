@@ -718,9 +718,10 @@ export const OPENAPI_DOCUMENT = createDocument({
         description:
           "Creates a short-lived same-origin upload URL. PUT the raw file bytes " +
           "to presigned_url without a Bearer credential, then save media_url as " +
-          "an item image, channel icon, or attachments[0].url. An item media " +
-          "attachment is published as the RSS enclosure. Include item_id for an " +
-          "attachment; omit it only for cover-image uploads.",
+          "an item image, channel icon, an inline media URL in content_html, " +
+          "or attachments[0].url. An item media attachment is published as the " +
+          "RSS enclosure. Include item_id for attachments and all non-image " +
+          "uploads, including MP4, WebM, and MOV video.",
         tags: ["Media"],
         requestParams: {header: apiWebhookContextHeadersSchema},
         requestBody: {

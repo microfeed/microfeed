@@ -1,4 +1,5 @@
 import axios, {type AxiosRequestConfig} from 'axios';
+import {videoUploadContentType} from "@/shared/MediaFileUtils";
 import {ADMIN_URLS} from "@/shared/StringUtils";
 import type {ImageMetadataTarget} from "@/types";
 
@@ -18,7 +19,9 @@ const deleteImage = (
 });
 
 function uploadFile(file: any, cdnFilename: any, onProgress: any, onUploaded: any, onFailure: any, onR2OpsFailure: any) {
-  const { size, type } = file;
+  const {size} = file;
+  // Some browsers leave File.type empty or report a generic type for videos.
+  const type = videoUploadContentType(cdnFilename) ?? file.type;
   axiosPost(ADMIN_URLS.ajaxR2Ops(), {
     size,
     key: cdnFilename,
