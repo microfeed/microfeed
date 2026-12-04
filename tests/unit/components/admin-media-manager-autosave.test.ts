@@ -1,3 +1,4 @@
+import axios from "axios";
 import React from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 
@@ -93,6 +94,56 @@ describe("item media autosave timing", () => {
       contentType: "video/mp4",
       sizeByte: 1024,
       url: "media/video-upload.mp4",
+    }, {immediate: true});
+  });
+
+  it.each([
+    ["clip.WEBM", "", "video/webm"],
+    ["clip.MOV", "application/octet-stream", "video/quicktime"],
+  ])("prepares and saves %s with its video MIME type", async (name, browserType, mimeType) => {
+    const onMediaFileUpdated = vi.fn();
+    const manager = createManager(onMediaFileUpdated);
+    manager.setState({category: ENCLOSURE_CATEGORIES.VIDEO});
+
+    const open = vi.fn();
+    const send = vi.fn();
+    vi.stubGlobal("XMLHttpRequest", class extends EventTarget {
+      status = 200;
+      upload = new EventTarget();
+      open = open;
+      send(body: ArrayBuffer) {
+        send(body);
+        this.dispatchEvent(new Event("load"));
+      }
+    });
+    vi.stubGlobal("FileReader", class {
+      onloadend?: (event: {target: {result: ArrayBuffer}}) => void;
+      async readAsArrayBuffer(file: Blob) {
+        this.onloadend?.({target: {result: await file.arrayBuffer()}});
+      }
+    });
+    const post = vi.spyOn(axios, "post").mockResolvedValue({
+      data: {mediaBaseUrl: "production", presignedUrl: "/media-upload/test"},
+    });
+    const file = new File([new Uint8Array([1, 2, 3])], name, {type: browserType});
+    manager.onFileUpload(file);
+
+    await vi.waitFor(() => expect(onMediaFileUpdated).toHaveBeenCalledOnce());
+    const prepared = post.mock.calls[0]?.[1] as {key: string} | undefined;
+    const key = prepared?.key;
+    expect(key).toEqual(expect.any(String));
+    expect(post).toHaveBeenCalledWith(expect.stringContaining("/r2-ops/"), {
+      key,
+      size: file.size,
+      type: mimeType,
+    }, {});
+    expect(open).toHaveBeenCalledWith("PUT", "/media-upload/test", true);
+    expect(send).toHaveBeenCalledWith(await file.arrayBuffer());
+    expect(onMediaFileUpdated).toHaveBeenCalledWith({
+      category: "video",
+      contentType: mimeType,
+      sizeByte: file.size,
+      url: `production/${key}`,
     }, {immediate: true});
   });
 });

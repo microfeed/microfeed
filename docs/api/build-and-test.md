@@ -108,6 +108,12 @@ An item `image` is cover art or a thumbnail. `attachments[0]` is its one main
 audio, video, document, image, or external attachment and becomes the RSS
 enclosure. Do not log or persist the prepared upload URL.
 
+For a video upload, include the existing item's ID and set `type` to
+`video/mp4` for MP4, `video/webm` for WebM, or `video/quicktime` for MOV.
+Use the same MIME type in `attachments[0].mime_type` when saving a video
+attachment. For an inline video, use the permanent URL in a `<video>` element
+in `content_html`.
+
 Handle documented responses explicitly:
 
 - `400` for invalid input;

@@ -50,6 +50,12 @@ unavailable, check the R2 state with `npx @microfeed/cli manage status`. For a
 content-only instance, run `npx @microfeed/cli manage deploy --enable-r2` only
 after R2 is available in the correct Cloudflare account.
 
+You can upload MP4, WebM, or MOV video as the item's main attachment or use
+**Insert video** in the description editor to embed it. microfeed serves the
+uploaded file as-is. Playback depends on the reader's browser and the video's
+codec. If your audience can't play a MOV file, export it as MP4 with H.264 video
+and AAC audio, then upload that copy.
+
 Use meaningful titles and descriptions even when an image, audio file, or video
 carries most of the content. Text improves accessibility, search, and feed-reader
 context.

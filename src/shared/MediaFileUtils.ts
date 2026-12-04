@@ -1,4 +1,15 @@
-import {ENCLOSURE_CATEGORIES, SUPPORTED_ENCLOSURE_CATEGORIES} from "./Constants";
+import {
+  ENCLOSURE_CATEGORIES,
+  SUPPORTED_ENCLOSURE_CATEGORIES,
+  VIDEO_UPLOAD_CONTENT_TYPES,
+} from "./Constants";
+
+export function videoUploadContentType(filename: string): string | undefined {
+  const dot = filename.lastIndexOf(".");
+  return dot === -1
+    ? undefined
+    : VIDEO_UPLOAD_CONTENT_TYPES.get(filename.slice(dot + 1).toLowerCase());
+}
 
 export function isValidMediaFile(mediaFile: any) {
   return mediaFile && mediaFile.category && mediaFile.url && mediaFile.url.trim();

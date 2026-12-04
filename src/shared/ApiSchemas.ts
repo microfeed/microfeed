@@ -459,20 +459,20 @@ export const apiUploadInputSchema = z.object({
     example: "/tmp/episode.mp3",
   }),
   item_id: z.string().optional().meta({
-    description: "The existing item ID that will own a media attachment. Required for audio, video, and document uploads; include it for an image attachment. Omit it only for item or channel cover-image uploads.",
+    description: "The existing item ID. Required for audio, video, and document uploads, including inline videos. Include it for image attachments. Optional for cover and standalone images.",
     example: "0HGJLSML3P1",
   }),
   size: z.number().int().nonnegative().optional().meta({
     description: "Expected upload size in bytes.",
   }),
   type: z.string().optional().meta({
-    description: "Expected media type, such as audio/mpeg.",
+    description: "Expected media type, such as audio/mpeg. For MP4, WebM, and MOV video use video/mp4, video/webm, and video/quicktime, respectively.",
   }),
 }).meta({id: "UploadRequest"});
 
 export const apiUploadOutputSchema = z.object({
   media_url: z.url().meta({
-    description: "Permanent URL to save as the item image, channel icon, or attachment URL after the upload succeeds.",
+    description: "Permanent URL to save as the item image, channel icon, inline media URL, or attachment URL after the upload succeeds.",
   }),
   presigned_url: z.url().meta({
     description: "Send the file bytes to this same-origin URL using HTTP PUT before saving media_url.",

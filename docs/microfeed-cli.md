@@ -529,14 +529,14 @@ RSS. These fields are independent: attaching a full-resolution image does not
 set the cover image, and setting a cover image does not create an enclosure.
 
 **Standalone media** is an uploaded file that the CLI does not assign to an
-item field. Use `media upload` for an image that will be embedded inside
-`content_html`, then save its permanent `media_url` in the HTML. This is the
-command-line counterpart to **Insert image** in the admin visual editor.
+item field. Use `media upload` for an image or video that will be embedded
+inside `content_html`, then save its permanent `media_url` in the HTML. Video
+uploads require the ID of an existing item.
 
-`--attachment-file` supports MP3, M4B, FLAC, MP4, PDF, DOC, DOCX, XLSX, PPT,
-PPTX, TXT, AVIF, GIF, HEIC, JPEG, JPG, PNG, WebP, and CR2. The CLI infers the
-attachment category and MIME type from the extension and records its byte
-size. Supplying it on update replaces the existing main attachment.
+`--attachment-file` supports MP3, M4B, FLAC, MP4, WebM, MOV, PDF, DOC, DOCX,
+XLSX, PPT, PPTX, TXT, AVIF, GIF, HEIC, JPEG, JPG, PNG, WebP, and CR2. The CLI
+infers the attachment category and MIME type from the extension and records
+the file size in bytes. Supplying it on update replaces the main attachment.
 
 For either local-file option, the CLI asks the selected instance for a
 short-lived, same-site upload URL, sends only the file bytes to that URL without
@@ -737,11 +737,12 @@ npx @microfeed/cli media upload <file> \
 | `--instance <name>` | Use this saved instance instead of the current one. |
 | `--json` | Return `category`, `media_url`, `mime_type`, and `size_in_bytes`. |
 
-Supported extensions are MP3, M4B, FLAC, MP4, PDF, DOC, DOCX, XLSX, PPT,
-PPTX, TXT, AVIF, GIF, HEIC, JPEG, JPG, PNG, WebP, and CR2. The CLI infers the
-category and MIME type from the extension. Images can be uploaded without an
-item ID, matching the admin visual editor's inline-image flow. The current REST
-contract requires an existing item ID for audio, video, and document uploads.
+Supported extensions are MP3, M4B, FLAC, MP4, WebM, MOV, PDF, DOC, DOCX,
+XLSX, PPT, PPTX, TXT, AVIF, GIF, HEIC, JPEG, JPG, PNG, WebP, and CR2. The CLI
+infers the category and MIME type from the extension. Images can be uploaded
+without an item ID, matching the admin visual editor's inline-image flow.
+The REST API requires an existing item ID for audio, video, and document
+uploads.
 
 For an inline rich-text image, upload first:
 

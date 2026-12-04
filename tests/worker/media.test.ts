@@ -7,7 +7,10 @@ import {
   OPTIONS as uploadOptions,
   PUT as uploadMedia,
 } from "../../src/pages/media-upload/[...key]";
-import {deleteAdminImage} from "../../src/pages/[adminPath]/ajax/r2-ops";
+import {
+  deleteAdminImage,
+  POST as prepareAdminUpload,
+} from "../../src/pages/[adminPath]/ajax/r2-ops";
 import {updateAdminFeed} from "../../src/pages/[adminPath]/ajax/feed";
 import {getMediaResponse} from "@/server/media/media";
 import {
@@ -79,6 +82,47 @@ describe("signed Worker uploads", () => {
     expect(decodeURIComponent(url.pathname)).toContain(
       "/development/images/channel.png",
     );
+  });
+
+  it.each([
+    ["media/video.webm", "video/webm"],
+    ["media/rich-editor/items/item-id/video.mov", "video/quicktime"],
+  ])("serves %s with its uploaded MIME type and byte ranges", async (key, type) => {
+    const prepare = await prepareAdminUpload({
+      request: new Request("https://feed.example.com/admin/ajax/r2-ops/", {
+        body: JSON.stringify({key, size: 4, type}),
+        method: "POST",
+      }),
+    } as any);
+    expect(prepare.status).toBe(200);
+    const {mediaBaseUrl, presignedUrl} = await prepare.json() as {
+      mediaBaseUrl: string;
+      presignedUrl: string;
+    };
+    const url = new URL(presignedUrl);
+    const objectKey = `${mediaBaseUrl}/${key}`;
+    const upload = await uploadMedia({
+      params: {key: objectKey},
+      request: new Request(url, {
+        body: new Uint8Array([1, 2, 3, 4]),
+        method: "PUT",
+      }),
+      url,
+    } as any);
+    expect(upload.status).toBe(200);
+    await upload.text();
+
+    const range = await getMediaResponse(
+      new Request(`https://feed.example.com/media/${objectKey}`, {
+        headers: {range: "bytes=1-2"},
+      }),
+      env,
+      objectKey,
+    );
+    expect(range.status).toBe(206);
+    expect(range.headers.get("content-type")).toBe(type);
+    expect(range.headers.get("content-range")).toBe("bytes 1-2/4");
+    expect(new Uint8Array(await range.arrayBuffer())).toEqual(new Uint8Array([2, 3]));
   });
 
   it("validates the route and streams the body into R2", async () => {
