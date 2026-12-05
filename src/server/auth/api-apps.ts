@@ -27,13 +27,13 @@ export async function saveApprovedApiApp(database: D1Database, origin: string, i
   if (app.clientId === MICROFEED_OAUTH_CLIENT_ID) throw new ApiAppError("The CLI registration is managed by microfeed.");
   const existing = await database.prepare("SELECT apiApproved FROM oauth_client WHERE clientId = ?").bind(app.clientId).first<{apiApproved: number}>();
   if (creating ? existing !== null : !existing?.apiApproved) throw new ApiAppError(creating ? "That client ID is already registered. Choose another ID." : "Approved API app not found.", creating ? 409 : 404);
-  const common = [app.name, app.type, JSON.stringify(app.redirectUris), Number(app.enabled), JSON.stringify(app.scopes)];
+  const common = [app.name, app.type, app.type === "native" ? "native" : "web", JSON.stringify(app.redirectUris), Number(app.enabled), JSON.stringify(app.scopes)];
   const mutation = creating
-    ? database.prepare(`INSERT INTO oauth_client (name, type, redirectUris, apiEnabled, apiScopes, id, clientId,
+    ? database.prepare(`INSERT INTO oauth_client (name, type, applicationType, redirectUris, apiEnabled, apiScopes, id, clientId,
         scopes, public, requirePKCE, skipConsent, disabled, apiApproved, tokenEndpointAuthMethod, grantTypes, responseTypes, createdAt, updatedAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 0, 0, 1, 'none', '["authorization_code","refresh_token"]', '["code"]', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 0, 0, 1, 'none', '["authorization_code","refresh_token"]', '["code"]', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`)
       .bind(...common, app.clientId, app.clientId, JSON.stringify(Object.values(OAUTH_SCOPES)))
-    : database.prepare(`UPDATE oauth_client SET name = ?, type = ?, redirectUris = ?, apiEnabled = ?, apiScopes = ?, apiRevision = apiRevision + 1, updatedAt = CURRENT_TIMESTAMP
+    : database.prepare(`UPDATE oauth_client SET name = ?, type = ?, applicationType = ?, redirectUris = ?, apiEnabled = ?, apiScopes = ?, apiRevision = apiRevision + 1, updatedAt = CURRENT_TIMESTAMP
         WHERE clientId = ? AND apiApproved = 1`).bind(...common, app.clientId);
   // Invalidate only API grants and pending API codes. MCP grants keep their audience.
   await database.batch([

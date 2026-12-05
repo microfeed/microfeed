@@ -40,6 +40,7 @@ import {
 } from "@/server/api/access";
 import {createFeedCrud, loadFeed} from "@/server/feed/feed";
 import {applyWorkerCachePolicy} from "@/server/cache/public-cache";
+import {applyAdminSecurityHeaders} from "@/server/auth/security-headers";
 import {publicSiteFileResponse} from "@/server/site-files/public";
 
 import {isMcpPath, isMcpMetadataPath} from "@/shared/Mcp";
@@ -382,15 +383,18 @@ const handleRequest = defineMiddleware(async (context, next) => {
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const cors = publicClientCorsPath(context.url.pathname);
-  if (cors && context.request.method === "OPTIONS") return publicClientCors(new Response(null, {status: 204}));
-  const response = isForbiddenFormRequest(context.request, context.isPrerendered)
+  const response = cors && context.request.method === "OPTIONS"
+    ? new Response(null, {status: 204})
+    : isForbiddenFormRequest(context.request, context.isPrerendered)
     ? new Response(`Cross-site ${context.request.method} form submissions are forbidden`, {status: 403})
     : await handleRequest(context, next);
   if (!(response instanceof Response)) {
     throw new TypeError("microfeed middleware did not return a response");
   }
-  return applyWorkerCachePolicy(context.request, cors ? publicClientCors(response) : response, {
-    adminPath: normalizeAdminPath(env.MICROFEED_ADMIN_PATH),
+  const adminPath = normalizeAdminPath(env.MICROFEED_ADMIN_PATH);
+  const protectedResponse = applyAdminSecurityHeaders(context.request, response, adminPath);
+  return applyWorkerCachePolicy(context.request, cors ? publicClientCors(protectedResponse) : protectedResponse, {
+    adminPath,
     deploymentEnvironment: env.DEPLOYMENT_ENVIRONMENT,
   });
 });

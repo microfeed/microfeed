@@ -830,6 +830,8 @@ describe("remote restore baseline repair", () => {
     };
     expect(() => validateFreshOAuthDefaults(input)).not.toThrow();
     expect(() => validateFreshOAuthDefaults({...input, oauthClientRows: input.oauthClientRows.map(row => ({...row, apiEnabled: 1}))})).toThrow("registrations differ");
+    expect(() => validateFreshOAuthDefaults({...input, oauthClientRows: input.oauthClientRows.map(row => ({...row, clientCredentialsScopes: '["content:write"]'}))})).toThrow("registrations differ");
+    expect(() => validateFreshOAuthDefaults({...input, oauthClientRows: input.oauthClientRows.map(row => ({...row, jwksUri: "https://changed.example/keys"}))})).toThrow("registrations differ");
     expect(() => validateFreshOAuthDefaults({...input, approvedApiAppRows: [...input.approvedApiAppRows, {clientId: "custom"}]})).toThrow("registrations differ");
     database.close();
   });

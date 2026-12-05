@@ -1,5 +1,5 @@
 import {APIError} from "better-auth/api";
-import {mcpResource} from "@/shared/Mcp";
+import {MCP_DEFAULT_SCOPES, mcpResource} from "@/shared/Mcp";
 import {MICROFEED_OAUTH_CLIENT_ID, OAUTH_ACCESS_TOKEN_PREFIX, OAUTH_REFRESH_TOKEN_PREFIX} from "@/shared/OAuth";
 
 export interface OAuthResourceBinding {
@@ -58,13 +58,23 @@ export async function validateTokenResource(
   binding.validated = true;
 }
 
-export async function bindOAuthResponse(database: D1Database, request: Request, response: Response, binding: OAuthResourceBinding): Promise<Response> {
+export async function bindOAuthResponse(database: D1Database, request: Request, response: Response, binding: OAuthResourceBinding, registrationBody?: Record<string, unknown>): Promise<Response> {
   if (!response.ok) return response;
   const path = new URL(request.url).pathname;
   if (path === "/api/auth/oauth2/register") {
-    const data = await response.clone().json() as {client_id?: string};
+    const data = await response.clone().json() as {client_id?: string; scope?: string; application_type?: string; token_endpoint_auth_method?: string};
     if (data.client_id && data.client_id !== MICROFEED_OAUTH_CLIENT_ID) {
-      await database.prepare('UPDATE oauth_client SET requirePKCE = 1, skipConsent = 0 WHERE clientId = ?').bind(data.client_id).run();
+      const body = registrationBody ?? {};
+      const scopes = typeof body.scope === "string" && body.scope.trim()
+        ? body.scope.trim().split(/\s+/u) : [...MCP_DEFAULT_SCOPES];
+      // The provider stores its full registration scope ceiling in 1.7. Keep
+      // microfeed's existing defaults and explicit read-only registrations.
+      await database.prepare('UPDATE oauth_client SET requirePKCE = 1, skipConsent = 0, scopes = ?, public = ?, type = ? WHERE clientId = ?')
+        .bind(JSON.stringify(scopes), Number(data.token_endpoint_auth_method === "none"), data.application_type ?? "web", data.client_id).run();
+      data.scope = scopes.join(" ");
+      const headers = new Headers(response.headers);
+      headers.delete("content-length");
+      return Response.json(data, {status: response.status, headers});
     }
   }
   if (path !== "/api/auth/oauth2/token") return response;

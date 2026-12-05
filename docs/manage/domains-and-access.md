@@ -37,6 +37,22 @@ hostname.
 Built-in login stores an administrator email and password verifier in the
 microfeed database.
 
+### Dashboard browser protections
+
+The dashboard and authentication endpoints send browser security headers that
+block external framing, disable content-type guessing, and keep their URLs out
+of outgoing referrers. Their Content Security Policy restricts base URLs,
+embedded objects, and form destinations. This baseline policy preserves Astro
+navigation and inline hydration; it does not replace HTML sanitization or block
+all inline scripts. Theme previews retain their sandbox policy and can be
+framed only by the same site. Public themes keep their own rendering behavior.
+
+Keep microfeed updated to receive authentication fixes. The Better Auth 1.7
+upgrade applies a database migration through the normal deployment command.
+It preserves administrator accounts, passkeys, browser sessions, and issued app
+credentials. An app connection that was still in the middle of authorization
+must restart that connection after the upgrade.
+
 ### Enable built-in login
 
 On the computer where you installed microfeed, open the microfeed project

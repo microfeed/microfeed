@@ -4,7 +4,7 @@ import {betterAuth} from "better-auth";
 import {admin} from "better-auth/plugins";
 import {MCP_DEFAULT_SCOPES, mcpResource} from "@/shared/Mcp";
 import {oauthBody, validateTokenResource, type OAuthResourceBinding} from "./oauth-resource";
-import {approvedApiApp, apiAuthorizationPolicy} from "./api-apps";
+import {approvedApiApp} from "./api-apps";
 import {APIError} from "better-auth/api";
 
 import {oauthConnectionHandoff} from "@/server/auth/account-security";
@@ -35,6 +35,7 @@ export function createMicrofeedAuth(
     : Promise.resolve(url.searchParams);
   const oauthClientId = authorizationParameters.then(params => params.get("client_id"));
   const adminPath = normalizeAdminPath(runtimeEnv.MICROFEED_ADMIN_PATH);
+  const needsResourcePolicy = options.resourceBinding !== undefined || options.mcpEnabled === true || url.pathname.startsWith("/api/auth/oauth2/");
   return betterAuth({
     account: {
       modelName: "auth_account",
@@ -77,7 +78,8 @@ export function createMicrofeedAuth(
         allowDynamicClientRegistration: options.mcpEnabled === true,
         allowUnauthenticatedClientRegistration: options.mcpEnabled === true,
         cachedTrustedClients: new Set([MICROFEED_OAUTH_CLIENT_ID]),
-        clientPrivileges: () => true,
+        clientPrivileges: ({action, user}) => user?.role === "admin" && action !== "configure-client-credentials-scopes",
+        resourcePrivileges: () => false,
         clientRegistrationAllowedScopes: [
           OAUTH_SCOPES.READ,
           OAUTH_SCOPES.WRITE,
@@ -86,23 +88,6 @@ export function createMicrofeedAuth(
         clientRegistrationDefaultScopes: MCP_DEFAULT_SCOPES,
         consentPage: adminUrl("api/oauth/consent", adminPath),
         disableJwtPlugin: true,
-        // Resolve the resource-bearing query after the provider validates known fields.
-        requestUriResolver: async ({requestUri, ctx}) => {
-          const original = await authorizationParameters;
-          const resource = original.get("resource");
-          if (resource === null || requestUri !== "urn:microfeed:resource-authorization") return null;
-          let apiRevision: number | undefined;
-          if (resource === origin) {
-            const policy = await apiAuthorizationPolicy(runtimeEnv.FEED_DB, origin, original);
-            if (!policy) throw new APIError("BAD_REQUEST", {error: "unauthorized_client"});
-            apiRevision = policy.revision;
-          }
-          return {...ctx.query, request_uri: requestUri, resource,
-            ...(apiRevision !== undefined ? {api_revision: apiRevision} : {}),
-            client_id: original.get("client_id") ?? "",
-            redirect_uri: original.get("redirect_uri") ?? "",
-          };
-        },
         customTokenResponseFields: async info => {
           const body = await tokenBody;
           const binding = options.resourceBinding ?? {};
@@ -139,6 +124,9 @@ export function createMicrofeedAuth(
         schema: {
           oauthAccessToken: {modelName: "oauth_access_token"},
           oauthClient: {modelName: "oauth_client"},
+          oauthResource: {modelName: "oauth_resource"},
+          oauthClientResource: {modelName: "oauth_client_resource"},
+          oauthClientAssertion: {modelName: "oauth_client_assertion"},
           oauthConsent: {modelName: "oauth_consent"},
           oauthRefreshToken: {modelName: "oauth_refresh_token"},
         },
@@ -149,7 +137,13 @@ export function createMicrofeedAuth(
         ],
         silenceWarnings: {oauthAuthServerConfig: true},
         storeTokens: "hashed",
-        validAudiences: options.mcpEnabled ? [origin, mcpResource(origin), `${origin}/mcp`] : [origin],
+        // Ordinary dashboard session checks need no resource seeding queries.
+        // Keep untouched installations empty for collision-checked restores.
+        resources: needsResourcePolicy ? options.mcpEnabled ? [origin, mcpResource(origin), `${origin}/mcp`] : [origin] : [],
+        // microfeed enforces API app approval and MCP availability before the
+        // provider, and binds every grant to exactly one resource. Preserve
+        // existing MCP registrations without inventing new client permissions.
+        enforcePerClientResources: false,
       }),
     ],
     rateLimit: {
