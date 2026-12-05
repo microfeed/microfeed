@@ -57,6 +57,9 @@ export const SNAPSHOT_TABLES = {
     "oauth_access_token",
     "oauth_refresh_token",
     "oauth_consent",
+    "oauth_client_resource",
+    "oauth_resource",
+    "oauth_client_assertion",
     "oauth_client",
     "oauth_connection",
     "auth_session",
@@ -103,7 +106,10 @@ export function validateFreshOAuthDefaults(input: {
       row.redirectUris === JSON.stringify(definition.redirectUris) &&
       row.scopes === scopes && row.apiScopes === scopes && row.tokenEndpointAuthMethod === "none" &&
       row.grantTypes === '["authorization_code","refresh_token"]' && row.responseTypes === '["code"]' &&
-      ["clientSecret", "userId", "uri", "icon", "contacts", "tos", "policy", "softwareId", "softwareVersion", "softwareStatement", "referenceId", "metadata", "enableEndSession", "subjectType", "postLogoutRedirectUris"].every(key => row[key] === null || row[key] === undefined)));
+      (row.applicationType == null || row.applicationType === (definition.type === "native" ? "native" : "web")) &&
+      (row.clientCredentialsScopes == null || row.clientCredentialsScopes === "[]") &&
+      (row.dpopBoundAccessTokens == null || row.dpopBoundAccessTokens === 0) &&
+      ["clientSecret", "userId", "uri", "icon", "contacts", "tos", "policy", "softwareId", "softwareVersion", "softwareStatement", "referenceId", "metadata", "enableEndSession", "subjectType", "postLogoutRedirectUris", "clientDiscoveryId", "backchannelLogoutUri", "backchannelLogoutSessionRequired", "jwks", "jwksUri"].every(key => row[key] === null || row[key] === undefined)));
   const validApps = apps.length === DEFAULT_API_APP_DEFINITIONS.length && input.applicationRowCounts.approved_api_apps === apps.length &&
     DEFAULT_API_APP_DEFINITIONS.every(definition => apps.some(row => row.clientId === definition.clientId && row.name === definition.name && row.type === definition.type && row.redirectUris === JSON.stringify(definition.redirectUris) && row.scopes === scopes && row.enabled === Number(definition.enabled)));
   if (!validClients || !validApps) throw new Error("The remote D1 OAuth registrations differ from the built-in defaults of a fresh instance.");
@@ -819,6 +825,7 @@ export function buildRestoreFinalizationSql(instanceId: string): string {
       `${sqlIdentifier("tokenEndpointAuthMethod")}, ` +
       `${sqlIdentifier("grantTypes")}, ${sqlIdentifier("responseTypes")}, ` +
       `${sqlIdentifier("public")}, ${sqlIdentifier("type")}, ` +
+      `${sqlIdentifier("applicationType")}, ` +
       `${sqlIdentifier("requirePKCE")}) VALUES (` +
       `${sqlString(MICROFEED_OAUTH_CLIENT_ID)}, ` +
       `${sqlString(MICROFEED_OAUTH_CLIENT_ID)}, 0, 0, ` +
@@ -827,7 +834,7 @@ export function buildRestoreFinalizationSql(instanceId: string): string {
       `${sqlString(JSON.stringify([MICROFEED_OAUTH_CALLBACK_URL]))}, ` +
       `${sqlString("none")}, ` +
       `${sqlString(JSON.stringify(["authorization_code", "refresh_token"]))}, ` +
-      `${sqlString(JSON.stringify(["code"]))}, 1, ${sqlString("native")}, 1);`,
+      `${sqlString(JSON.stringify(["code"]))}, 1, ${sqlString("native")}, ${sqlString("native")}, 1);`,
     `UPDATE oauth_client SET apiApproved = 1, apiEnabled = 1, apiScopes = ${sqlString(officialScopes)} WHERE clientId = ${sqlString(MICROFEED_OAUTH_CLIENT_ID)};`,
     // Restoring older archives must not bring back user-entered callbacks for
     // official apps. Preserve saved enablement, with no extension access until
@@ -838,8 +845,8 @@ export function buildRestoreFinalizationSql(instanceId: string): string {
        ON CONFLICT(clientId) DO UPDATE SET name = excluded.name, type = excluded.type,
          redirectUris = excluded.redirectUris, scopes = excluded.scopes${app.redirectUris.length ? "" : ", enabled = 0"};`
     ),
-    `INSERT INTO oauth_client (id, clientId, name, type, redirectUris, scopes, public, requirePKCE, skipConsent, disabled, tokenEndpointAuthMethod, grantTypes, responseTypes, createdAt, updatedAt, apiApproved, apiEnabled, apiScopes)
-     SELECT clientId, clientId, name, type, redirectUris, ${sqlString(officialScopes)}, 1, 1, 0, 0, 'none', '["authorization_code","refresh_token"]', '["code"]', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, enabled, scopes FROM approved_api_apps;`,
+    `INSERT INTO oauth_client (id, clientId, name, type, applicationType, redirectUris, scopes, public, requirePKCE, skipConsent, disabled, tokenEndpointAuthMethod, grantTypes, responseTypes, createdAt, updatedAt, apiApproved, apiEnabled, apiScopes)
+     SELECT clientId, clientId, name, type, CASE type WHEN 'native' THEN 'native' ELSE 'web' END, redirectUris, ${sqlString(officialScopes)}, 1, 1, 0, 0, 'none', '["authorization_code","refresh_token"]', '["code"]', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, enabled, scopes FROM approved_api_apps;`,
     `UPDATE content_sync_clock SET epoch = lower(hex(randomblob(16))) WHERE id = 1;`,
     `DELETE FROM ${sqlIdentifier("microfeed_installation")};`,
     `INSERT INTO ${sqlIdentifier("microfeed_installation")} ` +

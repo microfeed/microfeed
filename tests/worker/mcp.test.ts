@@ -212,7 +212,7 @@ describe("OAuth MCP server", () => {
 
   it("rejects code redemption for another resource and limits open registration", async () => {
     await updateMcpSettings(env, {enabled: true});
-    await expect(connection("content:read", RESOURCE, ORIGIN)).rejects.toThrow("resource does not match");
+    await expect(connection("content:read", RESOURCE, ORIGIN)).rejects.toThrow(/resource (?:does not match|not authorized)/u);
     const count = await env.FEED_DB.prepare("SELECT COUNT(*) AS count FROM oauth_access_token").first<{count: number}>();
     expect(count?.count).toBe(0);
     let registration: Response | undefined;

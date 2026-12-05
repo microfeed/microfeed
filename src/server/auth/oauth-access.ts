@@ -12,6 +12,8 @@ interface OAuthAccessTokenRow {
   apiScopes: string;
   tokenApiRevision: number | null;
   clientApiRevision: number;
+  revoked: unknown;
+  confirmation: string | null;
 }
 
 export interface OAuthAccessGrant {
@@ -78,6 +80,7 @@ export async function verifyOAuthAccessToken(
        access_token."expiresAt" AS "expiresAt",
        access_token."scopes" AS "scopes",
        access_token."resource" AS "resource",
+       access_token."revoked" AS "revoked", access_token."confirmation" AS "confirmation",
        client."disabled" AS "disabled", client.apiApproved, client.apiEnabled, client.apiScopes,
        client.apiRevision AS clientApiRevision, access_token.apiRevision AS tokenApiRevision
      FROM "oauth_access_token" AS access_token
@@ -87,7 +90,9 @@ export async function verifyOAuthAccessToken(
      LIMIT 1`,
   ).bind(await hashToken(rawToken)).first<OAuthAccessTokenRow>();
 
-  if (!row || Boolean(row.disabled) || (!Number.isFinite(timestampMs(row.expiresAt)) || timestampMs(row.expiresAt) <= Date.now())) {
+  // The API currently accepts Bearer tokens, not DPoP proofs. Never treat a
+  // sender-constrained token as an unrestricted bearer credential.
+  if (!row || row.revoked != null || row.confirmation != null || Boolean(row.disabled) || (!Number.isFinite(timestampMs(row.expiresAt)) || timestampMs(row.expiresAt) <= Date.now())) {
     return null;
   }
   if (row.resource === null ? !allowLegacyResource : row.resource !== expectedResource) return null;

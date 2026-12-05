@@ -14,8 +14,9 @@ import {mcpAvailable} from "@/server/mcp/settings";
 import {mcpResource} from "@/shared/Mcp";
 import {bindOAuthResponse, oauthBody, normalizeOAuthResource, storedOAuthTokenHash as storedTokenHash, type OAuthResourceBinding} from "@/server/auth/oauth-resource";
 import {createMicrofeedAuth} from "@/server/auth/better-auth";
-import {apiAuthorizationAllowed} from "@/server/auth/api-apps";
+import {apiAuthorizationAllowed, apiAuthorizationPolicy} from "@/server/auth/api-apps";
 import {oauthMachineRequest} from "@/server/auth/request-origin";
+import {adminDashboardLockedResponse, hasAdminOwner} from "@/server/auth/admin-owner";
 import {
   revokeOAuthConnectionTokens,
   touchOAuthConnection,
@@ -226,14 +227,20 @@ async function passkeyStepUpError(
 }
 
 export const ALL: APIRoute = async ({request: originalRequest}) => {
+  if (!await hasAdminOwner(env.FEED_DB)) return adminDashboardLockedResponse(false);
   const originalUrl = new URL(originalRequest.url);
   let resourceRequest = originalRequest;
   if (originalUrl.pathname === "/api/auth/oauth2/authorize") {
     if (originalUrl.searchParams.has("request_uri")) return oauthError("Pushed authorization requests are not supported.");
     if (originalUrl.searchParams.has("resource")) {
       if (originalUrl.searchParams.getAll("resource").length !== 1) return oauthError("Request one OAuth resource.");
-      // resource is an extension the provider's query parser otherwise strips.
-      originalUrl.searchParams.set("request_uri", "urn:microfeed:resource-authorization");
+      if (originalUrl.searchParams.get("resource") === originalUrl.origin) {
+        const policy = await apiAuthorizationPolicy(env.FEED_DB, originalUrl.origin, originalUrl.searchParams);
+        if (!policy) return oauthError("This API application is not enabled or its callback, scopes, or PKCE parameters are not allowed.");
+        // Better Auth 1.7 retains extension parameters in its signed query.
+        // Bind the authorization code to the server's current API app policy.
+        originalUrl.searchParams.set("api_revision", String(policy.revision));
+      }
       resourceRequest = new Request(originalUrl, {headers: originalRequest.headers, method: originalRequest.method});
     }
   }
@@ -278,6 +285,7 @@ export const ALL: APIRoute = async ({request: originalRequest}) => {
   const connectionRevocation = await officialConnectionRevocation(request);
 
   const path = new URL(request.url).pathname;
+  const registrationBody = path === "/api/auth/oauth2/register" ? await oauthBody(request.clone()) : undefined;
   const consentBody = path === "/api/auth/oauth2/consent" ? await oauthBody(request.clone()) : {};
   const consentQuery = typeof consentBody.oauth_query === "string" ? new URLSearchParams(consentBody.oauth_query) : null;
   if (consentQuery) {
@@ -308,7 +316,7 @@ export const ALL: APIRoute = async ({request: originalRequest}) => {
     }
   }
 
-  let response = await bindOAuthResponse(env.FEED_DB, request, await auth.handler(request), resourceBinding);
+  let response = await bindOAuthResponse(env.FEED_DB, request, await auth.handler(request), resourceBinding, registrationBody);
   if (connectionRevocation && response.ok) {
     await revokeOAuthConnectionTokens(
       env.FEED_DB,

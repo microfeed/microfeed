@@ -31,17 +31,31 @@ async function throughMiddleware(req: Request) {
 }
 const definition = (clientId: string): ApprovedApiApp => ({clientId, name: "Test app", type: "native", redirectUris: [CALLBACK], scopes: ["content:read", "offline_access"], enabled: true});
 const savePolicy = (app: ApprovedApiApp, creating = false) => saveApprovedApiApp(env.FEED_DB, ORIGIN, app, creating);
-async function authorize(app: ApprovedApiApp, resource = ORIGIN, browserOrigin?: string) {
+async function authorize(app: ApprovedApiApp & {revision?: number}, resource = ORIGIN, browserOrigin?: string, initiallySignedIn = true) {
   const verifier = "api-app-code-verifier-that-has-at-least-forty-three-characters";
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
   const challenge = btoa(String.fromCharCode(...digest)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "");
   const query = new URLSearchParams({client_id: app.clientId, redirect_uri: app.redirectUris[0]!, response_type: "code", scope: app.scopes.join(" "), resource, code_challenge: challenge, code_challenge_method: "S256", state: "api-app-test"});
-  const authorized = await call(authRoute, request(`/api/auth/oauth2/authorize?${query}`, {headers: {cookie: ownerCookie}}));
+  let cookie = initiallySignedIn ? ownerCookie : "";
+  const authorized = await call(authRoute, request(`/api/auth/oauth2/authorize?${query}`, {headers: {cookie}}));
   expect(authorized.status).toBe(302);
-  const consentUrl = new URL(authorized.headers.get("location")!, ORIGIN);
+  let consentUrl = new URL(authorized.headers.get("location")!, ORIGIN);
+  if (!initiallySignedIn) {
+    expect(consentUrl.pathname).toBe("/admin/login/");
+    expect(consentUrl.searchParams.get("resource")).toBe(resource);
+    expect(consentUrl.searchParams.get("api_revision")).toBe(String(app.revision ?? 0));
+    const signIn = await throughMiddleware(request("/api/auth/sign-in/email", {
+      method: "POST", headers: {"content-type": "application/json", origin: ORIGIN},
+      body: JSON.stringify({email: "owner@example.com", password: "api-app-password-for-tests", oauth_query: consentUrl.search.slice(1)}),
+    }));
+    expect(signIn.status).toBe(200);
+    cookie = signIn.headers.getSetCookie().map(value => value.split(";", 1)[0]).join("; ");
+    consentUrl = new URL((await signIn.json() as {url: string}).url, ORIGIN);
+    expect(consentUrl.pathname).toBe("/admin/api/oauth/consent/");
+  }
   let callback = consentUrl;
   if (consentUrl.pathname === "/admin/api/oauth/consent/") {
-    const consent = await call(authRoute, request("/api/auth/oauth2/consent", {method: "POST", headers: {"content-type": "application/json", cookie: ownerCookie, origin: ORIGIN}, body: JSON.stringify({accept: true, oauth_query: consentUrl.search.slice(1)})}));
+    const consent = await call(authRoute, request("/api/auth/oauth2/consent", {method: "POST", headers: {"content-type": "application/json", cookie, origin: ORIGIN}, body: JSON.stringify({accept: true, oauth_query: consentUrl.search.slice(1)})}));
     expect(consent.status).toBe(200);
     callback = new URL((await consent.json() as {url: string}).url);
   }
@@ -108,6 +122,26 @@ describe("server-approved API apps", () => {
     const loginRequest = await throughMiddleware(request("/api/auth/sign-in/email", {method: "POST", headers: {origin: "https://extension.example", "content-type": "application/json"}, body: JSON.stringify({email: "owner@example.com", password: "api-app-password-for-tests"})}));
     expect(loginRequest.status).toBe(403);
     expect(loginRequest.headers.has("access-control-allow-origin")).toBe(false);
+  });
+
+  it("preserves the Apple app resource and policy through browser login, consent, and code exchange", async () => {
+    const apple = await approvedApiApp(env.FEED_DB, "microfeed-apple");
+    if (!apple) throw new Error("Missing built-in Apple registration");
+    const credentials = await authorize(apple, ORIGIN, undefined, false);
+    expect(await verifyOAuthAccessToken(env.FEED_DB, credentials.access_token, ORIGIN)).not.toBeNull();
+  });
+
+  it("rejects revoked or sender-constrained access tokens instead of treating them as bearer grants", async () => {
+    const apple = await approvedApiApp(env.FEED_DB, "microfeed-apple");
+    if (!apple) throw new Error("Missing built-in Apple registration");
+    const credentials = await authorize(apple);
+    expect(await verifyOAuthAccessToken(env.FEED_DB, credentials.access_token, ORIGIN)).not.toBeNull();
+    await env.FEED_DB.prepare("UPDATE oauth_access_token SET revoked = CURRENT_TIMESTAMP WHERE clientId = ?").bind(apple.clientId).run();
+    expect(await verifyOAuthAccessToken(env.FEED_DB, credentials.access_token, ORIGIN)).toBeNull();
+    await env.FEED_DB.prepare('UPDATE oauth_access_token SET revoked = NULL, confirmation = ? WHERE clientId = ?').bind('{"jkt":"synthetic-proof-key"}', apple.clientId).run();
+    expect(await verifyOAuthAccessToken(env.FEED_DB, credentials.access_token, ORIGIN)).toBeNull();
+    await env.FEED_DB.prepare("UPDATE oauth_access_token SET confirmation = NULL WHERE clientId = ?").bind(apple.clientId).run();
+    expect(await verifyOAuthAccessToken(env.FEED_DB, credentials.access_token, ORIGIN)).not.toBeNull();
   });
 
   it("revokes API grants on policy changes while keeping MCP grants independent", async () => {

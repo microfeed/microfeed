@@ -381,13 +381,9 @@
           "type": "string"
         },
         "items_next_cursor": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "number"
-            }
+          "type": [
+            "string",
+            "number"
           ]
         },
         "items_order": {
@@ -398,13 +394,9 @@
           ]
         },
         "items_prev_cursor": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "number"
-            }
+          "type": [
+            "string",
+            "number"
           ]
         },
         "items_sort": {
