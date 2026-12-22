@@ -6,6 +6,9 @@ import {GET as listAdminItems} from "@/pages/[adminPath]/ajax/items/index";
 import {GET as getAdminItem} from "@/pages/[adminPath]/ajax/items/[itemId]";
 import {GET as listAdminPages} from "@/pages/[adminPath]/ajax/pages/index";
 import {GET as listAdminSiteFiles} from "@/pages/[adminPath]/ajax/site-files/index";
+import {GET as listAdminTags} from "@/pages/[adminPath]/ajax/tags/index";
+import {loadInitialAdminCollection} from "@/server/admin/collections";
+import {AdminTiming} from "@/server/admin/timing";
 import FeedDb from "@/server/feed/FeedDb";
 import {loadFeed} from "@/server/feed/feed";
 import {STATUSES} from "@/shared/Constants";
@@ -101,6 +104,25 @@ beforeEach(async () => {
 });
 
 describe("admin collection endpoints", () => {
+  it("delivers the same summaries as AJAX on first render under a custom admin path", async () => {
+    const feed = loadFeed(env, new Request(`${ORIGIN}/studio/`), {includeItems: false});
+    const routes = [
+      ["items/list/?status=unlisted&sort=updated_at", "items", listAdminItems,
+        "items/?status=unlisted&sort=updated_at&limit=20"],
+      ["pages/", "pages", listAdminPages, "pages/"],
+      ["site-files/", "siteFiles", listAdminSiteFiles, "site-files/"],
+      ["tags/", "tags", listAdminTags, "tags/?limit=50"],
+    ] as const;
+    for (const [path, key, handler, endpoint] of routes) {
+      const initial = await loadInitialAdminCollection(
+        env.FEED_DB, new Request(`${ORIGIN}/studio/${path}`), "studio", feed, new AdminTiming(),
+      );
+      const response = await responseFrom(handler, `/studio/ajax/${endpoint}`);
+      expect(response.status).toBe(200);
+      expect(initial?.[key]).toEqual(await response.json());
+    }
+  });
+
   it("omits items from the shared feed context used by list shells", async () => {
     const loaded = await loadFeed(
       env,

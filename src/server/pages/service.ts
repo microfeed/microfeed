@@ -270,6 +270,14 @@ export async function listPages(
   };
 }
 
+export async function adminPageListing(database: D1Database) {
+  const [items, themeSupportsPages] = await Promise.all([
+    listAdminPageSummaries(database),
+    activeThemeSupportsPages(database),
+  ]);
+  return {items, themeSupportsPages};
+}
+
 export async function listAdminPageSummaries(
   database: D1Database,
 ): Promise<AdminPageSummary[]> {

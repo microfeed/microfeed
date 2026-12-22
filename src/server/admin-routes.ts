@@ -1,14 +1,21 @@
 import {adminUrl} from "@/shared/AdminPath";
+import {STATUSES} from "@/shared/Constants";
+import type {FeedQuery} from "@/server/feed/feed";
 
 const RESERVED_ITEM_PATHS = new Set(["list", "new"]);
 
-export function isAdminCollectionListPath(
+// The shell needs the channel and settings. Only these routes consume full
+// items from the shared context. Existing item editors load their own item.
+export function adminFeedQuery(
   pathname: string,
   adminPath = "admin",
-): boolean {
-  return ["items/list", "pages", "site-files"].some(
-    (path) => pathname === adminUrl(path, adminPath),
-  );
+): FeedQuery {
+  const queryKwargs = {"status__!=": STATUSES.DELETED};
+  if (pathname === adminUrl("feed/json", adminPath)) return {queryKwargs};
+  if (pathname === adminUrl("settings/code-editor", adminPath)) {
+    return {queryKwargs, limit: 1};
+  }
+  return {includeItems: false};
 }
 
 export function isPublicPageCandidateForDynamicAdminRoute(

@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useState} from "react";
+import {useCallback, useEffect, useRef, useState} from "react";
 
 interface AdminCollectionState<T> {
   data: T | null;
@@ -10,13 +10,18 @@ interface AdminCollectionState<T> {
 export function useAdminCollection<T>(
   url: string,
   fallbackError: string,
+  initialData?: T,
 ): AdminCollectionState<T> {
-  const [data, setData] = useState<T | null>(null);
+  const initialUrl = useRef(initialData === undefined ? null : url);
+  const [data, setData] = useState<T | null>(initialData ?? null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(initialData === undefined);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    // Skip only the first load. Returning to the original filter must refetch.
+    if (initialUrl.current === url && attempt === 0) return;
+    initialUrl.current = null;
     const controller = new AbortController();
     setLoading(true);
     setError(null);

@@ -17,7 +17,7 @@ if (!feedContent || !onboardingResult) {
   {onboardingResult}
   pageTitle="Pages"
 >
-  <PagesApp client:only="react">
+  <PagesApp client:only="react" initialData={Astro.locals.adminCollection?.pages}>
     <AdminPageFallback slot="fallback" kind="list" />
   </PagesApp>
 </AdminShell>

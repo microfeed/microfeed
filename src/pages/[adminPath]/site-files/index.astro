@@ -11,7 +11,7 @@ if (!feedContent || !onboardingResult) {
 ---
 
 <AdminShell activeNavItem={NAV_ITEMS.SITE_FILES} documentTitle="Site Files | microfeed.org" {feedContent} {onboardingResult} pageTitle="Site Files">
-  <SiteFilesApp client:only="react">
+  <SiteFilesApp client:only="react" initialData={Astro.locals.adminCollection?.siteFiles}>
     <AdminPageFallback slot="fallback" kind="list" />
   </SiteFilesApp>
 </AdminShell>

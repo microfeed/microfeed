@@ -52,11 +52,12 @@ export function SiteFilesList({files}: {files: AdminSiteFileSummary[]}) {
   );
 }
 
-export default function SiteFilesApp() {
+export default function SiteFilesApp({initialData}: {initialData?: AdminSiteFileListResponse}) {
   const {data, error, loading, retry} =
     useAdminCollection<AdminSiteFileListResponse>(
       ADMIN_URLS.ajaxSiteFiles(),
       "Could not load Site Files.",
+      initialData,
     );
   if (!data) {
     return error

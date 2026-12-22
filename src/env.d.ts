@@ -63,6 +63,7 @@ declare global {
 
   namespace App {
     interface Locals {
+      adminCollection?: import("@/shared/AdminCollections").InitialAdminCollection;
       adminProtection?: AdminProtectionStatus;
       authSession?: import("better-auth").Session;
       authUser?: import("better-auth").User;

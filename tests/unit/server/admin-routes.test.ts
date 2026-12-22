@@ -1,7 +1,7 @@
 import {describe, expect, it} from "vitest";
 
 import {
-  isAdminCollectionListPath,
+  adminFeedQuery,
   isExistingItemEditorPath,
   isPublicPageCandidateForDynamicAdminRoute,
 } from "@/server/admin-routes";
@@ -50,27 +50,21 @@ describe("admin item routes", () => {
   });
 });
 
-describe("admin collection routes", () => {
+describe("admin feed queries", () => {
   it.each([
-    "/admin/items/list/",
-    "/admin/pages/",
-    "/admin/site-files/",
-  ])("loads %s as an AJAX-backed collection shell", (pathname) => {
-    expect(isAdminCollectionListPath(pathname)).toBe(true);
+    "", "items/list/", "items/new/", "pages/", "site-files/", "tags/",
+    "api/", "settings/", "channels/primary/", "webhooks/", "mcp/",
+    "settings/code-editor/extra/", "feed/json/extra/",
+  ])("does not request a default feed of item bodies for /studio/%s", (path) => {
+    expect(adminFeedQuery(`/studio/${path}`, "studio").includeItems).toBe(false);
   });
 
-  it.each([
-    "/admin/items/list/extra/",
-    "/admin/pages/new/",
-    "/admin/pages/page-id/",
-    "/admin/site-files/new/",
-    "/admin/settings/",
-  ])("keeps %s on its existing server data path", (pathname) => {
-    expect(isAdminCollectionListPath(pathname)).toBe(false);
-  });
-
-  it("supports a custom admin path", () => {
-    expect(isAdminCollectionListPath("/studio/pages/", "studio")).toBe(true);
-    expect(isAdminCollectionListPath("/admin/pages/", "studio")).toBe(false);
+  it("keeps the JSON feed paginated and the code preview limited to one item", () => {
+    const json = adminFeedQuery("/studio/feed/json/", "studio");
+    const preview = adminFeedQuery("/studio/settings/code-editor/", "studio");
+    expect(json.includeItems).not.toBe(false);
+    expect(json.limit).toBeUndefined();
+    expect(preview).toEqual({...json, limit: 1});
+    expect(adminFeedQuery("/studio/feed/json/").includeItems).toBe(false);
   });
 });

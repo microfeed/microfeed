@@ -24,7 +24,11 @@ const THIRTY_DAYS = 60 * 60 * 24 * 30;
 export function createMicrofeedAuth(
   runtimeEnv: Env,
   request: Request,
-  options: {mcpEnabled?: boolean; resourceBinding?: OAuthResourceBinding} = {},
+  options: {
+    dashboardSession?: boolean;
+    mcpEnabled?: boolean;
+    resourceBinding?: OAuthResourceBinding;
+  } = {},
 ) {
   const url = new URL(request.url);
   const origin = url.origin;
@@ -42,6 +46,12 @@ export function createMicrofeedAuth(
     },
     advanced: {
       cookiePrefix: "microfeed",
+      // D1 migrations own the schema. Keep validation on sign-in, but avoid
+      // introspecting every table on each request-scoped session lookup.
+      // Join the user without caching sessions so revocation is immediate.
+      database: options.dashboardSession
+        ? {joins: true, validateSchema: false}
+        : undefined,
       ipAddress: {
         ipAddressHeaders: ["cf-connecting-ip"],
       },

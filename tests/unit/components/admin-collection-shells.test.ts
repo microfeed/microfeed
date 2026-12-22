@@ -7,7 +7,7 @@ const routeSource = (path: string) => readFile(
 );
 
 describe("admin collection shells", () => {
-  it("renders lightweight shells and lets client islands fetch list data", async () => {
+  it("keeps full item bodies and page queries out of the client island routes", async () => {
     const [items, pages, siteFiles] = await Promise.all([
       routeSource("items/list"),
       routeSource("pages"),

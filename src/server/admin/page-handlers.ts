@@ -10,11 +10,10 @@ import {
 import {jsonResponse} from "@/server/http";
 import FeedDb from "@/server/feed/FeedDb";
 import {
-  activeThemeSupportsPages,
+  adminPageListing,
   createPage,
   deletePage,
   getPageById,
-  listAdminPageSummaries,
   PageConflictError,
   PageRequestError,
   PageThemeUnsupportedError,
@@ -53,12 +52,8 @@ function database(request: Request): FeedDb {
 
 export const listAdminPages: APIRoute = async () => {
   try {
-    const [items, themeSupportsPages] = await Promise.all([
-      listAdminPageSummaries(env.FEED_DB),
-      activeThemeSupportsPages(env.FEED_DB),
-    ]);
     return jsonResponse(
-      {items, themeSupportsPages},
+      await adminPageListing(env.FEED_DB),
       {headers: {"cache-control": "private, no-store"}},
     );
   } catch (error) {

@@ -1,8 +1,11 @@
 import {env} from "cloudflare:workers";
 import {hashPassword} from "better-auth/crypto";
 import {oauthProviderAuthServerMetadata} from "@better-auth/oauth-provider";
-import {beforeEach, describe, expect, it} from "vitest";
+import type {APIContext} from "astro";
+import {beforeEach, describe, expect, it, vi} from "vitest";
 
+import {onRequest} from "@/middleware";
+import FeedDb from "@/server/feed/FeedDb";
 import {createMicrofeedAuth} from "@/server/auth/better-auth";
 import {createPasskeyStepUpCookie} from "@/server/auth/account-security";
 import {decideApiRequest} from "@/server/api/access";
@@ -228,6 +231,51 @@ async function authorizeConnection(
 beforeEach(seedOwner);
 
 describe("Better Auth on Workers with D1", () => {
+  it("loads only the live session and shell data and immediately honors revocation", async () => {
+    const cookie = await ownerCookie();
+    const visit = async (path: string) => {
+      const request = authRequest(path, {headers: {cookie}});
+      const context = {request, url: new URL(request.url), params: {}, locals: {}} as APIContext;
+      const response = await onRequest(context, async () => new Response("dashboard", {
+        headers: {"Server-Timing": "existing;dur=1"},
+      })) as Response;
+      return {response, locals: context.locals};
+    };
+    await new FeedDb(env, authRequest("/admin/")).getContent();
+    const queries = vi.spyOn(env.FEED_DB, "prepare");
+    try {
+      const {response, locals} = await visit("/admin/settings/");
+      expect(response.status).toBe(200);
+      expect(locals.authUser?.email).toBe("owner@example.com");
+      expect(locals.authSession?.userId).toBe("owner-id");
+      expect(locals.feedContent?.channel).toBeDefined();
+      expect(locals.feedContent?.items).toBeUndefined();
+      // One joined lookup plus the two statements in the shared feed batch.
+      expect(queries).toHaveBeenCalledTimes(3);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      const timing = response.headers.get("server-timing");
+      for (const metric of ["existing", "mf_auth", "mf_feed", "mf_route", "mf_total"]) {
+        expect(timing).toMatch(new RegExp(`${metric};dur=\\d+`));
+      }
+      expect(timing).not.toContain("mf_collection");
+    } finally {
+      queries.mockRestore();
+    }
+    const pages = await visit("/admin/pages/");
+    expect(pages.locals.adminCollection?.pages?.items).toBeDefined();
+    expect(pages.response.headers.get("server-timing")).toContain("mf_collection;dur=");
+    const ajax = await visit("/admin/ajax/items/");
+    expect(ajax.locals.feedDb).toBeUndefined();
+    expect(ajax.response.headers.get("server-timing")).not.toContain("mf_feed");
+
+    await env.FEED_DB.prepare("DELETE FROM auth_session").run();
+    const denied = await visit("/admin/pages/");
+    expect(denied.response.status).toBe(302);
+    expect(denied.response.headers.has("server-timing")).toBe(false);
+    expect(denied.locals.adminCollection).toBeUndefined();
+    expect((await visit("/admin/ajax/items/")).response.status).toBe(401);
+  });
+
   it("publishes same-origin authorization metadata without registration or owner data", async () => {
     const request = authRequest(
       "/.well-known/oauth-authorization-server/api/auth",

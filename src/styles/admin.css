@@ -443,6 +443,33 @@ a {
   animation: none;
 }
 
+#admin-navigation-loading,
+#admin-page-content[aria-busy="true"],
+body:has(#admin-page-content[aria-busy="true"]) [data-admin-page-actions] {
+  display: none;
+}
+
+#admin-page-content[aria-busy="true"] + #admin-navigation-loading {
+  display: flex;
+}
+
+body:has(#admin-page-content[aria-busy="true"]) #admin-sidebar {
+  nav a:not([aria-current="page"]) {
+    background: transparent;
+    color: var(--sidebar-foreground);
+  }
+
+  nav a:not([aria-current="page"])::before {
+    display: none;
+  }
+
+  a[aria-current="page"] {
+    background: var(--sidebar-accent);
+    color: var(--sidebar-accent-foreground);
+    box-shadow: inset 3px 0 var(--color-brand-light);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
