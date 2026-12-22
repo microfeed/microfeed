@@ -27,13 +27,14 @@ Expected result: a new archive at the requested path. Existing output files are
 not overwritten. Store the archive like private site data; it can contain
 unpublished content and media.
 
-App-access connections, temporary CLI credentials, and dashboard sessions are
-intentionally not portable. Run `npx @microfeed/cli login <restored-site-url>`
-before managing restored content.
+After a restore, sign in again and reconnect apps. The archive excludes
+dashboard sessions, access and refresh tokens, and app consents. Run
+`npx @microfeed/cli login <restored-site-url>` before using the content CLI.
 
-Approved API app names, callbacks, scopes, and enabled states are portable.
-Access/refresh tokens and consents are cleared, and content sync history is
-rebuilt. Apps reconnect and bootstrap their local content cache after restore.
+The restored site keeps custom API app registrations and uses the current
+microfeed release's connection details for official apps. A restore starts
+new sync history. Apps that [sync items and tags](/api/local-clients/)
+need to download a fresh copy before resuming incremental updates.
 
 ## Test a production snapshot locally
 

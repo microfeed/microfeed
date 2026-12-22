@@ -3,26 +3,39 @@ title: Dashboard tour
 description: Learn where to publish content, edit channel details, configure settings, and reach public feeds.
 ---
 
-The Admin dashboard is the private control room for one microfeed channel. Its
-left navigation stays consistent while the main panel changes for each task.
+Use the Admin dashboard to manage one microfeed channel. Choose a section in
+the sidebar, or open the menu on a small screen. The address and heading
+change as soon as you switch sections. A spinner shows which page is loading.
+You can choose another section while you wait or use your browser's Back
+button to return to the previous page. If the wait is unusually long,
+[check what took time to load](/manage/troubleshooting/#a-dashboard-page-takes-a-long-time-to-load).
 
 <img width="3400" height="2358" alt="Screenshot 2026-11-23 at 4 18 22 PM" src="https://github.com/user-attachments/assets/5e88430a-0da1-46c7-a5e3-996022311dea" />
 
-
-
 ## Main areas
 
-**Add item** opens the publishing form. Use it for a post, external URL, image,
-audio, video, or document.
+**Home** shows the setup checklist and links to your public feeds.
 
-**See all items** lists everything in the channel. Sort the list, open a public
-page, or edit an existing item.
+**[Add new item](/dashboard/publish/)** opens the publishing form for a post,
+external URL, image, audio, video, or document.
 
-**Edit channel** manages the channel image, title, publisher, website,
-categories, language, and description.
+**[Edit channel](/dashboard/edit-channel/)** manages the channel image, title,
+publisher, website, categories, language, and description.
 
-**API** opens a dedicated area for availability, API keys, an interactive
-browser explorer, and public API documentation formats.
+**See all items** lets you filter by publication status, sort the list, open
+a public page, or edit an existing item.
+
+**[Pages](/dashboard/pages-search-and-site-files/#create-a-page)** manages
+standalone pages such as About and their order in the website navigation.
+
+**[Tags](/dashboard/tags/)** groups items by topic. Tag names and descriptions
+are public even when no published items use them.
+
+**[Site files](/dashboard/pages-search-and-site-files/#edit-site-files)** lets
+you edit and publish files such as `/robots.txt` at the root of your site.
+
+**[API](/api/)** lets you enable integrations, manage API keys, test requests
+in API Explorer, and publish the API reference.
 
 **MCP Server** enables OAuth access for compatible AI apps and provides your
 site's `/mcp/` connection URL. It has its own switch and requires built-in
@@ -50,11 +63,12 @@ The channel control at the top of the sidebar links directly to the public
 website, RSS feed, and JSON feed. The top bar also contains item search, theme,
 and user menus. Select **Search** or press <kbd>Command</kbd>+<kbd>K</kbd> on a
 Mac or <kbd>Ctrl</kbd>+<kbd>K</kbd> elsewhere. The dialog first shows the five
-most recently updated items; type at least two characters to search titles.
-[**Account settings**](/manage/domains-and-access/#change-your-built-in-login)
-in the user menu manages login identity, passkeys, dashboard sessions, and
-MCP app grants and microfeed CLI computer connections. On small screens, the
-menu button opens the sidebar as a drawer.
+most recently updated items. Type at least two characters to search titles.
+
+Open [**Account settings**](/manage/domains-and-access/#review-account-security)
+in the user menu to manage your login, passkeys, and sessions. With built-in
+login, use **App access** to review or revoke connections from approved apps,
+MCP clients, and the microfeed CLI.
 
 ## Light and dark dashboard themes
 

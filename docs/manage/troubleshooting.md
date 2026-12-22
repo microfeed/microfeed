@@ -47,6 +47,33 @@ Confirm the dashboard path and authentication state in the status report. Use
 `npx @microfeed/cli manage auth reset-password` for built-in login. If Cloudflare Access is
 also enabled, test each layer and logout flow in a private browser window.
 
+## A dashboard page takes a long time to load
+
+When you switch sections, the new page title and a spinner appear while the
+server loads the data. If a list shows **Retry**, try it once. Before
+reloading an editor, make sure it says **All changes saved**.
+
+If the delay keeps happening, open your browser's developer tools and select
+**Network**. Switch sections again, select the request for the destination
+page, and look for `Server-Timing` in the response headers. Each `dur` value
+is in milliseconds.
+
+| Metric | What microfeed measured |
+| --- | --- |
+| `mf_auth` | Checking the built-in login session |
+| `mf_feed` | Loading the channel, settings, and any feed data the page needs |
+| `mf_collection` | Loading the initial list of items, Pages, tags, or Site Files |
+| `mf_route` | Preparing the page or request handler's response |
+| `mf_total` | Elapsed server time across the measured steps |
+
+Only the steps used by that request appear. Some run together, so avoid adding
+the numbers. If `mf_total` is close to the browser's request time, look for
+the longest server step. If it is much shorter, check the browser's network
+timings for delays connecting or downloading the response.
+
+If you report the delay, include the two section names and the timing values.
+Keep cookies, full headers, and network logs private.
+
 ## The dashboard saves, but public content is missing
 
 Check the channel’s **Site access** setting, the item’s visibility, and the exact
@@ -55,11 +82,14 @@ intentionally returns not-found responses for all non-admin routes.
 
 ## API routes return 404 or 401
 
-A 404 usually means API access is disabled, or public API docs are not
-published for a documentation URL. Check **API → API Settings** in the
-dashboard. A 401 on an integration endpoint means the request did not send a
-currently active API key as `Authorization: Bearer <api-key>`. If a key was
-rotated or revoked, update the integration immediately.
+For a **404**, check **API → API Settings**. API access must be enabled.
+Documentation URLs also require **Publish API docs**. If an approved app
+cannot discover the site at `/.well-known/microfeed`, check that
+[built-in login](/manage/domains-and-access/#enable-built-in-login) is active.
+
+For a **401**, check the [Bearer credential](/api/authentication/). Update
+the integration if its named key was rotated or revoked. For an approved
+app, refresh its access token or [reconnect in the browser](/api/local-clients/).
 
 ## Webhook deliveries fail or stop
 

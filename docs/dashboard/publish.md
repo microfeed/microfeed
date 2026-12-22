@@ -13,7 +13,7 @@ dashboard, followed by examples for working with an agent.
 
 ## Create an item
 
-1. Select **Add item** in the dashboard navigation.
+1. Select **Add new item** in the dashboard navigation.
 2. Choose the item type or media fields appropriate for the content.
 3. Add a clear title and description. The visual editor supports formatted
    text; the HTML source view is available when you need direct markup.
