@@ -77,6 +77,7 @@ interface ItemTableRow {
 }
 
 interface Props {
+  initialData?: AdminItemListResponse;
   itemsPerPage: number;
   publicBucketUrl: string;
 }
@@ -574,7 +575,7 @@ function collectionUrl(search: string, itemsPerPage: number): string {
   return `${ADMIN_URLS.ajaxItems()}?${parameters.toString()}`;
 }
 
-export default function AllItemsApp({itemsPerPage, publicBucketUrl}: Props) {
+export default function AllItemsApp({initialData, itemsPerPage, publicBucketUrl}: Props) {
   const [search, setSearch] = useState(() =>
     typeof window === "undefined" ? "" : window.location.search
   );
@@ -583,6 +584,7 @@ export default function AllItemsApp({itemsPerPage, publicBucketUrl}: Props) {
     useAdminCollection<AdminItemListResponse>(
       endpoint,
       "Could not load items.",
+      initialData,
     );
   const data = useMemo(
     () => tableRows(listing?.items ?? [], publicBucketUrl),

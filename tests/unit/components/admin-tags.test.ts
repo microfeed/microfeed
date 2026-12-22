@@ -50,9 +50,9 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function render() {
+function render(props: React.ComponentProps<typeof TagsApp> = {}) {
   hooks.cursor = 0;
-  return TagsApp();
+  return TagsApp(props);
 }
 
 function findOptional(node: React.ReactNode, predicate: (node: React.ReactElement<any>) => boolean): React.ReactElement<any> | undefined {
@@ -84,6 +84,13 @@ async function mount() {
 }
 
 describe("tag dashboard editing", () => {
+  it("uses tags delivered with the page without an extra request on mount", () => {
+    const tree = render({initialData: {items: [tag]}});
+    hooks.effects.splice(0).forEach(effect => effect());
+    expect(tagRequest).not.toHaveBeenCalled();
+    expect(find(tree, element => element.props["aria-label"] === "Edit News")).toBeDefined();
+  });
+
   it("opens Add and Edit in the same modal, discards cancelled drafts, and saves by immutable ID", async () => {
     vi.mocked(tagRequest).mockResolvedValue({items: [tag]});
     let tree = await mount();

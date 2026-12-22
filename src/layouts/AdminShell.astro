@@ -2,6 +2,7 @@
 import {env} from "cloudflare:workers";
 import "@fontsource-variable/geist";
 import {ClientRouter} from "astro:transitions";
+import {LoaderCircleIcon} from "lucide-react";
 
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminApiSidebar from "@/components/admin/api/AdminApiSidebar";
@@ -210,6 +211,7 @@ const webhookSidebar: AdminWebhookSidebarData | undefined = webhookNavigation
   <body class="lg:h-full lg:overflow-hidden">
     <div class="min-h-svh bg-admin-canvas lg:flex lg:h-svh lg:min-h-0 lg:gap-3 lg:overflow-hidden">
       <aside
+        id="admin-sidebar"
         class:list={[
           "sticky top-0 hidden h-svh shrink-0 overflow-hidden bg-sidebar lg:block",
           settingsNavigation || apiNavigation || accountNavigation || webhookNavigation ? "w-[19rem]" : "w-[17rem]",
@@ -251,6 +253,10 @@ const webhookSidebar: AdminWebhookSidebarData | undefined = webhookNavigation
             <slot />
           </div>
         </main>
+        <div id="admin-navigation-loading" role="status" class="items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
+          <LoaderCircleIcon aria-hidden="true" className="size-5 text-brand-light motion-safe:animate-spin" />
+          <span id="admin-navigation-status"></span>
+        </div>
       </section>
     </div>
 
@@ -264,11 +270,9 @@ const webhookSidebar: AdminWebhookSidebarData | undefined = webhookNavigation
     />
 
     <script>
-      import {
-        adminUrl,
-        browserAdminPath,
-        isAdminPathname,
-      } from "@/shared/AdminPath";
+      import {navigate} from "astro:transitions/client";
+      import {prepareAdminNavigation} from "@/client/AdminNavigationProgress";
+      import {browserAdminPath} from "@/shared/AdminPath";
       import {nativeWebMcpAvailable} from
         "@/client/webmcp/feature-detection";
 
@@ -287,31 +291,11 @@ const webhookSidebar: AdminWebhookSidebarData | undefined = webhookNavigation
         await (await webMcpAdminModule).reconcileAdminWebMcpTools();
       };
 
-      const staysInProtectedAdmin = (destination: URL) => {
-        const configuredAdminPath = browserAdminPath();
-        const loginPath = adminUrl("login", configuredAdminPath);
-        const goesToLogin =
-          destination.pathname === loginPath.slice(0, -1) ||
-          destination.pathname.startsWith(loginPath);
-        return isAdminPathname(destination.pathname, configuredAdminPath) &&
-          !goesToLogin;
-      };
-
       document.addEventListener("astro:before-preparation", (event) => {
-        if (!staysInProtectedAdmin(event.to)) {
-          event.preventDefault();
-          return;
-        }
-
-        const loadDestination = event.loader;
-        event.loader = async () => {
-          await loadDestination();
-          if (!staysInProtectedAdmin(event.to)) {
-            event.preventDefault();
-          }
-        };
+        prepareAdminNavigation(event, browserAdminPath(), navigate);
       });
       document.addEventListener("astro:page-load", () => {
+        if (document.getElementById("admin-page-content")?.hasAttribute("aria-busy")) return;
         void reconcileWebMcp().catch((error) => console.warn(
           "microfeed could not register WebMCP tools.",
           error,

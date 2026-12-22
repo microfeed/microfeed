@@ -5,6 +5,21 @@ import {
 import type {ItemOrder, ItemSort} from "./ItemPagination";
 import type {PageRecord} from "./Pages";
 import type {SiteFileMediaType} from "./SiteFiles";
+import type {TagRecord} from "./Tags";
+
+export const ADMIN_TAG_LIST_LIMIT = 50;
+
+export interface TagList {
+  items: TagRecord[];
+  next_cursor?: string;
+}
+
+export interface InitialAdminCollection {
+  items?: AdminItemListResponse;
+  pages?: AdminPageListResponse;
+  siteFiles?: AdminSiteFileListResponse;
+  tags?: TagList;
+}
 
 export interface AdminItemMediaSummary {
   category?: string;

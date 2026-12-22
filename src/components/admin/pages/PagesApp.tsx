@@ -396,11 +396,12 @@ export function PagesList({
   );
 }
 
-export default function PagesApp() {
+export default function PagesApp({initialData}: {initialData?: AdminPageListResponse}) {
   const {data, error, loading, retry} =
     useAdminCollection<AdminPageListResponse>(
       ADMIN_URLS.ajaxPages(),
       "Could not load Pages.",
+      initialData,
     );
   if (!data) {
     return error

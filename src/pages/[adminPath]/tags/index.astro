@@ -7,5 +7,7 @@ const {feedContent, onboardingResult} = Astro.locals;
 if (!feedContent || !onboardingResult) throw new Error("Admin feed context was not initialized.");
 ---
 <AdminShell activeNavItem={NAV_ITEMS.TAGS} documentTitle="Tags | microfeed.org" {feedContent} {onboardingResult} pageTitle="Tags">
-  <TagsApp client:only="react"><AdminPageFallback slot="fallback" kind="list" /></TagsApp>
+  <TagsApp client:only="react" initialData={Astro.locals.adminCollection?.tags}>
+    <AdminPageFallback slot="fallback" kind="list" />
+  </TagsApp>
 </AdminShell>

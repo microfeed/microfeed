@@ -12,11 +12,12 @@ import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
 import {Textarea} from "@/components/ui/textarea";
+import {ADMIN_TAG_LIST_LIMIT} from "@/shared/AdminCollections";
 import {normalizeTagName, TAG_NAME_MAX_LENGTH, tagNameError, type TagRecord} from "@/shared/Tags";
 
-export default function TagsApp() {
-  const [list, setList] = useState<TagList>({items: []});
-  const [loading, setLoading] = useState(true);
+export default function TagsApp({initialData}: {initialData?: TagList}) {
+  const [list, setList] = useState<TagList>(initialData ?? {items: []});
+  const [loading, setLoading] = useState(!initialData);
   const [listError, setListError] = useState("");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<TagRecord>();
@@ -34,7 +35,7 @@ export default function TagsApp() {
     setListError("");
     try {
       const page = await tagRequest<TagList>(
-        `${tagAdminUrl()}?limit=50${cursor ? `&next_cursor=${encodeURIComponent(cursor)}` : ""}`,
+        `${tagAdminUrl()}?limit=${ADMIN_TAG_LIST_LIMIT}${cursor ? `&next_cursor=${encodeURIComponent(cursor)}` : ""}`,
       );
       setList(current => ({...page, items: cursor ? [...current.items, ...page.items] : page.items}));
     } catch (cause) {
@@ -44,7 +45,7 @@ export default function TagsApp() {
     }
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { if (!initialData) void load(); }, [initialData]);
 
   function openEditor(trigger: HTMLElement, tag?: TagRecord) {
     editorTrigger.current = trigger;

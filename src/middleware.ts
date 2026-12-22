@@ -8,19 +8,18 @@ import {
   isAdminPathname,
   normalizeAdminPath,
 } from "@/shared/AdminPath";
-import {STATUSES} from "@/shared/Constants";
 import {apiWebhookContextHeadersSchema} from "@/shared/ApiSchemas";
-import {itemQueryForStatusFilter} from "@/shared/ItemList";
-import {ITEM_ORDERS, ITEM_SORTS} from "@/shared/ItemPagination";
 import {
   canonicalPathname,
   resolvePublicBucketUrl,
 } from "@/shared/StringUtils";
 import {
-  isAdminCollectionListPath,
+  adminFeedQuery,
   isExistingItemEditorPath,
   isPublicPageCandidateForDynamicAdminRoute,
 } from "./server/admin-routes";
+import {loadInitialAdminCollection} from "@/server/admin/collections";
+import {AdminTiming} from "@/server/admin/timing";
 import {adminProtectionStatus} from "@/server/auth/admin-protection";
 import {
   createMicrofeedAuth,
@@ -112,7 +111,6 @@ function wantsJson(request: Request, pathname: string): boolean {
 
 const handleRequest = defineMiddleware(async (context, next) => {
   const {pathname} = context.url;
-  let authSessionHeaders: Headers | undefined;
   const adminPath = normalizeAdminPath(env.MICROFEED_ADMIN_PATH);
   const builtInAuthEnabled = builtInAdminAuthEnabled(
     env.MICROFEED_ADMIN_AUTH_MODE,
@@ -233,6 +231,8 @@ const handleRequest = defineMiddleware(async (context, next) => {
       pathname,
     );
   } else if (isAdminPathname(pathname, adminPath)) {
+    const timing = new AdminTiming();
+    let authSessionHeaders: Headers | undefined;
     const loginPath = adminUrl("login", adminPath);
     const passwordSetupPath = isAdminPasswordSetupPath(pathname, adminPath);
     if (!builtInAuthEnabled && passwordSetupPath) {
@@ -246,10 +246,12 @@ const handleRequest = defineMiddleware(async (context, next) => {
       if (passwordSetupPath) {
         return next();
       }
-      const auth = createMicrofeedAuth(env, context.request);
-      const sessionResult = await auth.api.getSession({
-        headers: context.request.headers,
-        returnHeaders: true,
+      const sessionResult = await timing.measure("auth", () => {
+        const auth = createMicrofeedAuth(env, context.request, {dashboardSession: true});
+        return auth.api.getSession({
+          headers: context.request.headers,
+          returnHeaders: true,
+        });
       });
       const authSession = sessionResult.response;
       authSessionHeaders = sessionResult.headers;
@@ -312,73 +314,29 @@ const handleRequest = defineMiddleware(async (context, next) => {
       return new Response("Forbidden", {status: 403});
     }
 
-    if (isAdminAjax(pathname, adminPath)) {
-      const response = await next();
-      return authSessionHeaders
-        ? withAuthSessionCookies(response, authSessionHeaders)
-        : response;
-    }
-
-    // The item-edit page loads one item itself so deleted items can return a
-    // precise 404 without fetching the default list first.
-    const editingExistingItem = isExistingItemEditorPath(pathname, adminPath);
-    if (!editingExistingItem) {
-      const collectionLoadsWithAjax = isAdminCollectionListPath(
-        pathname,
-        adminPath,
-      );
-      let query;
-      let itemsOrder;
-      let itemsSort;
-      if (
-        !collectionLoadsWithAjax &&
-        pathname.startsWith(adminUrl("items/list", adminPath))
-      ) {
-        query = itemQueryForStatusFilter(
-          context.url.searchParams.get("status"),
-        );
-        itemsOrder = ITEM_ORDERS.DESC;
-        itemsSort = ITEM_SORTS.UPDATED_AT;
-      } else if (
-        pathname.startsWith(adminUrl("feed/json", adminPath))
-      ) {
-        query = {"status__!=": STATUSES.DELETED};
-      } else if (
-        pathname.startsWith(adminUrl("settings/code-editor", adminPath))
-      ) {
-        query = {"status__!=": STATUSES.DELETED};
-      }
-      const loaded = await loadFeed(
-        env,
-        context.request,
-        {
-          adminProtection: protection,
-          includeItems: !collectionLoadsWithAjax,
-          itemsOrder,
-          itemsSort,
-          ...(query
-            ? {
-                limit: pathname.startsWith(
-                  adminUrl("settings/code-editor", adminPath),
-                )
-                  ? 1
-                  : undefined,
-                queryKwargs: query,
-              }
-            : {}),
-        },
-        cache,
-      );
+    // AJAX handlers and existing item editors own their queries.
+    if (!isAdminAjax(pathname, adminPath) && !isExistingItemEditorPath(pathname, adminPath)) {
+      const feed = timing.measure("feed", () => loadFeed(env, context.request, {
+        ...adminFeedQuery(pathname, adminPath),
+        adminProtection: protection,
+      }, cache));
+      const [loaded, collection] = await Promise.all([
+        feed,
+        loadInitialAdminCollection(env.FEED_DB, context.request, adminPath, feed, timing),
+      ]);
+      context.locals.adminCollection = collection;
       context.locals.feedDb = loaded.database;
       context.locals.feedContent = loaded.content;
       context.locals.onboardingResult = loaded.onboarding;
     }
+
+    const response = await timing.measure("route", () => next());
+    return timing.apply(authSessionHeaders
+      ? withAuthSessionCookies(response, authSessionHeaders)
+      : response);
   }
 
-  const response = await next();
-  return authSessionHeaders
-    ? withAuthSessionCookies(response, authSessionHeaders)
-    : response;
+  return next();
 });
 
 export const onRequest = defineMiddleware(async (context, next) => {

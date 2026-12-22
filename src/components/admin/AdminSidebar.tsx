@@ -110,7 +110,6 @@ export default function AdminSidebar({data, onNavigate}: Props) {
               buttonVariants({size: "lg"}),
               "w-full !text-white hover:!text-white",
             )}
-            data-astro-prefetch="hover"
             href={data.newItem.url}
             onClick={onNavigate}
           >
@@ -143,7 +142,6 @@ export default function AdminSidebar({data, onNavigate}: Props) {
                   <a
                     aria-current={item.active ? "page" : undefined}
                     className={classes}
-                    data-astro-prefetch="hover"
                     href={item.url}
                     onClick={onNavigate}
                   >

@@ -25,7 +25,7 @@ const publicBucketUrl = resolvePublicBucketUrl(
   {onboardingResult}
   pageTitle="All items"
 >
-  <AllItemsApp client:only="react" {itemsPerPage} {publicBucketUrl}>
+  <AllItemsApp client:only="react" {itemsPerPage} {publicBucketUrl} initialData={Astro.locals.adminCollection?.items}>
     <AdminPageFallback slot="fallback" kind="list" />
   </AllItemsApp>
 </AdminShell>
