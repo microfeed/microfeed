@@ -3,9 +3,9 @@ title: Build an API integration
 description: Create a least-privilege credential, inspect the instance contract, test requests, and handle writes, pagination, uploads, and errors safely.
 ---
 
-Build against the generated contract from the exact microfeed instance your
-integration will call. Use a separate named credential for this integration so
-the owner can rotate or revoke it without interrupting another client.
+This guide uses a named API key for a script or service. Build against the
+generated contract from the microfeed site your integration will call. For an
+approved app, follow [Connect apps and sync content](/api/local-clients/).
 
 For a terminal or local coding agent, use the [microfeed CLI
 workflow](/automation/cli/) instead of copying a raw API key. For an
@@ -95,6 +95,10 @@ where the generated operation documents it.
 Feed and search responses can include `next_url` and `prev_url`. Follow those
 exact same-origin URLs instead of constructing or decoding cursors yourself.
 
+To maintain a local copy of items and tags, use
+[incremental sync](/api/local-clients/#build-the-local-content-mirror).
+It includes deletions and changes to tag assignments.
+
 Media upload is a three-step flow:
 
 1. Call `POST /api/v1/media_files/presigned_urls/` with the metadata required by
@@ -107,6 +111,11 @@ Media upload is a three-step flow:
 An item `image` is cover art or a thumbnail. `attachments[0]` is its one main
 audio, video, document, image, or external attachment and becomes the RSS
 enclosure. Do not log or persist the prepared upload URL.
+
+When updating an item with `PUT /api/v1/items/<item-id>/`, omit
+`attachments` to keep the existing enclosure. Send one attachment to replace
+it, or send `{"attachments": []}` to remove it. The cover image stays unchanged
+unless you also update `image`.
 
 For a video upload, include the existing item's ID and set `type` to
 `video/mp4` for MP4, `video/webm` for WebM, or `video/quicktime` for MOV.

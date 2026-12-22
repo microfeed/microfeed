@@ -16,7 +16,7 @@ and event-driven workflows.
 | Tool | Direction | Use it for | Authentication |
 | --- | --- | --- | --- |
 | **[MCP](./mcp/)** | AI app → microfeed | Let a desktop or hosted AI app search, create, edit, publish, and delete content through named tools. | Browser-approved OAuth read and write scopes. Enable MCP separately in the dashboard. |
-| **API** | Your integration → microfeed | Pull current content and create, update, or delete content. | A named, least-privilege `mf_…` API key. |
+| **[API](/api/)** | Your integration → microfeed | Read, sync, create, update, or delete content. | A named API key for a service or a scoped OAuth access token for an approved app. |
 | **Webhooks** | microfeed → your receiver | Receive a push notification whenever subscribed content changes. | A per-endpoint `whsec_…` signing secret verifies the request; it does not grant API access. |
 | **`@microfeed/cli`** | Local terminal or agent → microfeed API | Manage content through task-oriented commands without handling a raw API key. It is a more agent-friendly wrapper around the API. | Browser authorization stored and refreshed by the CLI. |
 | **WebMCP** | Protected dashboard ↔ browser agent | Read Items and Pages, open an editor, and save only the visible new or unpublished draft. | The existing built-in login or Cloudflare Access session; the native browser mediates tool use. |
@@ -51,6 +51,11 @@ one-time editorial migrations, or other jobs that already know when to run.
 Use [`npx @microfeed/cli manage snapshot`](/manage/backups-and-migrations/) for portable whole-site
 backups and restores. Read the [API overview](../api/) and create one named
 credential with only the required read or write permissions.
+
+To keep a local index of items and tags up to date, use
+[incremental sync](/api/local-clients/#build-the-local-content-mirror).
+Save the cursor with each batch so the next run can pick up changes and
+deletions since the last successful run.
 
 If a service must react immediately to a change, add a webhook instead of
 polling. The receiver should acknowledge the webhook quickly, save durable

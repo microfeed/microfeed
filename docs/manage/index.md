@@ -29,8 +29,9 @@ If the Cloudflare terms below are unfamiliar, start with
 | Back up or restore a whole site | `npx @microfeed/cli manage snapshot <action>` |
 | Plan removal without changing anything | `npx @microfeed/cli manage destroy --dry-run` |
 
-Content integrations are configured inside the dashboard’s **API** area. They
-use named API keys and do not reuse the dashboard password or Cloudflare login.
+Enable content integrations under **API → API Settings** in the dashboard.
+Use a [named API key](/api/authentication/) for a service or
+[browser authorization](/api/local-clients/) for an approved app.
 
 ## Safe working habits
 

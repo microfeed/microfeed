@@ -109,11 +109,24 @@ read and write scopes and approve it in the browser. Select that connection
 in your chat and remove the stale duplicate from your app. Existing grants
 retain the permissions you originally approved.
 
+## Keep a local copy of items and tags
+
+An MCP client with `content:read` can call `sync_content` even when REST API
+access is off. Start without a cursor, apply each page of changes and
+deletions, and save its `cursor`. Continue while `has_more` is true. Use the
+last cursor on the next refresh.
+
+The result includes unpublished items. Keep the copy private. Pages, Site
+Files, and media files are outside the sync operation. See
+[how to store changes and recover from a reset](/api/local-clients/#build-the-local-content-mirror).
+
 ## Work with media
 
 Media uploads require [enabled media storage](/dashboard/media-and-feeds/)
 and an app that can upload file bytes over HTTP. Tell the app whether a file
-is an inline image, item cover art, or the item's main media attachment.
+is an inline image or video, item cover art, or the item's main media
+attachment. For a video, provide the existing item ID and use a
+[supported video format](/dashboard/publish/#upload-media).
 
 The `prepare_media_upload` tool returns a temporary upload URL and a permanent
 `media_url`. The app uploads the bytes to the temporary URL using HTTP PUT,

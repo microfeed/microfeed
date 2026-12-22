@@ -1,128 +1,70 @@
-</br>
-</br>
 <div align="center">
   <a href="https://www.microfeed.org/" target="_blank">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://user-images.githubusercontent.com/1719237/210119945-50e1d444-2d12-43d2-a96d-65bdbccecb70.png">
-    <img src="https://user-images.githubusercontent.com/1719237/207514210-99ddbd03-f8f0-410a-96c8-80da1afb804d.png" width="280" alt="Logo"/>
+    <img src="https://user-images.githubusercontent.com/1719237/207514210-99ddbd03-f8f0-410a-96c8-80da1afb804d.png" width="280" alt="microfeed"/>
   </picture>
   </a>
 </div>
 
-<h1 align="center">microfeed: an agentic cms self-hosted on cloudflare</h1>
+<h1 align="center">microfeed · An agentic CMS self-hosted on Cloudflare</h1>
 
-  <p align="center">
-    <a href="https://docs.microfeed.org"><b>Docs</b></a>   
-    ·    
-    <a href="https://www.microfeed.org/api/"><b>API</b></a>   
-    ·
-    <a href="https://docs.microfeed.org/automation/mcp/"><b>MCP</b></a>
-    ·
-    <a href="https://www.npmjs.com/package/@microfeed/cli"><b>CLI</b></a>
-    ·        
-    <a href="https://github.com/microfeed/microfeed/issues/new?assignees=&labels=bug"><b>Report Bug</b></a>
-    ·
-    <a href="https://github.com/microfeed/microfeed/discussions/new?category=ideas"><b>Request Feature</b></a>
-    ·
-    <a href="mailto:support@microfeed.org"><b>Email Us Privately</b></a>
-  </p>
+<p align="center">
+  <a href="https://docs.microfeed.org"><b>Docs</b></a>
+  ·
+  <a href="https://www.microfeed.org/api/v1/"><b>API</b></a>
+  ·
+  <a href="https://docs.microfeed.org/automation/mcp/"><b>MCP</b></a>
+  ·
+  <a href="https://www.npmjs.com/package/@microfeed/cli"><b>CLI</b></a>
+  ·
+  <a href="https://github.com/microfeed/microfeed/issues/new?assignees=&labels=bug"><b>Report Bug</b></a>
+  ·
+  <a href="https://github.com/microfeed/microfeed/discussions/new?category=ideas"><b>Request Feature</b></a>
+  ·
+  <a href="mailto:support@microfeed.org"><b>Email Us Privately</b></a>
+</p>
 
-Welcome to microfeed, a lightweight content management system (CMS) self-hosted on Cloudflare.
-With microfeed, you can easily publish a variety of content such as audios, videos, photos, documents, blog posts,
-and external URLs to a feed in the form of web, RSS, and JSON. It's the perfect solution for tech-savvy individuals who
-want to self-host their own CMS without having to run their own servers.
+Publish once to a website, RSS feed, and [JSON Feed](https://www.jsonfeed.org/).
+microfeed runs in your Cloudflare account. You can write in the browser,
+publish from a terminal, or connect an AI assistant to help prepare drafts.
 
-Manage content through the [Admin UI](https://docs.microfeed.org/dashboard/),
-the official [CLI](https://www.npmjs.com/package/@microfeed/cli),
-experimental browser [WebMCP](https://docs.microfeed.org/content-management/webmcp/),
-or each instance's remote [MCP server](https://docs.microfeed.org/automation/mcp/).
+See the same photo collection as a [website](https://llamacorn.listennotes.com/),
+[RSS feed](https://llamacorn.listennotes.com/rss/), and
+[JSON Feed](https://llamacorn.listennotes.com/json/).
 
-microfeed is built by [Listen Notes](https://www.listennotes.com/) and is hosted on Cloudflare's [Workers](https://workers.cloudflare.com/),
-[R2](https://www.cloudflare.com/products/r2/), and [D1](https://developers.cloudflare.com/d1/).
+[Install microfeed](#-installation) · [Start publishing](#%EF%B8%8F-start-publishing) · [Explore the features](#-features)
 
-If you have any questions or feedback, please don't hesitate to reach out to us at support@microfeed.org. We'd love to hear from you!
+Built by [Listen Notes](https://www.listennotes.com/).
 
 ## 📚 Table of contents
 [![CI](https://github.com/microfeed/microfeed/actions/workflows/ci.yml/badge.svg)](https://github.com/microfeed/microfeed/actions/workflows/ci.yml)
 [![Email us](https://img.shields.io/badge/Email-support%40microfeed.org-blue)](mailto:support@microfeed.org)
 
-* [⭐️ How it works](#%EF%B8%8F-how-it-works)
 * [🚀 Installation](#-installation)
   * [Quickstarts](#quickstarts)
   * [Different ways to deploy](#different-ways-to-deploy)
   * [Advanced](#advanced)
 * [✍️ Start publishing](#%EF%B8%8F-start-publishing)
   * [Connect an AI app with MCP](#connect-an-ai-app-with-mcp)
+  * [Change the public theme](#change-the-public-theme)
+* [⭐️ How it works](#%EF%B8%8F-how-it-works)
 * [✨ Features](#-features)
 * [💻 FAQs](#-faqs)
 * [💪 Contributions](#-contributions)
 * [🛡️ License](#%EF%B8%8F-license)
 
-## ⭐️ How it works
-
-Since the 1990s, a significant portion of the web has been powered by feeds.
-People (and bots) publish items to a feed, and others can subscribe to that feed to receive new content.
-
-microfeed makes it easy for individuals to self-host their own feed on Cloudflare, including but not limited to
-* a podcast feed of audios
-* a blog feed of posts
-* an Instagram-like feed of images (e.g., [llamacorn.listennotes.com](https://llamacorn.listennotes.com/), [brand-assets.listennotes.com](https://brand-assets.listennotes.com/))
-* a YouTube-like feed of videos
-* a personal website with custom links
-* a content curation feed of external news article urls
-* a marketing site with updates and press coverage (e.g., [microfeed.org](https://www.microfeed.org/))
-* a headless CMS with a GUI dashboard, RSS Feed, JSON Feed, API, [MCP server](https://docs.microfeed.org/automation/mcp/), Webhooks, and [`@microfeed/cli`](https://www.npmjs.com/package/@microfeed/cli). Explore the public demo’s [interactive API docs](https://www.microfeed.org/api/v1/), [OpenAPI JSON](https://www.microfeed.org/api/v1/openapi.json) and [YAML](https://www.microfeed.org/api/v1/openapi.yaml), or agent-ready [llms.txt](https://www.microfeed.org/api/v1/llms.txt) and [llms-full.txt](https://www.microfeed.org/api/v1/llms-full.txt).
-* a themeable publishing platform with immutable D1-backed versions, isolated Admin drafts and previews, GitHub installation through `npx @microfeed/cli manage theme`, and the standalone [`@microfeed/theme-kit`](https://www.npmjs.com/package/@microfeed/theme-kit) authoring CLI.
-* standalone public Pages, credential-free typeahead search with Command/Ctrl-K, and editable generated `robots.txt`, `llms.txt`, and `sitemap.xml` files.
-* a list of domain names for sale (e.g., [ListenHost.com](https://www.listenhost.com/)...)
-* a website for an entire book (e.g., [The Art of War](https://the-art-of-war.microfeed.org/))
-* a changelog website (e.g., [changelog.listennotes.com](https://changelog.listennotes.com/))
-* ...
-
-microfeed uses Cloudflare [Workers](https://workers.cloudflare.com/) to host and run the code,
-[R2](https://www.cloudflare.com/products/r2/) to host and serve media files,
-[D1](https://developers.cloudflare.com/d1/) to store metadata,
-and a built-in email and password login to protect the microfeed admin
-dashboard.
-Cloudflare provides very generous free usage quotas, making it an affordable solution for personal or small business use.
-While you will still need to pay for a domain name, hosting microfeed on Cloudflare is essentially free.
-
-With microfeed, you can publish a variety of content such as audios, videos, photos, documents, blog posts,
-and external URLs to a customizable website, an RSS feed, and a [JSON feed](https://www.jsonfeed.org/).
-Check out some examples of microfeed in action:
-* Web feed: [https://llamacorn.listennotes.com/](https://llamacorn.listennotes.com/)
-* Rss feed: [https://llamacorn.listennotes.com/rss/](https://llamacorn.listennotes.com/rss/)
-* Json feed: [https://llamacorn.listennotes.com/json/](https://llamacorn.listennotes.com/json/)
-
-microfeed provides a simple yet powerful [admin dashboard](https://docs.microfeed.org/dashboard/), 
-where you create and edit posts, upload media files, and customize how
-your site looks. If you've used WordPress before, you'll find it familiar.
-
-<img width="3400" height="2358" alt="Dashboard home" src="https://github.com/user-attachments/assets/faedf9e4-59aa-4802-847d-41f2c2ba9581" />
-
-
-Each instance includes a remote [MCP server](https://docs.microfeed.org/automation/mcp/)
-for compatible AI assistants such as ChatGPT, Claude, Gemini, and Codex.
-It uses Streamable HTTP with OAuth authentication. Enable it, connect with your
-site's `/mcp/` URL, then sign in and approve permissions in your browser. With
-write access, assistants can create drafts, publish items, and manage Pages,
-tags, and Site Files.
-
-For terminal-based content management, the official
-[`@microfeed/cli`](https://www.npmjs.com/package/@microfeed/cli) lets a local
-AI agent create, update, and delete items; upload media files like images, audios, videos and documents. 
-Run it from any folder with `npx @microfeed/cli`. If you have Git-cloned the
-microfeed source repository and installed its dependencies, `yarn microfeed`
-is a shortcut that runs the repository's local CLI version.
-
-[Back to 📚TOC](#-table-of-contents)
-
 ## 🚀 Installation
 
 ### Quickstarts
 
-Open a local AI coding agent such as Codex, Claude Code, or Cursor, then paste
-this prompt:
+To deploy from your computer, you need [Node.js 22.12 or newer](https://nodejs.org/) with
+npm, a [Cloudflare account](https://dash.cloudflare.com/sign-up), and an email
+address for the dashboard login. You can start on a free
+[`workers.dev` address](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)
+and add a custom domain later.
+
+**With a local AI agent**, paste this prompt into Codex, Claude Code, Cursor, or another coding assistant.
 
 ```text
 Deploy microfeed to Cloudflare. Start by running `npx @microfeed/cli manage`,
@@ -131,32 +73,40 @@ then follow its instructions until deployment is verified.
 
 https://github.com/user-attachments/assets/96c73a94-2068-4172-9003-8bf3a262121d
 
-The agent guides the Cloudflare authorization, deployment, and verification.
-[Read the complete AI-agent guide](https://docs.microfeed.org/start-here/ai-agent/).
+Stay nearby to sign in to Cloudflare and create your dashboard password in
+the browser. Keep passwords and private setup links out of the chat.
+[Follow the guided walkthrough](https://docs.microfeed.org/start-here/ai-agent/).
 
-[Back to 📚TOC](#-table-of-contents)
+**From a terminal**, run these commands one at a time from any folder to
+create a new site using the published release.
+
+```console
+npx @microfeed/cli manage accounts
+npx @microfeed/cli manage init
+```
+
+Choose the Cloudflare account and site name when prompted. With built-in
+login, open the private one-time setup link and choose your password in the
+browser. Then run the status check and confirm the site address, storage, and
+dashboard protection.
+
+```console
+npx @microfeed/cli manage status
+```
+
+Already have a site? [Update your existing installation](https://docs.microfeed.org/manage/update/).
 
 ### Different ways to deploy
 
-* **[Use a local AI agent](https://docs.microfeed.org/start-here/ai-agent/):**
-  the simplest option—start with one prompt and let the agent deploy and verify
-  the site.
-* **[Use GitHub Actions](https://docs.microfeed.org/start-here/github-actions/):**
-  deploy from a consistent hosted Ubuntu runner after configuring your fork.
-* **[Use the management CLI manually](https://docs.microfeed.org/start-here/manual/):**
-  run `npx @microfeed/cli manage` to deploy an official microfeed release, or
-  run `yarn manage` inside a Git-cloned source directory to deploy that
-  checkout—including a fork or your own modifications.
+- [Use a local AI agent](https://docs.microfeed.org/start-here/ai-agent/) to guide setup and verification.
+- [Use GitHub Actions](https://docs.microfeed.org/start-here/github-actions/) to deploy a branch from your fork without installing Node.js locally.
+- [Use the CLI manually](https://docs.microfeed.org/start-here/manual/) to deploy the published release with `npx @microfeed/cli manage` or your current source checkout with `yarn manage`.
 
-[Compare the benefits and tradeoffs](https://docs.microfeed.org/start-here/install/)
-of all three methods. Each uses Cloudflare browser authorization and the same
-guarded deployment engine.
+[Compare installation methods](https://docs.microfeed.org/start-here/install/).
 
 [Back to 📚TOC](#-table-of-contents)
 
 ### Advanced
-
-The documentation site covers advanced setup and ongoing management:
 
 * [Manage your site](https://docs.microfeed.org/manage/)
 * [Update microfeed](https://docs.microfeed.org/manage/update/)
@@ -173,15 +123,21 @@ reference](https://docs.microfeed.org/manage-cli/).
 
 ## ✍️ Start publishing
 
-Once initialization is complete, your microfeed instance is ready to use.
-Choose one of four ways to manage content:
+1. Open the dashboard address from the status report and sign in.
+2. Choose **Edit channel** to set the title and description.
+3. Select **Add new item**. Enter a title and some text. Wait for **All changes saved** and review the **Unpublished** draft.
+4. When you're ready, select **Published**. On a public site, check the item on the website, in `/rss/`, and in `/json/`.
+
+[Learn about drafts, media, and visibility](https://docs.microfeed.org/dashboard/publish/).
+
+<img width="3400" height="2358" alt="Dashboard home" src="https://github.com/user-attachments/assets/faedf9e4-59aa-4802-847d-41f2c2ba9581" />
 
 | Workflow | Use it for |
 | --- | --- |
 | **[Admin UI](https://docs.microfeed.org/dashboard/)** | Create, edit, upload media, review drafts, and publish in the visual dashboard. |
-| **[CLI](https://docs.microfeed.org/automation/cli/)** | Run content commands yourself or give a local coding agent a task through `@microfeed/cli`. Requires API access and browser authorization. |
+| **[CLI](https://docs.microfeed.org/automation/cli/)** | Run content commands yourself or give a local coding agent a task through `@microfeed/cli`. Requires built-in login, browser authorization, and API access. |
 | **[WebMCP](https://docs.microfeed.org/content-management/webmcp/)** | Let a compatible browser agent read content and edit the visible new or unpublished draft in a protected dashboard. Experimental and draft-only. |
-| **[MCP server](https://docs.microfeed.org/automation/mcp/)** | Connect an AI assistant to your instance's remote `/mcp/` endpoint over Streamable HTTP with OAuth read/write permissions. Enable it separately in the dashboard. |
+| **[MCP server](https://docs.microfeed.org/automation/mcp/)** | Connect an AI assistant to your instance's remote `/mcp/` endpoint over Streamable HTTP with OAuth read/write permissions. Requires built-in login and a separate MCP switch. |
 
 See [Choose how to manage content](https://docs.microfeed.org/content-management/)
 for requirements and setup links.
@@ -199,7 +155,7 @@ Never paste an API key or CLI credential into an agent conversation.
 3. Add that URL to your app as an OAuth MCP server using **Streamable HTTP**,
    then sign in and approve the requested permissions.
 
-Select the connected integration in your app and try:
+Select the connected integration in your app and try this prompt.
 
 ```text
 Create an unpublished draft titled "My next post" from the notes below.
@@ -212,38 +168,40 @@ setup, refresh access, media uploads, troubleshooting, and revocation.
 
 ### Change the public theme
 
-Open **Settings → Themes** in the admin dashboard to change how the public
-website looks. New sites install and activate the bundled
-`microfeed.default` theme. Its eight Mustache templates cover the feed, item,
-standalone Page, Search page, web header, body start, body end, and RSS
-stylesheet. Page navigation comes from `navigation_pages`; theme controls marked
-with `data-microfeed-search-open` use microfeed's shared search dialog,
-typeahead results, and Command/Ctrl-K behavior.
+Open **Settings → Themes** to preview the seven [built-in themes](themes/).
+New sites start with **Default** active. Try Podcast, Editorial Blog, Photo
+Grid, Video Channel, Link Digest, or Product Changelog. Preview a version and
+select **Activate** when you're ready to change the public site.
 
-Installed theme versions are immutable and stored in D1. Create an editable
-draft from any installed version, preview feed, item, Page, Search, and RSS
-views, then install the draft as a new inactive version. Installation never
-changes the public site: activation is a separate action, and the previous
-version remains available for rollback. Existing installed themes continue to
-work after an upgrade because their complete manifests and templates are
-already stored with the site.
+Create a draft to customize an installed theme. Installing a new version
+leaves it inactive until you activate it. You can roll back to the previous
+version. See [Themes and website code](https://docs.microfeed.org/dashboard/themes/).
 
-Themes developed by the community can be installed from public GitHub
-repositories with `npx @microfeed/cli manage theme`. Developers and AI coding agents can
-initialize a standalone theme repository, work with fixtures or a live public
-JSON Feed, use tools such as Tailwind CSS, and validate the package before it
-is installed. See [Build and release a theme](https://docs.microfeed.org/themes/)
-for the complete authoring workflow and [Themes and website
-code](https://docs.microfeed.org/dashboard/themes/) for the site-owner controls.
-The only bundled source project is [`themes/default`](themes/default). It is a
-complete standalone Theme Kit workspace with Tailwind CSS, TypeScript,
-fixtures, validation, tests, and `yarn preview`. Its generated package has no
-runtime dependency or required R2 assets, and its design tokens can be adjusted
-from an Admin version draft.
+Developers can [build a theme](https://docs.microfeed.org/themes/) with
+[`@microfeed/theme-kit`](https://www.npmjs.com/package/@microfeed/theme-kit)
+and [install it from GitHub](https://docs.microfeed.org/manage-cli/#npx-microfeedcli-manage-theme)
+using `npx @microfeed/cli manage theme install`.
 
-Every site also exposes JSON Feed data, so you can use microfeed as a headless
-CMS and build separate websites, apps, automations, or integrations around the
-same published content.
+[Back to 📚TOC](#-table-of-contents)
+
+## ⭐️ How it works
+
+[Cloudflare Workers](https://workers.cloudflare.com/) runs the site, dashboard,
+and API. [D1](https://developers.cloudflare.com/d1/) stores content, settings,
+and theme versions. Enable [R2](https://www.cloudflare.com/products/r2/) for
+uploads and packaged theme assets. You can publish text and link to media
+hosted elsewhere without R2. Costs depend on usage and enabled services.
+Check [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/)
+and [R2 pricing](https://developers.cloudflare.com/r2/pricing/).
+
+Choose [Public, Headless, or Offline](https://docs.microfeed.org/dashboard/customize/)
+for your site. Public and Headless both serve RSS and JSON Feed. Offline
+turns off the public website and feeds. Dashboard protection and authenticated
+API access have separate settings.
+
+See how people use microfeed for a [changelog](https://changelog.listennotes.com/),
+[brand library](https://brand-assets.listennotes.com/), [domain catalog](https://www.listenhost.com/),
+[book](https://the-art-of-war.microfeed.org/), and [project website](https://www.microfeed.org/).
 
 [Back to 📚TOC](#-table-of-contents)
 
@@ -251,7 +209,7 @@ same published content.
 
 | Feature | What it gives you |
 | --- | --- |
-| Publish many content types | Share articles, podcasts, videos, images, documents, and curated external links from one feed. |
+| [Publish many content types](https://docs.microfeed.org/dashboard/publish/#upload-media) | Share text, audio, photos, documents, external links, and MP4, WebM, or MOV videos. |
 | Website, RSS, and JSON Feed | Reach browsers, podcast and feed readers, developer tools, and AI agents without publishing the same item repeatedly. |
 | [Podcast-specific fields](https://docs.microfeed.org/dashboard/media-and-feeds/#podcast-fields-in-feeds) | Add transcripts, chapters with JSON import, hosts and guests, support links, content licenses, and advisory feed import locks, with Podcasting 2.0 RSS tags and JSON Feed fields. |
 | [SEO / GEO](https://docs.microfeed.org/dashboard/publish/#customize-metadata-and-the-item-url) | Customize search titles, descriptions, social images, publisher and author identities, and stable item URLs, with search and social previews and structured data. |
@@ -259,88 +217,60 @@ same published content.
 | [Content CLI](https://docs.microfeed.org/automation/cli/) | Run task-oriented content commands from a terminal or local coding agent with browser-authorized access. |
 | [Experimental WebMCP](https://docs.microfeed.org/content-management/webmcp/) | Let a compatible browser agent discover read and draft-only editing tools in the signed-in dashboard. |
 | [Remote MCP server](https://docs.microfeed.org/automation/mcp/) | Connect AI assistants over Streamable HTTP with OAuth read/write access to items, Pages, tags, channel details, media preparation, and Site Files. |
-| Headless CMS and content automation | Read and update content through the API, receive signed change notifications through webhooks, and give local AI agents a friendlier workflow through `@microfeed/cli`. |
+| [Pages and public search](https://docs.microfeed.org/dashboard/pages-search-and-site-files/) | Publish standalone pages, search content, and customize root files such as `robots.txt`. |
+| [Public tags](https://docs.microfeed.org/dashboard/tags/) | Group items by topic and let readers follow individual tags via RSS or JSON Feed. |
+| [API and content sync](https://docs.microfeed.org/api/local-clients/) | Use a named API key or an approved app's OAuth access token to sync items and tags. Fetch changes and deletions with a saved cursor. |
+| [Webhooks](https://docs.microfeed.org/webhooks/) | Enable signed notifications for changes your integration needs to know about. |
 | Versioned themes | Edit safely in Admin or install community themes from GitHub, preview inactive versions, and activate or roll back explicitly. |
 | Your data on your Cloudflare account | Keep content metadata in D1 and optional media and theme assets in R2 under infrastructure you control. |
-| Portable backups | Export the database, media bucket, theme versions, and migration history together in an owner-readable snapshot. |
+| [Portable backups](https://docs.microfeed.org/manage/backups-and-migrations/) | Export durable data, media, theme versions, and migration history from a site with R2 enabled. |
 | Custom domains and access controls | Use your own web address and choose public, headless, or offline delivery while protecting the dashboard separately. |
 | Serverless operation | Run on Cloudflare Workers without maintaining a traditional application server. |
+
+For developers, the public demo has [interactive API docs](https://www.microfeed.org/api/v1/),
+an OpenAPI contract in [JSON](https://www.microfeed.org/api/v1/openapi.json) and
+[YAML](https://www.microfeed.org/api/v1/openapi.yaml), and agent references in
+[llms.txt](https://www.microfeed.org/api/v1/llms.txt) and
+[llms-full.txt](https://www.microfeed.org/api/v1/llms-full.txt).
 
 [Back to 📚TOC](#-table-of-contents)
 
 ## 💻 FAQs
 
 <details>
-<summary><b>How can I track podcast / video / image downloads?</b></summary>
+<summary><b>How can I track media downloads?</b></summary>
 
-To track podcast, video, or image downloads with microfeed, you can use the tracking URLs feature.
-This allows you to set up third-party tracking URLs for your media files, such as those provided by [OP3](https://op3.dev/), [Podtrac](http://analytics.podtrac.com/)...
-
-To set up tracking URLs, you will need to go to Settings / Tracking URLs:
-![Screenshot 2023-01-05 at 7 57 02 AM](https://user-images.githubusercontent.com/1719237/210665674-39f9b0a9-1f28-4608-b0cd-c67b8a5c87ec.png)
-
-
-From there, you can add the third-party tracking URLs that you want to use.
-microfeed will automatically add these URLs to the front of the URL for your media files, allowing you to track download statistics.
-
-This is a [common practice in the podcast industry](https://lowerstreet.co/blog/podcast-tracking) and can be a useful way to monitor the performance of your content and understand how it is being consumed by your audience.
+Open **Settings → Tracking URLs** and enter one tracking prefix per line
+from a provider such as [OP3](https://op3.dev/). Check the example URL in
+Settings, select **Update**, then verify the enclosure URL in your RSS feed. Tracking applies
+to an item's main attachment. A cover image or an image embedded in a post
+is a separate field.
 
 </details>
 
 <details>
-<summary><b>Why Cloudflare? Isn't it dangerous to trust a for-profit company?</b></summary>
+<summary><b>Do I need my own domain or media storage?</b></summary>
 
-Many individuals and organizations trust and use Cloudflare's services because it has a reputation for providing reliable and effective services.
-We ([Listen Notes](https://www.listennotes.com/)) have been using Cloudflare for many years.
+You can start on the included Cloudflare address and link to existing media.
+[Add a custom domain](https://docs.microfeed.org/manage/domains-and-access/)
+when you want an address you control. [Enable R2](https://docs.microfeed.org/manage/troubleshooting/#media-upload-is-unavailable)
+to upload media, use themes with packaged assets, or create a site snapshot.
 
-It's convenient to manage all things on a one-stop platform like Cloudflare (e.g., DNS, Cache, firewall, running code, CDN, trustless logins...).
-
-microfeed is still in open alpha phase. Cloudflare is the first platform we support.
-We may consider supporting other serverless platforms, so you can easily migrate away if needed.
-</details>
-
-
-<details>
-<summary><b>What if Cloudflare de-platforms my microfeed instance?</b></summary>
-
-It is important to carefully review the terms of service for any service that you use, including Cloudflare.
-It is possible that if you violate the terms of service, the service may take action, such as de-platforming your instance.
-
-To protect against the possibility of being de-platformed, it is a good idea to regularly backup your data from Cloudflare.
-This will allow you to recover your contents and potentially migrate them to a different platform if necessary.
-It is also a good idea to use your own custom domain, as this will give you more control over your content and make it easier to move your data to a different platform if needed.
-</details>
-
-
-<details>
-<summary><b>Why should I use microfeed?</b></summary>
-
-If you are already using Cloudflare and are satisfied with its services, then using microfeed may be a good option for you.
-
-If you don't want to manage your own servers, microfeed can be a convenient alternative that allows you to take advantage of
-Cloudflare's infrastructure and security features.
-
-If you don't want to pay for servers, microfeed can be a cost-effective solution, as Cloudflare provides generous free usage quotas.
-
-If you are looking for something new and are interested in exploring different options, microfeed could be a good choice to consider.
-It is always a good idea to carefully evaluate any service before using it to ensure that it meets your needs and is a good fit for your use case.
 </details>
 
 <details>
 <summary><b>How can I download or back up my microfeed data?</b></summary>
 
-microfeed stores metadata in Cloudflare D1 and media files in Cloudflare R2.
-Create one portable, owner-readable archive containing the D1 schema and
-durable data, migration history, the entire R2 bucket, object metadata, and
-checksums:
+Cloudflare snapshots require a production site with R2 enabled. From the
+computer where you manage the site, create a private archive of the database,
+uploaded files, installed themes, migration history, and checksums.
 
 ```console
 # Replace <instance-name> with a saved instance name.
 npx @microfeed/cli manage snapshot create --instance <instance-name> --output backup.tar.gz
 ```
 
-You can also download a Cloudflare site and immediately create a new local copy
-with its real content:
+To test a copy on your computer, use `snapshot pull` with a new local name.
 
 ```console
 # Replace both placeholders with saved or new instance names.
@@ -349,16 +279,17 @@ npx @microfeed/cli manage snapshot pull \
   --local-instance <local-instance-name>
 ```
 
-Restore archives only with a microfeed release whose migration history exactly
-extends the snapshot's recorded history. Local restore requires a new local instance.
-Cloudflare restore requires a newly initialized site with nonreused, unchanged
-D1 and R2 resources, a successful dry run, and exact site-name confirmation.
-See the canonical [`snapshot` command reference](docs/manage-cli.md#npx-microfeedcli-manage-snapshot)
-for restore examples, migration rules, maintenance mode, and resume behavior.
+Keep the backup private. The archive is unencrypted and can contain
+administrator password hashes, unpublished content, and private media.
+Encrypt it before moving it to shared storage.
 
-The archive contains administrator password hashes and possibly private media.
-It is unencrypted and created with owner-only file permissions, so store and
-encrypt it according to your backup policy.
+Restore to a new local instance or a freshly initialized Cloudflare site
+with its own unused D1 database and R2 bucket. For a Cloudflare restore,
+run the dry run first and confirm the exact target name. Sign in and
+reconnect apps after restoring.
+
+See the [snapshot reference](https://docs.microfeed.org/manage-cli/#npx-microfeedcli-manage-snapshot)
+for compatibility, storage requirements, and recovery steps.
 
 </details>
 
@@ -375,6 +306,7 @@ features or architectural changes, please open an
 [Back to 📚TOC](#-table-of-contents)
 
 ## 🛡️ License
-microfeed is licensed under the [AGPL-3.0](https://github.com/microfeed/microfeed/blob/main/LICENSE) license. Please see [the LICENSE file](https://github.com/microfeed/microfeed/blob/main/LICENSE) for more information.
+
+microfeed is licensed under the [GNU Affero General Public License v3.0](LICENSE).
 
 [Back to 📚TOC](#-table-of-contents)

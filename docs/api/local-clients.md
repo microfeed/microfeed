@@ -10,13 +10,14 @@ editing, publishing, and deleting content require an immediate online API save.
 
 ## Connect an official app
 
-Enable the API and the built-in microfeed login first. Cloudflare Access by
-itself does not provide this OAuth flow.
+First [enable API access](/api/authentication/#enable-the-api) and
+[built-in login](/manage/domains-and-access/#enable-built-in-login).
+Cloudflare Access by itself does not provide this OAuth flow.
 
 Official apps come with their connection details configured by microfeed. Enter
 the instance URL in the app, sign in in the browser, and approve the requested
 permissions. There is no app-registration form or callback URL to fill in.
-Use **Account → App access** to review or revoke granted connections.
+Use **Account settings → App access** to review or revoke granted connections.
 
 Database migrations install these server-managed registrations:
 
@@ -64,8 +65,12 @@ login, consent, and account routes keep their cookie/origin protections.
 
 ## Build the local content mirror
 
-Call `GET /api/v1/sync/?sync_version=1&limit=100` with a read-scoped Bearer
-credential. Omit `cursor` for an initial download. The response contains:
+Call `GET /api/v1/sync/?sync_version=1&limit=100` with a Bearer credential
+that has `content:read` permission. An approved app can use its OAuth access
+token. A service can use a [named API key](/api/authentication/) with API
+access enabled, even on a site without built-in login.
+
+Omit `cursor` for the initial download. Each response includes these fields.
 
 - `items`: complete current item text, status, timestamps, tag IDs, web URL,
   and saved metadata. Published, unlisted, and unpublished items are included.
@@ -103,10 +108,9 @@ the saved position, then the server loads only selected bodies and memberships.
 A record edited again during paging arrives in the next run. This converges to
 current content; it does not promise a global point-in-time snapshot.
 
-D1 counts rows scanned and written, so indexes avoid scanning the collection
-for each refresh. Tracking and index maintenance add writes when content
-changes. The first download still reads the dataset; subsequent local bingo
-or list queries consume no D1 reads.
+The first download reads the full collection. Later refreshes use an index
+to find changes. Maintaining the index adds writes when content changes.
+Browsing the local copy uses no additional D1 reads.
 
 ## Handle saves and schema changes
 
@@ -131,7 +135,7 @@ keeping that field.
 | `426`, `sync_upgrade_required` | Preserve the cache and upgrade to a supported client/protocol. |
 | `401` | Refresh credentials or reconnect. |
 | `403` | Request the needed permission within the owner's policy. |
-| `404` | Check whether the API and built-in login are enabled. |
+| `404` | Check that the site supports sync and API access is enabled. App discovery also requires built-in login. |
 
 Portable restore preserves custom backend configuration and uses the current
 server-managed connection details for official apps, while clearing

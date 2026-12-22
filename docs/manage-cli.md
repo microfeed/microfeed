@@ -927,11 +927,11 @@ alerts are deployment-specific and are recreated empty; after a restore,
 create new endpoints and distribute their new signing secrets.
 `publicBucketUrl` is reset to `/media/`.
 
-Approved public API app configuration is preserved without OAuth tokens or
-consents; dynamically registered MCP clients reconnect. Sync state is rebuilt
-with a new history identifier so cached clients receive a reset instead of
-resuming an old cursor. Fresh-target checks accept only the unchanged disabled
-app defaults; custom registrations and edited defaults still block repair.
+Restore preserves custom API app registrations and refreshes official app
+names, callbacks, and scopes from the installed release. OAuth tokens and
+consents are excluded. Apps and MCP clients must reconnect. Restore creates a
+new sync history identifier, so clients must download a fresh copy of the
+content.
 
 ### Restore safety and recovery
 
@@ -954,6 +954,8 @@ local safety record only after read-only checks prove all of the following:
 - The exact saved D1 database exists, has the current schema and migration
   ledger, and contains no content beyond the exact channel and settings rows
   that microfeed automatically creates on the first page request.
+- The target may contain the built-in app registrations with their default
+  settings. Custom registrations or edits to the defaults block repair.
 - With built-in login, D1 may contain the exact one-time initial password setup
   record created during initialization. Restore clears that record. Password
   reset links and all other authentication activity are rejected.
