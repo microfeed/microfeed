@@ -1,5 +1,6 @@
 import {handle} from "@astrojs/cloudflare/handler";
 
+import {probeNotFoundResponse} from "@/server/probe-requests";
 import {processWebhookMessage, type WebhookQueueMessage} from "@/server/webhooks/delivery";
 import {
   runWebhookScheduledMaintenance,
@@ -7,7 +8,8 @@ import {
 
 export default {
   fetch(request, runtimeEnv, context) {
-    return handle(request, runtimeEnv, context);
+    return probeNotFoundResponse(request, runtimeEnv.MICROFEED_ADMIN_PATH) ??
+      handle(request, runtimeEnv, context);
   },
   async queue(batch, runtimeEnv) {
     for (const message of batch.messages) {
