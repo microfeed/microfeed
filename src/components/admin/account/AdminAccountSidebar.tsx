@@ -2,6 +2,7 @@ import {useEffect, useMemo, useState} from "react";
 import {
   ArrowLeftIcon,
   BlocksIcon,
+  FingerprintIcon,
   KeyRoundIcon,
   MonitorSmartphoneIcon,
   SearchIcon,
@@ -26,6 +27,7 @@ interface Props {
 const icons: Record<AdminAccountSection["icon"], typeof BlocksIcon> = {
   apps: BlocksIcon,
   identity: UserRoundIcon,
+  factor: FingerprintIcon,
   passkey: KeyRoundIcon,
   sessions: MonitorSmartphoneIcon,
 };

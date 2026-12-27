@@ -43,9 +43,19 @@ bucket by hand.
 
 ## The dashboard login does not work
 
-Confirm the dashboard path and authentication state in the status report. Use
-`npx @microfeed/cli manage auth reset-password` for built-in login. If Cloudflare Access is
-also enabled, test each layer and logout flow in a private browser window.
+Confirm the dashboard path and authentication state in the status report.
+
+- **Forgotten password.** [Reset the password](/manage/domains-and-access/#recover-a-forgotten-password).
+  This preserves your two-factor setting.
+- **Code rejected.** Check that your device’s time is correct and use the
+  next code for this site. If the sign-in expired, start again.
+- **Lost authenticator.** Choose **Use a recovery code** at the code prompt.
+  If you lost all the codes, follow [emergency recovery](/manage-cli/#emergency-two-factor-reset).
+  This signs out dashboard sessions and disconnects authorized apps.
+- **Restored site.** If the original owner enabled 2FA, follow the
+  [restore instructions](/manage/backups-and-migrations/#sign-in-after-a-restore)
+  for the new copy.
+- **Cloudflare Access.** Test each layer and logout flow in a private browser window.
 
 ## A dashboard page takes a long time to load
 

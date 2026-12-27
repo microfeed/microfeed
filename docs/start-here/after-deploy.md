@@ -57,6 +57,7 @@ when local state is unavailable.
 
 ## Optional next steps
 
+- [Set up optional two-factor authentication](/manage/domains-and-access/#optional-two-factor-authentication) for password sign-in.
 - [Add a custom domain or Cloudflare Access](/manage/domains-and-access/).
 - [Learn the dashboard](/dashboard/).
 - [Enable the authenticated API](/api/authentication/) for an integration.

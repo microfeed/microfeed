@@ -66,7 +66,9 @@ Mac or <kbd>Ctrl</kbd>+<kbd>K</kbd> elsewhere. The dialog first shows the five
 most recently updated items. Type at least two characters to search titles.
 
 Open [**Account settings**](/manage/domains-and-access/#review-account-security)
-in the user menu to manage your login, passkeys, and sessions. With built-in
+in the user menu to manage your login, passkeys, and sessions. You can
+[add an authenticator app](/manage/domains-and-access/#optional-two-factor-authentication)
+to password sign-in at any time. With built-in
 login, use **App access** to review or revoke connections from approved apps,
 MCP clients, and the microfeed CLI.
 

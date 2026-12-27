@@ -1,6 +1,6 @@
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
-import {readFile} from "node:fs/promises";
+import {signInDestination} from "@/components/admin/TwoFactorChallenge";
 import {describe, expect, it} from "vitest";
 
 import AccountSettingsApp from "@/components/admin/account/AccountSettingsApp";
@@ -110,19 +110,20 @@ describe("App access", () => {
     }));
     expect(output).toContain("Cloudflare Access");
     expect(output).toContain("managed externally");
-    expect(output.match(/Learn how to enable the built-in login\./gu)).toHaveLength(2);
+    expect(output).not.toContain("Set up authenticator");
     expect(output).toContain(
       'href="https://docs.microfeed.org/manage/domains-and-access/#built-in-login"',
     );
     expect(output).not.toContain("Change password");
   });
 
-  it("continues a signed application request after administrator login", async () => {
-    const source = await readFile(
-      new URL("../../../src/components/admin/AdminLoginApp.tsx", import.meta.url),
-      "utf8",
-    );
-    expect(source).toContain("safeAuthorizationRedirect(response?.url)");
-    expect(source).toContain("candidate.origin === window.location.origin");
+  it("keeps the signed authorization URL inside the configured dashboard after verification", () => {
+    const login = new URL("https://feed.example/manage/login/?redirect=/manage/items/%23draft");
+    const consent = "/manage/api/oauth/consent/?state=xyz&sig=abc%2Bdef";
+    expect(signInDestination({url: consent}, login, "manage")).toBe(consent);
+    expect(signInDestination({}, login, "manage")).toBe("/manage/items/#draft");
+    for (const url of ["https://other.example/manage/", "//other.example/manage/", "/admin/", "/manage-other/"]) {
+      expect(signInDestination({url}, login, "manage")).toBe("/manage/");
+    }
   });
 });

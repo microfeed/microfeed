@@ -63,6 +63,8 @@ export const SNAPSHOT_TABLES = {
     "oauth_client",
     "oauth_connection",
     "auth_session",
+    "auth_two_factor",
+    "auth_two_factor_setup",
     "auth_verification",
     "auth_rate_limit",
     "auth_password_setup",

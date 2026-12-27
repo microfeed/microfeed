@@ -33,6 +33,7 @@ import {
   validateFreshOAuthDefaults,
   writeSnapshotManifest,
 } from "../../../manage-cli/lib/snapshot";
+import {twoFactorResetSql} from "../../../manage-cli/lib/auth";
 import {repositoryRoot} from "../../../manage-cli/lib/process";
 import {ITEM_SEARCH_VIRTUAL_TABLE_PREFIXES} from "../../../src/shared/ItemSearchSql";
 import {
@@ -1185,6 +1186,65 @@ describe("snapshot archive validation", () => {
     expect(finalization).toContain('DELETE FROM "item_create_idempotency"');
     expect(finalization).toContain('DELETE FROM "oauth_access_token"');
     expect(finalization).toContain('INSERT INTO "oauth_client"');
+  });
+
+  it("exports the opt-in without factor secrets and resets only the selected owner's access", async () => {
+    const db = new DatabaseSync(":memory:");
+    const migrations = await repositoryMigrations();
+    createMigrationLedger(db);
+    await applyMigrationRange(db, migrations, 0, migrations.length);
+    insertRepresentativeData(db, migrations.length);
+    db.exec(`
+      UPDATE auth_user SET twoFactorEnabled = 1;
+      INSERT INTO auth_session (id, expiresAt, token, createdAt, updatedAt, userId)
+        VALUES ('session', '2030-01-01', 'token', '2026-01-01', '2026-01-01', 'owner');
+      INSERT INTO auth_two_factor (id, userId, secret, backupCodes)
+        VALUES ('active', 'owner', 'factor-secret', 'recovery-codes');
+      INSERT INTO auth_two_factor_setup (id, userId, sessionId, secret, expiresAt)
+        VALUES ('pending', 'owner', 'session', 'pending-secret', 12345);
+      INSERT INTO passkey (id, userId, publicKey, credentialID, counter, deviceType, backedUp)
+        VALUES ('key', 'owner', 'public', 'credential', 0, 'singleDevice', 0);
+      INSERT INTO oauth_connection (id, userId, clientId, name, createdAt, updatedAt)
+        VALUES ('app', 'owner', 'microfeed-cli', 'laptop', '2026-01-01', '2026-01-01');
+      INSERT INTO oauth_consent (id, userId, clientId, scopes, createdAt, updatedAt)
+        VALUES ('consent', 'owner', 'microfeed-cli', '[]', '2026-01-01', '2026-01-01');
+      INSERT INTO oauth_access_token (id, userId, clientId, token, scopes, createdAt, expiresAt)
+        VALUES ('access', 'owner', 'microfeed-cli', 'access', '[]', '2026-01-01', '2030-01-01');
+      INSERT INTO oauth_refresh_token (id, userId, clientId, token, scopes, createdAt, expiresAt)
+        VALUES ('refresh', 'owner', 'microfeed-cli', 'refresh', '[]', '2026-01-01', '2030-01-01');
+      INSERT INTO auth_verification (id, identifier, value, expiresAt, createdAt, updatedAt) VALUES
+        ('pending', '2fa-challenge', 'owner', '2030-01-01', '2026-01-01', '2026-01-01'),
+        ('grant', 'auth-code', '{"type":"authorization_code","userId":"owner"}', '2030-01-01', '2026-01-01', '2026-01-01');
+    `);
+    const exported = snapshotSql(db);
+    expect(exported.data).not.toMatch(/factor-secret|pending-secret|recovery-codes/u);
+    const copy = new DatabaseSync(":memory:");
+    copy.exec("BEGIN; " + buildRestoreSql({
+      currentApplicationTables: [],
+      snapshotApplicationTables: [...SNAPSHOT_TABLES.durable, ...SNAPSHOT_TABLES.ephemeral],
+      dataSql: exported.data,
+      schemaSql: exported.schema,
+    }) + " COMMIT;");
+    copy.exec(buildRestoreFinalizationSql("copy"));
+    const status = "SELECT twoFactorEnabled FROM auth_user WHERE id = 'owner'";
+    expect(copy.prepare(status).get()).toEqual({twoFactorEnabled: 1});
+    for (const nextSteps of [localSnapshotNextSteps, remoteSnapshotNextSteps]) {
+      expect(nextSteps("copy", false, true)).toContain("auth reset-2fa --instance copy");
+    }
+    const reset = twoFactorResetSql({id: "owner"});
+    copy.exec(reset);
+    expect(copy.prepare(status).get()).toEqual({twoFactorEnabled: 0});
+    expect(db.prepare(status).get()).toEqual({twoFactorEnabled: 1});
+    db.exec(reset);
+    for (const table of ["auth_session", "auth_verification", "auth_two_factor", "auth_two_factor_setup",
+      "oauth_access_token", "oauth_refresh_token", "oauth_consent", "oauth_connection"]) {
+      expect(db.prepare(`SELECT count(*) AS total FROM ${table}`).get()).toEqual({total: 0});
+    }
+    expect(db.prepare("SELECT password FROM auth_account").get()).toEqual({password: "password-hash"});
+    expect(db.prepare("SELECT id FROM passkey").get()).toEqual({id: "key"});
+    expect(db.prepare("SELECT id FROM api_keys").get()).toEqual({id: "snapshot-api-key"});
+    copy.close();
+    db.close();
   });
 
   it("finalizes target identity and clears every ephemeral table", async () => {

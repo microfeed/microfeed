@@ -239,6 +239,23 @@ describe("browser-based admin password setup", () => {
     expect(await expired.text()).toContain("npx @microfeed/cli manage auth setup");
   });
 
+  it("preserves the second factor across a password reset and expires pending logins", async () => {
+    const owner = await createOwner();
+    await env.FEED_DB.prepare("UPDATE auth_user SET twoFactorEnabled = 1 WHERE id = ?").bind(owner).run();
+    const before = await signIn(OLD_PASSWORD);
+    expect(await before.json()).toMatchObject({twoFactorRedirect: true});
+    const pending = () => env.FEED_DB.prepare(
+      "SELECT count(*) AS total FROM auth_verification WHERE value = ? AND identifier LIKE '2fa-%'",
+    ).bind(owner).first("total");
+    expect(await pending()).toBe(1);
+    const token = "b".repeat(64);
+    await issueSetup(token, "reset", owner);
+    const response = await completeAdminPasswordSetup(env.FEED_DB, completionRequest(await enter(token)), "admin");
+    expect(response.status).toBe(200);
+    expect(await pending()).toBe(0);
+    expect(await (await signIn(NEW_PASSWORD)).json()).toMatchObject({twoFactorRedirect: true});
+  });
+
   it("atomically resets the password, revokes sessions, and consumes one concurrent use", async () => {
     const ownerId = await createOwner();
     const firstSignIn = await signIn(OLD_PASSWORD);

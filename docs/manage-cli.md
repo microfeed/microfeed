@@ -151,7 +151,7 @@ GitHub. See [Update with GitHub Actions](/manage/update/github-actions/).
 | `migrate-pages` | Deploy a side-by-side Worker for Pages migration | Creates a Worker; preserves the Pages project and reused data |
 | `domain` | Configure a production custom domain | Updates and redeploys the Worker route |
 | `access` | Guide optional Cloudflare Access protection | User performs the dashboard change; CLI guides and verifies |
-| `auth` | Manage built-in login, email, password, and path | Updates D1/configuration and may redeploy |
+| `auth` | Manage built-in login, email, password, 2FA recovery, and path | Updates D1/configuration and may redeploy |
 | `config` | Validate state and regenerate Wrangler configuration | Local files only |
 | `instances` | List saved and discoverable installations | Read-only local and Cloudflare discovery |
 | `use` | Select the default saved site | Local active-instance pointer only |
@@ -921,7 +921,13 @@ list must be an exact filename-and-hash prefix of the current checkout:
 Durable tables currently include channels, items, Pages, tags and memberships, Site Files, settings,
 users, and login accounts. Sessions, verification records, rate-limit state, and password
 setup/reset records are recreated empty. The target installation identity is
-rewritten, while the administrator email and password hash are preserved.
+rewritten, while the administrator email, password hash and 2FA setting are
+preserved. Authenticator keys, pending setup and recovery codes stay out of
+the archive. If 2FA was enabled, password login on a local pull or restored
+site stays blocked until an operator runs the
+[emergency reset](#emergency-two-factor-reset) shown at completion on the
+new instance. An ordinary password reset leaves the block in place. Older
+snapshots and sites without 2FA need no extra step.
 Webhook endpoints, encrypted signing secrets, delivery history, budgets, and
 alerts are deployment-specific and are recreated empty; after a restore,
 create new endpoints and distribute their new signing secrets.
@@ -1187,20 +1193,21 @@ forgotten-password recovery, dashboard-path changes, disabling login, or
 administration of the selected saved site.
 
 ```console
-npx @microfeed/cli manage auth <setup|reset-password|change-email|change-path|disable> [options]
+npx @microfeed/cli manage auth <setup|reset-password|reset-2fa|change-email|change-path|disable> [options]
 ```
 
 | Action | Effect |
 | --- | --- |
 | `setup` | Remotely, enable the built-in login and create a first-password browser link when needed; locally, securely prompt for the initial password. |
-| `reset-password` | Remotely, create a single-use reset link; locally, securely prompt for and immediately store the replacement password. Completing the reset revokes the owner's app authorizations and credentials. |
+| `reset-password` | Remotely, create a single-use reset link; locally, securely prompt for and immediately store the replacement password. Completing the reset revokes the owner's app authorizations and credentials and preserves the 2FA setting. |
+| `reset-2fa` | After confirmation, remove the authenticator and recovery codes, sign out built-in sessions and revoke authorized app connections. The existing password works alone again. |
 | `change-email` | Update the administrator email and revoke existing sessions. |
 | `change-path` | Redeploy at a new dashboard path; the old path returns 404. |
 | `disable` | Disable built-in protection after a high-visibility warning and immediately revoke the owner's app authorizations and credentials. Locally, the development dashboard opens without login; remotely, the dashboard may become public. |
 
 Without an action, `npx @microfeed/cli manage auth` prints its subcommand usage,
 options, and examples. It does not select an instance, inspect authentication
-state, or change anything. Choose `setup`, `reset-password`, `change-email`,
+state, or change anything. Choose `setup`, `reset-password`, `reset-2fa`, `change-email`,
 `change-path`, or `disable` explicitly.
 
 After an action is selected, the CLI shows a **Dashboard login target** summary
@@ -1210,7 +1217,7 @@ dashboard location, and the selected action. Cloudflare targets also show the
 Worker name. Check this summary before entering an email or password.
 
 A saved local-only instance is detected automatically after an action is
-selected. It supports `setup`, `change-email`, `reset-password`, and `disable`.
+selected. It supports `setup`, `change-email`, `reset-password`, `reset-2fa`, and `disable`.
 Local disable keeps the existing account, credentials, D1 data, and R2 data,
 then regenerates the instance configuration; restart its development server if
 it is running. Changing the dashboard path remains remote-only. A
@@ -1240,7 +1247,7 @@ instance whose type cannot be inferred yet.
 | `--admin-path <path>` | Set the new path for `change-path`. |
 | `--admin-password <value>` | Unsafe remote-only value for `setup` or `reset-password`. Never use from an agent. |
 | `--no-open` | Print a setup/reset link without opening it. |
-| `--yes` | Skip supported confirmations, including the `disable` warning. |
+| `--yes` | Skip supported confirmations, including the `disable` warning. Unavailable for `reset-2fa`. |
 
 Local examples:
 
@@ -1260,6 +1267,29 @@ Local password reset always uses hidden password and confirmation prompts.
 Local disable shows a warning unless `--yes` is supplied and does not query or
 modify feed content or R2 data. Both actions revoke app authorizations and credentials in
 the selected D1 database.
+
+### Emergency two-factor reset
+
+Use this action after losing both the authenticator and recovery codes, or
+when prompted after restoring a protected site. For routine changes, use
+[Account settings](/manage/domains-and-access/#optional-two-factor-authentication).
+
+```console
+npx @microfeed/cli manage auth reset-2fa --instance <instance-name>
+```
+
+In a repository checkout, the equivalent is
+`yarn manage auth reset-2fa --instance <instance-name>`. Check the displayed
+owner, instance and environment before confirming. For a connected site, the
+default is production. Use `--preview` for preview or `--local` for its local
+sandbox. A local-only instance targets its own database automatically.
+
+The command requires interactive confirmation and rejects `--yes`. It clears
+the selected owner’s authenticator, recovery codes and pending challenges.
+It ends dashboard sessions and revokes app authorizations. Sign in with the
+existing password, optionally set up a new authenticator, and reconnect apps,
+the content CLI and MCP clients. Passkeys and site API keys stay valid.
+If 2FA is already off, the command makes no changes.
 
 ## `npx @microfeed/cli manage config`
 

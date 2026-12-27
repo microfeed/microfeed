@@ -1,5 +1,7 @@
 import {env} from "cloudflare:workers";
-import {hashPassword} from "better-auth/crypto";
+import {createOTP} from "@better-auth/utils/otp";
+import {base32} from "@better-auth/utils/base32";
+import {hashPassword, symmetricEncrypt} from "better-auth/crypto";
 import {oauthProviderAuthServerMetadata} from "@better-auth/oauth-provider";
 import type {APIContext} from "astro";
 import {beforeEach, describe, expect, it, vi} from "vitest";
@@ -229,6 +231,160 @@ async function authorizeConnection(
 }
 
 beforeEach(seedOwner);
+
+const password = "correct horse battery staple";
+const credentials = {email: "owner@example.com", password};
+
+async function authPost(path: string, body: object, cookie = "") {
+  const request = authRequest(`/api/auth/${path}`, {
+    body: JSON.stringify(body),
+    headers: {cookie, "content-type": "application/json"},
+    method: "POST",
+  });
+  return createMicrofeedAuth(env, request).handler(request);
+}
+
+function authCookie(response: Response, name = "session_token") {
+  return response.headers.getSetCookie().find(value =>
+    value.includes(`microfeed.${name}=`) && !value.includes("Max-Age=0")
+  )?.split(";", 1)[0] ?? "";
+}
+
+async function beginSetup(cookie: string, action = "setup") {
+  const start = await authPost("two-factor/manage", {action, password}, cookie);
+  expect(start.status).toBe(200);
+  expect(start.headers.get("cache-control")).toContain("no-store");
+  const {setupId, uri} = await start.json<{setupId: string; uri: string}>();
+  const otp = createOTP(base32.decode(new URL(uri).searchParams.get("secret")!));
+  const code = await otp.totp();
+  return {setupId, code, otp};
+}
+
+async function enroll(cookie: string) {
+  const {setupId, code, otp} = await beginSetup(cookie);
+  const confirmed = await authPost("two-factor/confirm", {setupId, code}, cookie);
+  expect(confirmed.status).toBe(200);
+  expect(confirmed.headers.get("cache-control")).toContain("no-store");
+  const {codes} = await confirmed.json<{codes: string[]}>();
+  expect(new Set(codes).size).toBe(10);
+  return {codes, otp};
+}
+
+async function challenge() {
+  const response = await authPost("sign-in/email", credentials);
+  expect(await response.json()).toMatchObject({twoFactorRedirect: true, twoFactorMethods: ["totp"]});
+  expect(authCookie(response)).toBe("");
+  const cookie = authCookie(response, "two_factor");
+  expect(cookie).toBeTruthy();
+  return cookie;
+}
+
+describe("optional password two-factor authentication", () => {
+  it("requires the current password and never enables an expired or unconfirmed setup", async () => {
+    const cookie = await ownerCookie();
+    const rejected = await authPost("two-factor/manage", {
+      action: "setup", password: "incorrect password",
+    }, cookie);
+    expect(rejected.ok).toBe(false);
+    const {setupId, code} = await beginSetup(cookie);
+    await env.FEED_DB.prepare("UPDATE auth_two_factor_setup SET expiresAt = 0").run();
+    expect((await authPost("two-factor/confirm", {setupId, code}, cookie)).ok).toBe(false);
+    expect(authCookie(await authPost("sign-in/email", credentials))).toBeTruthy();
+  });
+
+  it("keeps login optional until confirmation, then requires a single-use app code per login", async () => {
+    const cookie = await ownerCookie();
+    const {setupId, code, otp} = await beginSetup(cookie);
+    expect(authCookie(await authPost("sign-in/email", credentials))).toBeTruthy();
+    expect((await authPost("two-factor/confirm", {setupId, code}, cookie)).status).toBe(200);
+    const first = await challenge();
+    const second = await challenge();
+    const current = await otp.hotp(Math.floor(Date.now() / 30000) + 1);
+    expect((await authPost("two-factor/verify-totp", {code: current, trustDevice: true}, first)).ok).toBe(false);
+    const attempts = await Promise.all([first, second].map(pending =>
+      authPost("two-factor/verify-totp", {code: current}, pending)
+    ));
+    expect(attempts.map(result => result.status).sort()).toEqual([200, 401]);
+    expect(attempts.filter(result => authCookie(result))).toHaveLength(1);
+    expect(await attempts.find(result => !result.ok)!.json()).toMatchObject({code: "CODE_USED"});
+    const verifiedSession = authCookie(attempts.find(result => result.ok)!);
+    expect((await authPost("two-factor/manage", {password, action: "disable"}, verifiedSession)).ok).toBe(true);
+    expect(authCookie(await authPost("sign-in/email", credentials))).toBeTruthy();
+  });
+
+  it("accepts the last recovery code once and lets that session replace a lost phone", async () => {
+    const original = await ownerCookie();
+    const other = await ownerCookie();
+    const {codes} = await enroll(original);
+    const change = {password, action: "disable"};
+    expect((await authPost("two-factor/manage", change, other)).status).toBe(403);
+    expect((await authPost("two-factor/disable", {password}, other)).ok).toBe(false);
+    const lastCode = await symmetricEncrypt({
+      key: env.BETTER_AUTH_SECRET,
+      data: JSON.stringify([codes[0]]),
+    });
+    await env.FEED_DB.prepare("UPDATE auth_two_factor SET backupCodes = ?").bind(lastCode).run();
+    const first = await challenge();
+    const second = await challenge();
+    const body = {code: codes[0]};
+    const attempts = await Promise.all([first, second].map(pending =>
+      authPost("two-factor/verify-backup-code", body, pending)
+    ));
+    expect(attempts.filter(result => result.ok)).toHaveLength(1);
+    expect(attempts.filter(result => authCookie(result))).toHaveLength(1);
+    const session = authCookie(attempts.find(result => result.ok)!);
+    const {setupId, code} = await beginSetup(session, "replace");
+    const pending = await challenge();
+    expect((await authPost("two-factor/confirm", {setupId, code}, session)).ok).toBe(true);
+    const expired = await authPost("two-factor/verify-totp", {code}, pending);
+    expect(await expired.json()).toMatchObject({code: "INVALID_TWO_FACTOR_COOKIE"});
+  });
+
+  it("expires challenges and rejects stale codes and cross-session enrollment", async () => {
+    const owner = await ownerCookie();
+    const other = await ownerCookie();
+    const {setupId, code, otp} = await beginSetup(owner);
+    expect((await authPost("two-factor/confirm", {setupId, code}, other)).ok).toBe(false);
+    expect((await authPost("two-factor/confirm", {setupId, code}, owner)).ok).toBe(true);
+    const pending = await challenge();
+    const stale = await otp.hotp(Math.floor(Date.now() / 30000) - 10);
+    expect((await authPost("two-factor/verify-totp", {code: stale}, pending)).ok).toBe(false);
+    await env.FEED_DB.prepare("UPDATE auth_verification SET expiresAt = ? WHERE identifier LIKE '2fa-%'")
+      .bind(new Date(0).toISOString()).run();
+    const next = await otp.hotp(Math.floor(Date.now() / 30000) + 1);
+    expect((await authPost("two-factor/verify-totp", {code: next}, pending)).ok).toBe(false);
+    const profileChange = await authPost("admin/update-user", {
+      userId: "owner-id", data: {twoFactorEnabled: false},
+    }, owner);
+    expect(profileChange.ok).toBe(false);
+    await challenge();
+  });
+
+  it("requires a fresh code in an older session and invalidates the previous recovery set", async () => {
+    const owner = await ownerCookie();
+    const other = await ownerCookie();
+    const {codes, otp} = await enroll(owner);
+    const regenerate = {action: "regenerate", password};
+    expect((await authPost("two-factor/manage", regenerate, other)).status).toBe(403);
+    const next = await otp.hotp(Math.floor(Date.now() / 30000) + 1);
+    expect((await authPost("two-factor/verify-totp", {code: next}, other)).ok).toBe(true);
+    const response = await authPost("two-factor/manage", regenerate, other);
+    const updated = await response.json<{codes: string[]}>();
+    expect(updated.codes).toHaveLength(10);
+    const pending = await challenge();
+    const verify = (code: string) => authPost("two-factor/verify-backup-code", {code}, pending);
+    expect((await verify(codes[0]!)).ok).toBe(false);
+    expect(authCookie(await verify(updated.codes[0]!))).toBeTruthy();
+  });
+
+  it("keeps restored owners locked until operator recovery, even with a correct password", async () => {
+    await env.FEED_DB.prepare("UPDATE auth_user SET twoFactorEnabled = 1").run();
+    const response = await authPost("sign-in/email", credentials);
+    expect(await response.json()).toMatchObject({twoFactorRedirect: true, twoFactorMethods: []});
+    expect(authCookie(response)).toBe("");
+    expect(await env.FEED_DB.prepare("SELECT count(*) FROM auth_session").first("count(*)")).toBe(0);
+  });
+});
 
 describe("Better Auth on Workers with D1", () => {
   it("loads only the live session and shell data and immediately honors revocation", async () => {
@@ -487,7 +643,8 @@ describe("Better Auth on Workers with D1", () => {
     });
   });
 
-  it("continues an authorization request through administrator login", async () => {
+  it.each([false, true])("continues OAuth after all login steps (2FA enabled: %s)", async enabled => {
+    const enrollment = enabled ? await enroll(await ownerCookie()) : null;
     const verifier = "a".repeat(64);
     const query = new URLSearchParams({
       client_id: "microfeed-cli",
@@ -523,7 +680,17 @@ describe("Better Auth on Workers with D1", () => {
     const signIn = await createMicrofeedAuth(env, signInRequest)
       .handler(signInRequest);
     expect(signIn.status).toBe(200);
-    const consentUrl = new URL((await signIn.json() as {url: string}).url, ORIGIN);
+    let completed = signIn;
+    if (enrollment) {
+      expect(authCookie(signIn)).toBe("");
+      expect(await signIn.json()).toMatchObject({twoFactorRedirect: true});
+      completed = await authPost("two-factor/verify-backup-code", {
+        code: enrollment.codes[0],
+        oauth_query: loginUrl.search.slice(1),
+      }, authCookie(signIn, "two_factor"));
+      expect(authCookie(completed)).toBeTruthy();
+    }
+    const consentUrl = new URL((await completed.json() as {url: string}).url, ORIGIN);
     expect(consentUrl.pathname).toBe("/admin/api/oauth/consent/");
     expect(consentUrl.searchParams.get("state")).toBe("login-state");
   });

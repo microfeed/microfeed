@@ -37,7 +37,7 @@ npx @microfeed/cli login https://feed.example.com --instance <instance-name>
 The command opens a browser. The administrator signs in, reviews the requested
 permissions, and approves or denies them there. A coding agent may start the
 command but must pause for this handoff; it must never ask for a dashboard
-password, API key, access token, or refresh token.
+password, authenticator or recovery code, API key, access token, or refresh token.
 
 Select and inspect saved sites with:
 

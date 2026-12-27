@@ -1,6 +1,7 @@
 import {type FormEvent, useState} from "react";
 import {LoaderCircleIcon} from "lucide-react";
 
+import {passwordChallenge, TwoFactorChallenge, type Challenge} from "./TwoFactorChallenge";
 import {authClient} from "@/client/auth-client";
 import {Button} from "@/components/ui/button";
 import {
@@ -34,6 +35,7 @@ interface CompletionResponse {
 }
 
 export default function AdminPasswordSetupApp({email, purpose}: Props) {
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [password, setPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
   const [error, setError] = useState("");
@@ -68,12 +70,23 @@ export default function AdminPasswordSetupApp({email, purpose}: Props) {
         window.location.assign(adminUrl("login", browserAdminPath()));
         return;
       }
+      const pending = passwordChallenge(signIn.data);
+      if (pending) {
+        setPassword("");
+        setPasswordConfirmation("");
+        setChallenge(pending);
+        return;
+      }
       window.location.assign(adminBasePath(browserAdminPath()));
     } catch {
       setError("Unable to save the password right now. Please try again.");
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (challenge) {
+    return <TwoFactorChallenge challenge={challenge} onBack={() => window.location.assign(adminUrl("login", browserAdminPath()))} />;
   }
 
   return (

@@ -320,7 +320,7 @@ export async function completeAdminPasswordSetup(
         'UPDATE "auth_account" SET "password" = ?, "updatedAt" = ? ' +
           'WHERE "providerId" = ? AND "userId" = (' +
           'SELECT "userId" FROM "auth_password_setup" WHERE "id" = ? ' +
-          'AND "purpose" = ? AND "tokenHash" = ? AND "expiresAt" > ?)',
+          'AND "purpose" = ? AND "tokenHash" = ? AND "expiresAt" > ?) RETURNING "id"',
       ).bind(
         passwordHash,
         now,
@@ -360,7 +360,9 @@ export async function completeAdminPasswordSetup(
           'AND "purpose" = ? AND "tokenHash" = ? AND "expiresAt" > ?',
       ).bind("owner", "reset", tokenHash, now),
     ]);
-    if (results[0]?.meta.changes !== 1 || results[6]?.meta.changes !== 1) {
+    // D1 also counts rows removed by the password-change trigger. Check
+    // the credential row itself and the single-use link independently.
+    if (results[0]?.results.length !== 1 || results[6]?.meta.changes !== 1) {
       return completionError(
         "This password link was already used or replaced.",
         410,

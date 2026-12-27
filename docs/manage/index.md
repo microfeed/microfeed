@@ -23,6 +23,7 @@ If the Cloudflare terms below are unfamiliar, start with
 | Connect local launcher state to an existing site | `npx @microfeed/cli manage connect` |
 | List or select saved sites | `npx @microfeed/cli manage instances` / `npx @microfeed/cli manage use` |
 | Add a custom hostname | `npx @microfeed/cli manage domain` |
+| Manage optional two-factor authentication and recovery codes | [Account settings → Two-factor authentication](/manage/domains-and-access/#optional-two-factor-authentication) |
 | Change the current login email or password | Dashboard avatar → **Account settings** |
 | Set up, recover, change the path, or disable built-in login | `npx @microfeed/cli manage auth <action>` |
 | Add optional Cloudflare Access | `npx @microfeed/cli manage access` |
@@ -40,7 +41,7 @@ Use a [named API key](/api/authentication/) for a service or
 - Use the exact saved instance name when local state contains several sites.
 - Read a dry-run or collision report completely before approving reuse,
   restore, or removal.
-- Keep passwords, private setup links, and tokens out of chat, command
+- Keep passwords, setup keys and links, recovery codes, and tokens out of chat, command
   arguments, issue reports, and screenshots.
 - Create a snapshot before a high-risk content migration.
 

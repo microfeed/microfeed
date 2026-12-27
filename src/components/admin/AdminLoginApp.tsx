@@ -1,10 +1,7 @@
 import {type FormEvent, useState} from "react";
 import {LoaderCircleIcon} from "lucide-react";
 
-import {
-  adminBasePath,
-  browserAdminPath,
-} from "@/shared/AdminPath";
+import {finishSignIn, passwordChallenge, TwoFactorChallenge, type Challenge} from "./TwoFactorChallenge";
 import {authClient} from "@/client/auth-client";
 import {Button} from "@/components/ui/button";
 import {
@@ -21,30 +18,8 @@ import {
 } from "@/components/ui/field";
 import {Input} from "@/components/ui/input";
 
-function safeRedirect(): string {
-  const fallback = adminBasePath(browserAdminPath());
-  const requested = new URLSearchParams(window.location.search).get("redirect");
-  if (!requested) {
-    return fallback;
-  }
-  const candidate = new URL(requested, window.location.origin);
-  return candidate.origin === window.location.origin &&
-      candidate.pathname.startsWith(fallback)
-    ? `${candidate.pathname}${candidate.search}${candidate.hash}`
-    : fallback;
-}
-
-function safeAuthorizationRedirect(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const adminBase = adminBasePath(browserAdminPath());
-  const candidate = new URL(value, window.location.origin);
-  return candidate.origin === window.location.origin &&
-      candidate.pathname.startsWith(adminBase)
-    ? `${candidate.pathname}${candidate.search}${candidate.hash}`
-    : null;
-}
-
 export default function AdminLoginApp() {
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -65,10 +40,13 @@ export default function AdminLoginApp() {
         setError("The email or password is incorrect.");
         return;
       }
-      const response = result.data as {url?: unknown} | null;
-      window.location.assign(
-        safeAuthorizationRedirect(response?.url) ?? safeRedirect(),
-      );
+      const pending = passwordChallenge(result.data);
+      if (pending) {
+        setPassword("");
+        setChallenge(pending);
+        return;
+      }
+      finishSignIn(result.data);
     } catch {
       setError("Unable to sign in right now. Please try again.");
     } finally {
@@ -85,15 +63,16 @@ export default function AdminLoginApp() {
         setError(result.error.message || "Passkey sign-in failed.");
         return;
       }
-      const response = result.data as {url?: unknown} | null;
-      window.location.assign(
-        safeAuthorizationRedirect(response?.url) ?? safeRedirect(),
-      );
+      finishSignIn(result.data);
     } catch {
       setError("Unable to sign in with a passkey right now.");
     } finally {
       setPasskeySubmitting(false);
     }
+  }
+
+  if (challenge) {
+    return <TwoFactorChallenge challenge={challenge} onBack={() => setChallenge(null)} />;
   }
 
   return (

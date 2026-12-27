@@ -135,6 +135,10 @@ Browser login:
 7. Requests `content:read`, `content:write`, and `offline_access`.
 
 The person operating the instance must approve or deny access in the browser.
+If prompted for a [two-factor code](/manage/domains-and-access/#optional-two-factor-authentication),
+enter it only on the microfeed sign-in page. An emergency 2FA reset revokes
+this connection. Run `npx @microfeed/cli login <site-url>` again to reconnect.
+
 A coding agent may start login, but must pause for that user-controlled step.
 Login requires HTTPS except for `http://localhost` and `http://127.0.0.1` test
 instances. If a site's public URL changes, log in again.

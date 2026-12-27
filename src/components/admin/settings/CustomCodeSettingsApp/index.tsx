@@ -1,22 +1,24 @@
 import React from 'react';
 import {ArrowRightIcon} from "lucide-react";
 
-import {Button} from "@/components/ui/button";
+import {buttonVariants} from "@/components/ui/button";
+import {cn} from "@/lib/utils";
 import {ADMIN_URLS} from "@/shared/StringUtils";
 import SettingsBase from '../SettingsBase';
 import {SETTINGS_CATEGORIES} from "@/shared/Constants";
 
 function NavBlock({url, text}: {url: string; text: string}) {
   return (
-    <Button
-      className="h-auto min-h-14 w-full justify-between whitespace-normal px-5 py-4 text-left text-base"
-      render={<a href={url} />}
-      size="lg"
-      variant="outline"
+    <a
+      className={cn(
+        buttonVariants({size: "lg", variant: "outline"}),
+        "h-auto min-h-14 w-full justify-between whitespace-normal px-5 py-4 text-left text-base",
+      )}
+      href={url}
     >
       <span>{text}</span>
       <ArrowRightIcon aria-hidden="true" className="size-5" />
-    </Button>
+    </a>
   );
 }
 
