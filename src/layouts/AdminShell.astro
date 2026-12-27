@@ -206,7 +206,9 @@ const webhookSidebar: AdminWebhookSidebarData | undefined = webhookNavigation
     <link rel="manifest" href="/assets/favicon/site.webmanifest" />
     <link rel="stylesheet" href={adminStylesheetUrl} />
     <AdminThemeScript />
-    <ClientRouter fallback="swap" />
+    {/* In dev Astro loads client:only pages in a hidden iframe to collect styles.
+        Use full page loads there so the dashboard can keep frame-ancestors 'none'. */}
+    {import.meta.env.PROD && <ClientRouter fallback="swap" />}
   </head>
   <body class="lg:h-full lg:overflow-hidden">
     <div class="min-h-svh bg-admin-canvas lg:flex lg:h-svh lg:min-h-0 lg:gap-3 lg:overflow-hidden">
@@ -294,7 +296,8 @@ const webhookSidebar: AdminWebhookSidebarData | undefined = webhookNavigation
       document.addEventListener("astro:before-preparation", (event) => {
         prepareAdminNavigation(event, browserAdminPath(), navigate);
       });
-      document.addEventListener("astro:page-load", () => {
+      const pageLoad = import.meta.env.DEV ? "DOMContentLoaded" : "astro:page-load";
+      document.addEventListener(pageLoad, () => {
         if (document.getElementById("admin-page-content")?.hasAttribute("aria-busy")) return;
         void reconcileWebMcp().catch((error) => console.warn(
           "microfeed could not register WebMCP tools.",
