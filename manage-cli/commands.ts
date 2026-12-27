@@ -50,6 +50,7 @@ import {
   passwordSetupSql,
   passwordResetSql,
   revokeOwnerOAuthSql,
+  twoFactorResetSql,
   validateOwnerEmail,
   validateOwnerPassword,
 } from "./lib/auth";
@@ -4916,6 +4917,7 @@ const AUTH_ACTION_LABELS: Record<string, string> = {
   "change-path": "Change dashboard path",
   disable: "Disable built-in dashboard login",
   "reset-password": "Reset dashboard password",
+  "reset-2fa": "Reset two-factor authentication",
   setup: "Set up dashboard login",
 };
 
@@ -4956,6 +4958,42 @@ export function authTargetNotice(
   };
 }
 
+async function resetTwoFactor(
+  context: CommandContext,
+  config: MicrofeedConfig,
+  local: boolean,
+): Promise<void> {
+  if (adminAuthMode(config) !== "built-in") {
+    throw new Error("The built-in dashboard login is disabled.");
+  }
+  const [owner] = await context.cloudflare.queryD1(
+    config,
+    'SELECT id, email, twoFactorEnabled FROM "auth_user" ORDER BY createdAt LIMIT 1',
+    {local},
+  );
+  if (!owner || typeof owner.id !== "string" || typeof owner.email !== "string") {
+    throw new Error("No dashboard owner exists. Run `yarn manage auth setup` first.");
+  }
+  if (owner.twoFactorEnabled !== 1) {
+    prompts.outro("Two-factor authentication is already off. Nothing changed.");
+    return;
+  }
+  prompts.note([
+    `Owner: ${owner.email}`,
+    "Password-only login will resume. The authenticator and recovery codes will stop working.",
+    "All dashboard sessions will end. Connected apps, CLI and MCP clients must reconnect.",
+    "The password, passkeys and site API keys will stay valid.",
+  ].join("\n"), "Emergency two-factor reset");
+  if (!await askConfirm(`Reset two-factor authentication on ${config.instanceName}?`, false)) {
+    throw new Error("Two-factor authentication was not changed.");
+  }
+  await withEphemeralSqlFile(
+    twoFactorResetSql({id: owner.id}),
+    filename => context.cloudflare.executeAuthSql(config, filename, local),
+  );
+  prompts.outro("Two-factor authentication is off. Sign in with your password and set up a new authenticator in Account settings if desired.");
+}
+
 export async function authCommand(
   flags: Flags,
   runner: CommandRunner = runCommand,
@@ -4970,8 +5008,12 @@ export async function authCommand(
     "change-path",
     "disable",
     "reset-password",
+    "reset-2fa",
     "setup",
   ]);
+  if (requestedAction === "reset-2fa" && flagBoolean(flags, "yes")) {
+    throw new Error("Two-factor recovery requires interactive confirmation. Remove `--yes`.");
+  }
   if (!supportedActions.has(requestedAction)) {
     throw new Error(`Unknown auth action: ${requestedAction}`);
   }
@@ -5025,12 +5067,12 @@ export async function authCommand(
     }
     validateUnsafeAdminPasswordFlag(flags);
     if (
-      !["change-email", "disable", "reset-password", "setup"].includes(
+      !["change-email", "disable", "reset-password", "reset-2fa", "setup"].includes(
         action,
       )
     ) {
       throw new Error(
-        "Local authentication supports setup, change-email, reset-password, " +
+        "Local authentication supports setup, change-email, reset-password, reset-2fa, " +
         "and disabling login for local-only instances. Changing the " +
         "dashboard path requires a Cloudflare instance.",
       );
@@ -5038,6 +5080,7 @@ export async function authCommand(
     prompts.intro("microfeed dashboard login");
     const target = authTargetNotice(config, action, true, false);
     prompts.note(target.message, target.title);
+    if (action === "reset-2fa") return resetTwoFactor(context, config, true);
     if (action === "disable") {
       if (!isLocalOnly(config)) {
         throw new Error(
@@ -5151,6 +5194,7 @@ export async function authCommand(
     throw new Error("Logged in to the wrong Cloudflare account.");
   }
   const action = requestedAction;
+  if (action === "reset-2fa") return resetTwoFactor(context, config, false);
   if (action === "disable") {
     if (adminAuthMode(config) === "none") {
       prompts.outro("The built-in dashboard login is already disabled.");
@@ -6183,11 +6227,32 @@ export function snapshotCreatedMessage(output: string): string {
     "unencrypted, and is readable only by your user account.";
 }
 
+interface RestoredLogin {
+  needsLoginSetup: boolean;
+  needsTwoFactorReset: boolean;
+}
+
+function restoredTwoFactorNotice(instanceName: string, startCommand?: string): string {
+  return [
+    "This owner enabled two-factor authentication. Snapshots exclude the authenticator and recovery codes.",
+    "Before password sign-in, explicitly reset two-factor authentication on the restored copy:",
+    "",
+    `yarn manage auth reset-2fa --instance ${instanceName}`,
+    ...(startCommand ? [startCommand] : []),
+    "",
+    "Then sign in with the existing password and optionally set up a new authenticator.",
+  ].join("\n");
+}
+
 export function localSnapshotNextSteps(
   instanceName: string,
   needsLoginSetup: boolean,
+  needsTwoFactorReset = false,
 ): string {
   const startCommand = `yarn dev --instance ${instanceName}`;
+  if (needsTwoFactorReset) {
+    return restoredTwoFactorNotice(instanceName, startCommand);
+  }
   if (!needsLoginSetup) {
     return `Run \`${startCommand}\` to start it.`;
   }
@@ -6204,8 +6269,10 @@ export function localSnapshotNextSteps(
 export function remoteSnapshotNextSteps(
   instanceName: string,
   needsLoginSetup: boolean,
+  needsTwoFactorReset = false,
 ): string {
   const completed = `Remote restore complete for ${instanceName}.`;
+  if (needsTwoFactorReset) return `${completed}\n\n${restoredTwoFactorNotice(instanceName)}`;
   if (!needsLoginSetup) return completed;
   return [
     completed,
@@ -7206,7 +7273,7 @@ async function verifyRestoredDatabase(
   config: MicrofeedConfig,
   manifest: SnapshotManifest,
   options: {local?: boolean; persistTo?: string} = {},
-): Promise<void> {
+): Promise<RestoredLogin> {
   const currentMigrations = await repositoryMigrations();
   const ledger = await migrationLedger(cloudflare, config, options);
   if (JSON.stringify(ledger) !==
@@ -7248,15 +7315,18 @@ async function verifyRestoredDatabase(
   if (foreignKeyFailures.length > 0) {
     throw new Error("Restored D1 failed foreign-key integrity checks.");
   }
-  if ((manifest.database.rowCounts.auth_user ?? 0) > 0) {
+  const needsLoginSetup = (manifest.database.rowCounts.auth_user ?? 0) === 0;
+  let needsTwoFactorReset = false;
+  if (!needsLoginSetup) {
     const owners = await cloudflare.queryD1(
       config,
-      "SELECT id, email FROM auth_user ORDER BY createdAt LIMIT 1",
+      "SELECT id, email, twoFactorEnabled FROM auth_user ORDER BY createdAt LIMIT 1",
       options,
     );
     if (owners.length !== 1 || typeof owners[0]?.email !== "string") {
       throw new Error("Restored D1 administrator record is missing.");
     }
+    needsTwoFactorReset = owners[0].twoFactorEnabled === 1;
   }
   const [installation] = await cloudflare.queryD1(
     config,
@@ -7266,6 +7336,7 @@ async function verifyRestoredDatabase(
   if (installation?.instanceId !== config.instanceId) {
     throw new Error("Restored D1 installation identity does not match its target.");
   }
+  return {needsLoginSetup, needsTwoFactorReset};
 }
 
 function r2PutOptions(object: SnapshotR2Object) {
@@ -7519,7 +7590,7 @@ async function restoreSnapshotLocally(
   targetInstance: string,
   runner: CommandRunner,
   progress: (message: string) => void = () => undefined,
-): Promise<{needsLoginSetup: boolean}> {
+): Promise<RestoredLogin> {
   const error = validateLocalInstanceName(targetInstance);
   if (error) {
     throw new Error(`Invalid instance name \`${targetInstance}\`. ${error}`);
@@ -7629,7 +7700,7 @@ async function restoreSnapshotLocally(
         manifest.media.objects,
       );
       progress("Verifying the restored local D1 and R2 data");
-      await verifyRestoredDatabase(cloudflare, config, manifest, {
+      const login = await verifyRestoredDatabase(cloudflare, config, manifest, {
         local: true,
         persistTo: temporaryPersistence,
       });
@@ -7641,9 +7712,7 @@ async function restoreSnapshotLocally(
       markStep(config, "initialization-complete");
       await writeConfig(config);
       await setActiveInstance(targetInstance);
-      return {
-        needsLoginSetup: (manifest.database.rowCounts.auth_user ?? 0) === 0,
-      };
+      return login;
     } catch (restoreError) {
       await rm(temporaryPersistence, {force: true, recursive: true});
       throw restoreError;
@@ -7662,7 +7731,7 @@ async function restoreSnapshotLocallyWithProgress(
   archive: string,
   targetInstance: string,
   runner: CommandRunner,
-): Promise<{needsLoginSetup: boolean}> {
+): Promise<RestoredLogin> {
   return withSpinner(
     {
       error: "Local snapshot restore failed",
@@ -8040,7 +8109,7 @@ export function validateRestoreJournal(
 async function restoreSnapshotRemotely(
   context: CommandContext,
   archive: string,
-): Promise<{needsLoginSetup: boolean}> {
+): Promise<RestoredLogin> {
   const extractedDirectory = await mkdtemp(
     path.join(tmpdir(), "microfeed-snapshot-remote-"),
   );
@@ -8173,6 +8242,9 @@ async function restoreSnapshotRemotely(
       `D1 database: ${config.d1.name} (${config.d1.id})`,
       `R2 bucket: ${config.r2.name}`,
       `Snapshot source: ${manifest.source.instanceName}`,
+      ...(manifest.database.tables.ephemeral.includes("auth_two_factor")
+        ? ["If two-factor authentication was on, password sign-in will require an explicit auth reset-2fa on this copy."]
+        : []),
       `Snapshot migrations: ${manifest.database.migrations.length}`,
       `Pending migrations: ${pending.length}`,
       `R2 objects: ${manifest.media.objectCount}`,
@@ -8200,6 +8272,7 @@ async function restoreSnapshotRemotely(
       );
       return {
         needsLoginSetup: (manifest.database.rowCounts.auth_user ?? 0) === 0,
+        needsTwoFactorReset: false,
       };
     }
     if (flagString(context.flags, "confirm") !== config.instanceName) {
@@ -8218,7 +8291,7 @@ async function restoreSnapshotRemotely(
     };
     await writeRestoreJournal(config, journal);
     try {
-      await withSpinner(
+      const restoredLogin = await withSpinner(
         {
           error: "Remote snapshot data restore failed",
           start: "Putting the remote target into maintenance mode",
@@ -8301,7 +8374,7 @@ async function restoreSnapshotRemotely(
           journal.stage = "media-restored";
           await writeRestoreJournal(config, journal);
           activity.update("Verifying the restored remote D1 and R2 data");
-          await verifyRestoredDatabase(context.cloudflare, config, manifest);
+          const login = await verifyRestoredDatabase(context.cloudflare, config, manifest);
           await verifyRestoredRemoteMedia(
             context.cloudflare,
             config,
@@ -8315,6 +8388,7 @@ async function restoreSnapshotRemotely(
           );
           journal.stage = "verified";
           await writeRestoreJournal(config, journal);
+          return login;
         },
       );
 
@@ -8322,6 +8396,7 @@ async function restoreSnapshotRemotely(
       markStep(config, "snapshot-restored");
       await writeConfig(config);
       await unlink(restoreJournalPath(config));
+      return restoredLogin;
     } catch (error) {
       throw new Error(
         `${errorMessage(error)}\n\nThe target remains in maintenance mode. ` +
@@ -8329,9 +8404,6 @@ async function restoreSnapshotRemotely(
           `\`--confirm ${config.instanceName}\`; it will restart from the archived schema and data.`,
       );
     }
-    return {
-      needsLoginSetup: (manifest.database.rowCounts.auth_user ?? 0) === 0,
-    };
   } finally {
     await rm(extractedDirectory, {force: true, recursive: true});
   }
@@ -8384,7 +8456,7 @@ export async function snapshotCommand(
       ? path.resolve(requestedOutput)
       : path.join(temporaryDirectory!, "snapshot.tar.gz");
     prompts.intro("Pull Cloudflare instance into a local snapshot");
-    let restoreResult!: {needsLoginSetup: boolean};
+    let restoreResult!: RestoredLogin;
     try {
       await createRemoteSnapshotWithProgress(context, output);
       restoreResult = await restoreSnapshotLocallyWithProgress(
@@ -8402,6 +8474,7 @@ export async function snapshotCommand(
         localSnapshotNextSteps(
           localInstance,
           restoreResult.needsLoginSetup,
+          restoreResult.needsTwoFactorReset,
         ),
     );
     return;
@@ -8433,6 +8506,7 @@ export async function snapshotCommand(
         localSnapshotNextSteps(
           targetInstance,
           restoreResult.needsLoginSetup,
+          restoreResult.needsTwoFactorReset,
         ),
     );
     return;
@@ -8450,6 +8524,7 @@ export async function snapshotCommand(
     prompts.outro(remoteSnapshotNextSteps(
       context.instanceName!,
       restoreResult.needsLoginSetup,
+      restoreResult.needsTwoFactorReset,
     ));
   }
 }

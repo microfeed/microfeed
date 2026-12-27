@@ -126,7 +126,24 @@ export async function passwordResetSql(
   ].join("\n");
 }
 
-export function revokeOwnerOAuthSql(owner: AuthOwner): string {
+export function twoFactorResetSql(owner: Pick<AuthOwner, "id">): string {
+  const id = sqlString(owner.id);
+  return [
+    revokeOwnerOAuthSql(owner),
+    `DELETE FROM "auth_verification" WHERE
+       ((identifier LIKE '2fa-%' OR identifier LIKE 'trust-device-%') AND value = ${id})
+       OR CASE WHEN json_valid(value) THEN
+         json_extract(value, '$.type') = 'authorization_code'
+         AND json_extract(value, '$.userId') = ${id} END;`,
+    `DELETE FROM "auth_password_setup" WHERE userId = ${id};`,
+    `DELETE FROM "auth_session" WHERE userId = ${id};`,
+    `DELETE FROM "auth_two_factor_setup" WHERE userId = ${id};`,
+    `DELETE FROM "auth_two_factor" WHERE userId = ${id};`,
+    `UPDATE "auth_user" SET twoFactorEnabled = 0 WHERE id = ${id};`,
+  ].join("\n");
+}
+
+export function revokeOwnerOAuthSql(owner: Pick<AuthOwner, "id">): string {
   return [
     `DELETE FROM "oauth_access_token" WHERE "userId" = ${sqlString(owner.id)};`,
     `DELETE FROM "oauth_refresh_token" WHERE "userId" = ${sqlString(owner.id)};`,

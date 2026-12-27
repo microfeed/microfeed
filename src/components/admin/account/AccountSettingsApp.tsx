@@ -1,5 +1,6 @@
 import {type FormEvent, useState} from "react";
 import {
+  FingerprintIcon,
   KeyRoundIcon,
   LaptopIcon,
   LoaderCircleIcon,
@@ -9,6 +10,7 @@ import {
   UserRoundIcon,
 } from "lucide-react";
 
+import {TwoFactorSettings} from "./TwoFactorSettings";
 import {authClient} from "@/client/auth-client";
 import {showToast} from "@/client/ToastUtils";
 import type {
@@ -42,6 +44,7 @@ interface Props {
   apiEnabled: boolean;
   applications: OAuthApplicationAccessSummary[];
   builtInEmail?: string;
+  twoFactorEnabled?: boolean;
   cloudflareAccessDetected: boolean;
   cloudflareAccessEmail?: string;
   hostname: string;
@@ -125,6 +128,7 @@ function SectionCard({children, description, icon: Icon, title}: {
 }
 
 export default function AccountSettingsApp(props: Props) {
+  const [twoFactor, setTwoFactor] = useState(Boolean(props.twoFactorEnabled));
   const [sessions, setSessions] = useState(props.sessions);
   const [applications, setApplications] = useState(props.applications);
   const [passwordBusy, setPasswordBusy] = useState(false);
@@ -292,6 +296,15 @@ export default function AccountSettingsApp(props: Props) {
         </SectionCard>
       </section>
 
+      <section className="scroll-mt-6" id="two-factor">
+        <SectionCard description="Add a code from an app like Google Authenticator to password sign-in. Passkeys work as usual." icon={FingerprintIcon} title="Two-factor authentication">
+          <CardContent className="p-5 sm:p-6">
+            {props.builtInEmail ? <TwoFactorSettings enabled={twoFactor} onChange={setTwoFactor} /> :
+              <p className="text-sm text-muted-foreground">Two-factor authentication requires the built-in login. <BuiltInLoginGuideLink /></p>}
+          </CardContent>
+        </SectionCard>
+      </section>
+
       <section className="scroll-mt-6" id="passkeys">
         <SectionCard description="Use Face ID, Touch ID, Windows Hello, a security key, or a password manager to sign in." icon={KeyRoundIcon} title="Passkeys">
           <CardContent className="p-0">
@@ -305,7 +318,7 @@ export default function AccountSettingsApp(props: Props) {
                 ))}</ul> : <p className="p-6 text-sm text-muted-foreground">No passkeys have been added.</p>}
                 <CardFooter className="flex-col items-start gap-3 border-t p-5 sm:px-6">
                   <div className="flex w-full flex-wrap gap-2"><Input aria-label="New passkey name" className="max-w-xs" maxLength={64} onChange={(event) => setPasskeyName(event.target.value)} placeholder="e.g. MacBook Touch ID" value={passkeyName} /><Button disabled={!passkeyName.trim()} onClick={() => { setConfirmationPassword(""); setConfirmation({action: "add", name: passkeyName.trim()}); }} type="button">Add passkey</Button></div>
-                  <p className="text-sm text-muted-foreground">Passkeys are tied to <strong className="text-foreground">{props.hostname}</strong>. If the site address changes, use your password to recover access and add a new passkey.</p>
+                  <p className="text-sm text-muted-foreground">Passkeys are tied to <strong className="text-foreground">{props.hostname}</strong>. If the site address changes, sign in with your password{twoFactor ? " and two-factor code" : ""} to add a new passkey.</p>
                 </CardFooter>
               </>
             ) : <p className="p-6 text-sm text-muted-foreground">Passkeys require the built-in login. This dashboard uses Cloudflare Access only. <BuiltInLoginGuideLink /></p>}

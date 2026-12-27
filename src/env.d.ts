@@ -66,7 +66,7 @@ declare global {
       adminCollection?: import("@/shared/AdminCollections").InitialAdminCollection;
       adminProtection?: AdminProtectionStatus;
       authSession?: import("better-auth").Session;
-      authUser?: import("better-auth").User;
+      authUser?: import("better-auth").User & {twoFactorEnabled?: boolean | null};
       feedContent?: FeedContent;
       feedCrud?: FeedCrudManager;
       feedDb?: FeedDb;

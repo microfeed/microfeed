@@ -43,6 +43,7 @@ const [passkeys, sessions, applications, apiSettings] = authUser
     apiEnabled={apiSettings.enabled}
     {applications}
     builtInEmail={authUser?.email}
+    twoFactorEnabled={authUser?.twoFactorEnabled === true}
     cloudflareAccessDetected={accessIdentity.detected}
     cloudflareAccessEmail={accessIdentity.email}
     hostname={Astro.url.hostname}

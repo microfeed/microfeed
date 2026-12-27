@@ -27,7 +27,25 @@ Expected result: a new archive at the requested path. Existing output files are
 not overwritten. Store the archive like private site data; it can contain
 unpublished content and media.
 
-After a restore, sign in again and reconnect apps. The archive excludes
+## Sign in after a restore
+
+A local pull or a restore keeps the owner’s password and two-factor setting.
+The archive excludes authenticator keys and recovery codes. If the owner
+enabled 2FA, password login on the copy stays blocked until you run the
+[emergency reset](/manage-cli/#emergency-two-factor-reset) printed by the CLI.
+Check that the command names the **restored instance** before confirming.
+
+```console
+npx @microfeed/cli manage auth reset-2fa --instance <restored-instance>
+```
+
+Sign in with the existing password and optionally
+[set up a new authenticator](/manage/domains-and-access/#optional-two-factor-authentication).
+The original site is unchanged. Skip the reset if 2FA was off or the backup
+predates 2FA. If the snapshot has no owner, follow the printed login setup
+instructions instead.
+
+After signing in, reconnect apps. The archive excludes
 dashboard sessions, access and refresh tokens, and app consents. Run
 `npx @microfeed/cli login <restored-site-url>` before using the content CLI.
 

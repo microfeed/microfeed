@@ -52,7 +52,8 @@ registration**.
    below.
 
 Client names are supplied by the connecting app. Review each request before
-approving it, and keep your password in the microfeed sign-in page.
+approving it. Enter passwords and any authenticator or recovery codes only on
+your microfeed sign-in page. After an emergency 2FA reset, reconnect the app.
 
 ### ChatGPT and Codex
 

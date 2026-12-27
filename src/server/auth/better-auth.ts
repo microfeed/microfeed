@@ -1,4 +1,5 @@
 import {oauthProvider} from "@better-auth/oauth-provider";
+import {passwordTwoFactor, twoFactorGuards} from "./two-factor";
 import {passkey} from "@better-auth/passkey";
 import {betterAuth} from "better-auth";
 import {admin} from "better-auth/plugins";
@@ -60,6 +61,7 @@ export function createMicrofeedAuth(
     basePath: "/api/auth",
     baseURL: origin,
     database: runtimeEnv.FEED_DB,
+    databaseHooks: twoFactorGuards(runtimeEnv.FEED_DB),
     disabledPaths: [
       "/oauth2/create-client",
       "/oauth2/delete-client",
@@ -75,6 +77,7 @@ export function createMicrofeedAuth(
     },
     plugins: [
       admin(),
+      passwordTwoFactor(runtimeEnv.FEED_DB, url.hostname),
       passkey({
         origin,
         rpID: new URL(origin).hostname,

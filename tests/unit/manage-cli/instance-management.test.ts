@@ -197,6 +197,7 @@ function localAuthMutationRunner(sqlStatements: string[]): CommandRunner {
           email: "owner@example.com",
           id: "owner-id",
           role: "admin",
+          twoFactorEnabled: 1,
         }],
       }]));
     }
@@ -513,6 +514,25 @@ describe("first-class local instances", () => {
       command.includes("--local") &&
       !command.includes("--remote")
     )).toBe(true);
+  });
+
+  it("requires confirmation to reset 2FA and only writes to the selected local copy", async () => {
+    const {commands, config} = await freshModules({confirmAnswers: [false, true]});
+    const statements: string[] = [];
+    const runner = localAuthMutationRunner(statements);
+    await config.ensureLocalOnlyConfig("protected-copy");
+    const flags = {action: "reset-2fa", instance: "protected-copy"};
+
+    await expect(commands.authCommand({...flags, yes: true}, runner)).rejects.toThrow("confirmation");
+    await expect(commands.authCommand(flags, runner)).rejects.toThrow("not changed");
+    expect(statements).toHaveLength(0);
+    await commands.authCommand(flags, runner);
+    expect(statements).toHaveLength(1);
+    expect(runner).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.arrayContaining(["--local", expect.stringContaining(path.join("instances", flags.instance, "local-state"))]),
+      expect.anything(),
+    );
   });
 
   it("can skip local login and enable it later for the same instance", async () => {
@@ -1416,7 +1436,7 @@ describe("initialization lifecycle", () => {
 
     const text = output.mock.calls.map(([value]) => String(value)).join("");
     expect(text).toContain(
-      "yarn manage auth <setup|reset-password|change-email|change-path|disable>",
+      "yarn manage auth <setup|reset-password|reset-2fa|change-email|change-path|disable>",
     );
     expect(text).toContain("yarn manage auth setup --instance personal");
     expect(text).toContain("yarn manage auth reset-password --instance personal");

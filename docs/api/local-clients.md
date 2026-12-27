@@ -17,7 +17,10 @@ Cloudflare Access by itself does not provide this OAuth flow.
 Official apps come with their connection details configured by microfeed. Enter
 the instance URL in the app, sign in in the browser, and approve the requested
 permissions. There is no app-registration form or callback URL to fill in.
+If you enabled [two-factor authentication](/manage/domains-and-access/#optional-two-factor-authentication),
+enter the code on the microfeed sign-in page. The client never needs the code.
 Use **Account settings → App access** to review or revoke granted connections.
+An emergency 2FA reset revokes those connections. Sign in again to reconnect.
 
 Database migrations install these server-managed registrations:
 

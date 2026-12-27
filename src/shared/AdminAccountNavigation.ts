@@ -1,5 +1,6 @@
 export const ADMIN_ACCOUNT_SECTIONS = [
   {icon: "identity", id: "login-identity", name: "Login & identity"},
+  {icon: "factor", id: "two-factor", name: "Two-factor authentication"},
   {icon: "passkey", id: "passkeys", name: "Passkeys"},
   {icon: "sessions", id: "active-sessions", name: "Active sessions"},
   {icon: "apps", id: "app-access", name: "App access"},
