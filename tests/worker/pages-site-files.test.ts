@@ -215,6 +215,46 @@ beforeEach(async () => {
 });
 
 describe("public Pages", () => {
+  it("reserves wp-admin for probes when creating or renaming Pages", async () => {
+    await activateV2();
+    const request = new Request(`${ORIGIN}/wp-admin-tools/`);
+    const db = await database("/wp-admin-tools/");
+    const input = {
+      title: "WordPress tools",
+      show_in_navigation: false,
+      status: "published" as const,
+    };
+    await expect(createPage(db, request, {...input, slug: "wp-admin"}))
+      .rejects.toThrow("reserved");
+    const page = await createPage(db, request, {...input, slug: "wp-admin-tools"});
+    await expect(updatePage(db, request, page.id, {slug: "/WP-ADMIN/"}))
+      .rejects.toThrow("reserved");
+    expect(await resolvePagePath(env.FEED_DB, request, "wp-admin")).toBeNull();
+    expect(await resolvePagePath(env.FEED_DB, request, "wp-admin-tools"))
+      .toMatchObject({redirect: false, page: {id: page.id}});
+  });
+
+  it("requires a new slug before publishing an older wp-admin draft", async () => {
+    await activateV2();
+    const request = new Request(`${ORIGIN}/wordpress/`);
+    const db = await database("/wordpress/");
+    await env.FEED_DB.batch([
+      env.FEED_DB.prepare(
+        "INSERT INTO pages (id, slug, title, show_in_navigation) VALUES ('old-page', 'wp-admin', 'WordPress', 0)",
+      ),
+      env.FEED_DB.prepare(
+        "INSERT INTO page_paths (slug, page_id) VALUES ('wp-admin', 'old-page')",
+      ),
+    ]);
+    await expect(updatePage(db, request, "old-page", {status: "published"}))
+      .rejects.toThrow("reserved");
+    const renamed = await updatePage(db, request, "old-page", {
+      slug: "wordpress",
+      status: "published",
+    });
+    expect(renamed).toMatchObject({slug: "wordpress", status: "published"});
+  });
+
   it("renders and protects the editable default 404 Page", async () => {
     await activateV2();
     const request = new Request(`${ORIGIN}/404/`);

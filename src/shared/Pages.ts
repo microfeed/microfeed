@@ -24,6 +24,7 @@ const RESERVED_PAGE_SLUGS = new Set([
   "search",
   "tags",
   "sitemap.xml",
+  "wp-admin",
 ]);
 
 export interface PageRecord {

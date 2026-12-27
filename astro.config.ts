@@ -1,8 +1,11 @@
+import {appendFile} from "node:fs/promises";
+
 import cloudflare from "@astrojs/cloudflare";
 import react from "@astrojs/react";
 import {defineConfig, sessionDrivers} from "astro/config";
 import type {Connect, Plugin} from "vite";
 import {credentialFreeClientRequest} from "./src/shared/ClientCors";
+import {probeAssetHeaders} from "./src/shared/ProbePaths";
 
 function allowCredentialFreeClientRequests(): Plugin {
   return {
@@ -105,7 +108,17 @@ export default defineConfig({
       ? {path: process.env.MICROFEED_LOCAL_STATE}
       : true,
   }),
-  integrations: [react()],
+  integrations: [
+    react(),
+    {
+      name: "microfeed-probe-headers",
+      hooks: {
+        "astro:build:done": async ({dir}) => {
+          await appendFile(new URL("_headers", dir), probeAssetHeaders());
+        },
+      },
+    },
+  ],
   output: "server",
   // The middleware preserves this guard with narrow OAuth machine-endpoint exceptions.
   security: {checkOrigin: false},

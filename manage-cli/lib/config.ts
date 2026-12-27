@@ -16,6 +16,7 @@ import {
   normalizeAdminAuthMode,
 } from "@/shared/AdminAuth";
 import {normalizeAdminPath} from "@/shared/AdminPath";
+import {probeAssetPatterns} from "@/shared/ProbePaths";
 import type {
   InstanceHosting,
   MicrofeedConfig,
@@ -743,6 +744,12 @@ export async function generateWranglerConfig(
     .replaceAll(path.sep, "/") || ".";
   const effectiveAdminAuthMode = adminAuthMode(config);
   const secrets = requiredSecrets(config);
+  // Wrangler requires a positive rule. Keep the API on the Worker and
+  // let Assets answer matching probes, including misses, without invoking it.
+  const workerRoutes = [
+    "/api/*",
+    ...probeAssetPatterns(config.adminPath).map((pattern) => `!${pattern}`),
+  ];
   const routes = config.customDomain
     ? JSON.stringify([
         {custom_domain: true, pattern: config.customDomain},
@@ -778,6 +785,7 @@ export async function generateWranglerConfig(
     .replaceAll("__PROJECT_ROOT__", relativeRoot)
     .replaceAll("__WORKER_NAME__", workerName(config))
     .replaceAll("__WORKERS_DEV__", String(workersDevEnabled(config)))
+    .replace("__RUN_WORKER_FIRST__", JSON.stringify(workerRoutes))
     .replaceAll(
       "__WORKERS_CACHE_ENABLED__",
       String(workersCacheEnabled(config)),

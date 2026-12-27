@@ -10,7 +10,8 @@
   },
   "assets": {
     "binding": "ASSETS",
-    "directory": "__PROJECT_ROOT__/dist"
+    "directory": "__PROJECT_ROOT__/dist",
+    "run_worker_first": __RUN_WORKER_FIRST__
   },
   "observability": {
     "enabled": false
