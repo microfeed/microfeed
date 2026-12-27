@@ -13,6 +13,7 @@ import {
   type PageRecord,
   validatePageSlug,
 } from "@/shared/Pages";
+import {isProbePathname} from "@/shared/ProbePaths";
 import type {AdminPageSummary} from "@/shared/AdminCollections";
 import {htmlToPlainText, randomShortUUID} from "@/shared/StringUtils";
 import {storedThemeFromRow} from "@/shared/themes/ThemeRows";
@@ -471,12 +472,17 @@ export async function updatePage(
       "The default 404 Page cannot be shown in navigation.",
     );
   }
+  const previousSlug = normalizePageSlug(existingRow.slug);
+  const requestedSlug = input.slug ?? existingRow.slug;
+  // An older draft may occupy a path that Assets now answers with a 404.
+  const keepSlug = normalizePageSlug(requestedSlug) === previousSlug &&
+    !isProbePathname(`/${previousSlug}`);
   const slug = notFoundPage
     ? DEFAULT_NOT_FOUND_PAGE_SLUG
-    : input.slug === undefined || normalizePageSlug(input.slug) === normalizePageSlug(existingRow.slug)
+    : keepSlug
     ? existingRow.slug
-    : validatedSlug(input.slug, options.adminPath);
-  const slugChanged = slug !== normalizePageSlug(existingRow.slug);
+    : validatedSlug(requestedSlug, options.adminPath);
+  const slugChanged = slug !== previousSlug;
   if (slugChanged) await assertSlugAvailable(database.FEED_DB, slug, id);
   const status = notFoundPage
     ? STATUSES.PUBLISHED

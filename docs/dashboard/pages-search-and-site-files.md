@@ -20,12 +20,19 @@ Open **Pages → Add Page** in Admin. The editor deliberately resembles the item
 editor: it has the same visual/HTML content editor, plus website-specific
 controls for the URL path, visibility, navigation label, and meta description.
 
-Pages use one top-level path such as `/about/`. Built-in routes, the configured
-Admin path, and previous Page paths are reserved. When a published Page slug
-changes, microfeed keeps the old path and redirects it permanently to the new
-one. Deleted Page paths also remain reserved so they cannot silently point at
-unrelated content later. Enter the URL path explicitly; microfeed does not
-derive it from the Page title.
+Pages use one top-level path such as `/about/`. Enter the path separately
+from the Page title. Use up to 100 lowercase letters, digits, and single
+hyphens between words.
+
+Microfeed reserves the configured Admin path (usually `admin`) and the
+slugs `404`, `api`, `assets`, `cdn-cgi`, `i`, `json`, `mcp`, `media`,
+`media-upload`, `rss`, `search`, `tags`, and `wp-admin`. The built-in
+paths `.well-known`, `_astro`, `llms.txt`, `robots.txt`, and `sitemap.xml`
+also contain characters that Page slugs cannot use.
+
+When a published Page slug changes, microfeed keeps the old path and redirects
+it permanently to the new one. Deleted Page paths also remain reserved so
+they cannot silently point at unrelated content later.
 
 The search and social description is plain text of up to 155 characters. It is
 published in the Page's HTML `meta name="description"` tag; if left blank,
@@ -42,12 +49,17 @@ screen and drag Pages within **Website navigation** to choose their link order.
 The drag handles also support Arrow Up and Arrow Down for keyboard ordering.
 
 Every site also has a protected **Default 404 Page**. Edit its title,
-description, and rich content like any other Page. Open `/404/` to preview it;
-the preview and every missing public website URL render the same themed Page
-with the correct `404` response.
+description, and rich content like any other Page. Open `/404/` to preview it.
+Missing public pages show the same themed Page with a `404` response.
 The `/404/` path, Published visibility, navigation exclusion, and Page itself
 are protected, so they cannot be changed or deleted. The 404 Page is also
 omitted from public search, generated `llms.txt`, and generated `sitemap.xml`.
+
+Cloudflare Assets returns an empty `404` for common security probes such as
+`/.env`, `/.git/config`, `/wp-admin`, `/wp-admin/`, and paths under
+`/wp-admin/`. A dashboard configured at `/wp-admin/` keeps that route.
+If an older site has a Page at `/wp-admin/`, change its slug before upgrading.
+The reserved path will no longer serve the Page or redirect visitors.
 
 ## Use public search
 

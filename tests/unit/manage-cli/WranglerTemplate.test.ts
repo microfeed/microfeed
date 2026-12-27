@@ -34,6 +34,7 @@ describe("Wrangler configuration template", () => {
     const config = JSON.parse(
       template
         .replace("__WORKERS_DEV__", "true")
+        .replace("__RUN_WORKER_FIRST__", "false")
         .replace("__WORKERS_CACHE_ENABLED__", "true")
         .replace(
           "__REQUIRED_SECRETS__",
