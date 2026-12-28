@@ -26,8 +26,10 @@
 </p>
 
 Publish once to a website, RSS feed, and [JSON Feed](https://www.jsonfeed.org/).
-microfeed runs in your Cloudflare account. You can write in the browser,
-publish from a terminal, or connect an AI assistant to help prepare drafts.
+microfeed runs in your Cloudflare account. Use the
+[iOS app](https://apps.apple.com/us/app/microfeed/id6848315513) to publish on
+the go and read your posts offline. You can also write in the browser, publish
+from a terminal, or connect an AI assistant to help prepare drafts.
 
 See the same photo collection as a [website](https://llamacorn.listennotes.com/),
 [RSS feed](https://llamacorn.listennotes.com/rss/), and
@@ -46,6 +48,7 @@ Built by [Listen Notes](https://www.listennotes.com/).
   * [Different ways to deploy](#different-ways-to-deploy)
   * [Advanced](#advanced)
 * [✍️ Start publishing](#%EF%B8%8F-start-publishing)
+  * [Publish and read on iPhone and iPad](#publish-and-read-on-iphone-and-ipad)
   * [Connect an AI app with MCP](#connect-an-ai-app-with-mcp)
   * [Change the public theme](#change-the-public-theme)
 * [⭐️ How it works](#%EF%B8%8F-how-it-works)
@@ -135,6 +138,7 @@ reference](https://docs.microfeed.org/manage-cli/).
 | Workflow | Use it for |
 | --- | --- |
 | **[Admin UI](https://docs.microfeed.org/dashboard/)** | Create, edit, upload media, review drafts, and publish in the visual dashboard. |
+| **[iOS app](https://docs.microfeed.org/content-management/ios/)** | Write drafts, publish links from Safari, and browse your collection offline. |
 | **[CLI](https://docs.microfeed.org/automation/cli/)** | Run content commands yourself or give a local coding agent a task through `@microfeed/cli`. Requires built-in login, browser authorization, and API access. |
 | **[WebMCP](https://docs.microfeed.org/content-management/webmcp/)** | Let a compatible browser agent read content and edit the visible new or unpublished draft in a protected dashboard. Experimental and draft-only. |
 | **[MCP server](https://docs.microfeed.org/automation/mcp/)** | Connect an AI assistant to your instance's remote `/mcp/` endpoint over Streamable HTTP with OAuth read/write permissions. Requires built-in login and a separate MCP switch. |
@@ -146,6 +150,16 @@ Use `npx @microfeed/cli` from any folder. If the agent is already working in a
 Git-cloned microfeed source repository whose dependencies are installed, it
 can use `yarn microfeed` as a shortcut to the repository's local CLI version.
 Never paste an API key or CLI credential into an agent conversation.
+
+### Publish and read on iPhone and iPad
+
+<a href="https://apps.apple.com/us/app/microfeed/id6848315513"><img src="docs/public/images/app-store-badge.png" alt="Download microfeed on the App Store" width="152" /></a>
+
+Enable built-in login and API access on your site, then
+[connect the iOS app](https://docs.microfeed.org/content-management/ios/).
+Start a draft on your phone and finish it in the dashboard, or publish a link
+directly from Safari. Sync before going offline to read your posts, search
+their text, and browse by tag.
 
 ### Connect an AI app with MCP
 
@@ -214,6 +228,7 @@ See how people use microfeed for a [changelog](https://changelog.listennotes.com
 | [Podcast-specific fields](https://docs.microfeed.org/dashboard/media-and-feeds/#podcast-fields-in-feeds) | Add transcripts, chapters with JSON import, hosts and guests, support links, content licenses, and advisory feed import locks, with Podcasting 2.0 RSS tags and JSON Feed fields. |
 | [SEO / GEO](https://docs.microfeed.org/dashboard/publish/#customize-metadata-and-the-item-url) | Customize search titles, descriptions, social images, publisher and author identities, and stable item URLs, with search and social previews and structured data. |
 | [Admin UI](https://docs.microfeed.org/dashboard/) | Create and edit posts, upload media, control visibility, manage settings, and preview changes in the browser. |
+| [iOS app](https://docs.microfeed.org/content-management/ios/) | Publish from iPhone or iPad, search synced text offline, and rediscover older posts with Random. |
 | [Content CLI](https://docs.microfeed.org/automation/cli/) | Run task-oriented content commands from a terminal or local coding agent with browser-authorized access. |
 | [Experimental WebMCP](https://docs.microfeed.org/content-management/webmcp/) | Let a compatible browser agent discover read and draft-only editing tools in the signed-in dashboard. |
 | [Remote MCP server](https://docs.microfeed.org/automation/mcp/) | Connect AI assistants over Streamable HTTP with OAuth read/write access to items, Pages, tags, channel details, media preparation, and Site Files. |

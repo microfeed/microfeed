@@ -72,7 +72,8 @@ the causation ID so the receiver can recognize its own effects.
 
 - **Scripts and services** can use a [named API key](./authentication/).
   Create one key per integration and grant only the permissions it needs.
-- **Approved apps** use [browser sign-in and OAuth](./local-clients/).
+- **Approved apps** such as the [microfeed iOS app](/content-management/ios/)
+  use [browser sign-in and OAuth](./local-clients/).
   The owner approves the requested permissions and can revoke access in
   **Account settings → App access**.
 

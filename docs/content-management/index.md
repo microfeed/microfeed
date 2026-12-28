@@ -1,14 +1,15 @@
 ---
 title: Choose how to manage content
-description: Manage your microfeed through the Admin UI, CLI, WebMCP, or remote MCP server.
+description: Manage your microfeed through the Admin UI, iOS app, CLI, WebMCP, or remote MCP server.
 ---
 
-You can manage the same microfeed content in four ways. Choose the interface
-that fits your task and where you want to work.
+Choose how to work with your content. You can start a draft in one interface
+and finish it in another.
 
 | Workflow | Use it for | How you connect |
 | --- | --- | --- |
 | **[Admin UI](/dashboard/)** | Create and edit content yourself, upload media, review drafts, and publish in a visual dashboard. | Open your site's dashboard and sign in. |
+| **[iOS app](./ios/)** | Write and publish on iPhone or iPad, share links from Safari, and read synced text offline. | Enable API access and authorize the app in your browser with built-in login. |
 | **[CLI](/automation/cli/)** | Run content commands from a terminal or give a local coding agent a repeatable task. | Enable API access, then authorize the official `@microfeed/cli` in your browser. |
 | **[WebMCP](./webmcp/)** | Let a compatible browser agent read content and help with the new or unpublished draft visible in your dashboard. | Open a protected dashboard in a browser with native WebMCP support. |
 | **[MCP server](/automation/mcp/)** | Let an AI assistant search, create, edit, publish, or delete content through remote tools. | Enable MCP, add your site's `/mcp/` URL to the assistant, then sign in and approve OAuth permissions. |
@@ -21,6 +22,14 @@ You can review an unpublished draft before making it public.
 
 Start with the [dashboard tour](/dashboard/) and [Create and edit
 items](/dashboard/publish/).
+
+## iOS app
+
+Use [microfeed for iPhone and iPad](https://apps.apple.com/us/app/microfeed/id6848315513)
+to publish from your phone or tablet. Sync your collection before a trip to
+search posts, browse by tag, or revisit a random item while offline.
+
+[Connect the app and publish your first post](./ios/).
 
 ## CLI
 
@@ -54,11 +63,13 @@ permissions, media preparation, and revocation.
 
 ## Review a draft before publishing
 
-Whichever workflow you choose, ask for or select **Unpublished** while
-preparing content. Open **See all items** in the dashboard to verify that the
-draft was saved, review it, then publish when ready. MCP write permission
-includes publishing and deletion, so make your intended status explicit when
-giving an assistant a task.
+Ask for or select **Unpublished** while preparing a draft. Review it in
+**See all items** in the dashboard or **Feed** in the iOS app. To draft a link
+on iOS, use the item editor. Tapping **Publish** in the
+[share sheet](./ios/#share-a-link-from-safari) posts the link immediately.
+
+MCP write permission includes publishing and deletion, so make your intended
+status explicit when giving an assistant a task.
 
 For scheduled imports, integrations, or services that react to changes, see
 the [API overview](/api/) and [Content automation](/automation/).

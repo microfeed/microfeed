@@ -220,6 +220,6 @@ as MCP credentials.
 Use [dashboard WebMCP tools](/content-management/webmcp/) to work with a
 visible draft in a compatible signed-in browser. Use
 [@microfeed/cli](../cli/) for terminal commands, or [the REST API](/api/)
-for direct HTTP integrations. The [content management overview](/content-management/)
-compares the Admin UI, CLI, WebMCP, and MCP server. Use the
+for direct HTTP integrations. To compare agent workflows with editing in the
+Admin UI or iOS app, see the [content management overview](/content-management/). Use the
 [automation overview](../) for webhooks and workflows that react to changes.

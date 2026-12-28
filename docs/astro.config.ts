@@ -90,6 +90,7 @@ export default defineConfig({
                 { label: "Site access", link: "/dashboard/customize/" },
               ],
             },
+            { label: "iOS app", link: "/content-management/ios/" },
             { label: "CLI", link: "/automation/cli/" },
             { label: "WebMCP", link: "/content-management/webmcp/" },
             { label: "MCP server", link: "/automation/mcp/" },
@@ -186,7 +187,7 @@ export default defineConfig({
           description:
             "microfeed is an open-source CMS that publishes one collection as a website, RSS feed, and JSON Feed from the owner's Cloudflare account.",
           details:
-            "Use the Installation guides for deployment and the management CLI reference for site administration. Content management has four workflows: Admin UI, CLI, experimental browser WebMCP, and each instance's remote MCP server using Streamable HTTP and OAuth.",
+            "Use the Installation guides for deployment and the management CLI reference for site administration. Manage content with the Admin UI, iOS app, CLI, experimental browser WebMCP, or each instance's remote MCP server using Streamable HTTP and OAuth.",
           promote: ["index", "start-here/**", "content-management/**", "automation/mcp", "manage-cli", "microfeed-cli", "theme-kit-cli"],
           demote: ["contribute/**"],
           customSets: [
@@ -203,9 +204,9 @@ export default defineConfig({
               paths: ["api/index", "api/authentication", "api/build-and-test", "api/local-clients"],
             },
             {
-              label: "Content management: Admin UI, CLI, WebMCP, and MCP server",
+              label: "Content management",
               description:
-                "Choose a visual dashboard, terminal commands, experimental browser draft tools, or remote MCP tools for AI assistants using Streamable HTTP and OAuth.",
+                "Publish in the Admin UI, read and publish with the iOS app, run CLI commands, or connect an AI assistant through WebMCP or the remote MCP server.",
               paths: ["content-management/**", "dashboard/index", "dashboard/publish", "automation/cli", "automation/mcp", "automation/ai-agents", "microfeed-cli"],
             },
             {

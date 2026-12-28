@@ -72,8 +72,8 @@ website, RSS feed, JSON Feed, and private Admin dashboard.
 For detailed browser handoffs, screenshots, and recovery steps, continue to
 [Deploy with a local AI agent](./ai-agent/). To run the same guided commands
 yourself, follow [Deploy manually](./manual/). After installation, use the
-[post-deployment checklist](./after-deploy/) to publish a test item and connect
-the content CLI.
+[post-deployment checklist](./after-deploy/) to publish a test item, connect
+the [iOS app](/content-management/ios/), or set up the content CLI.
 
 Codex, Claude Code, and Cursor are trademarks of their respective owners and
 are shown only as examples.

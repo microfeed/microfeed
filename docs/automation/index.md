@@ -7,9 +7,8 @@ Connect an AI app, run content commands, or build a service that reacts to
 changes. Choose a connection according to where the automation runs and the
 permissions it needs.
 
-For day-to-day content management, [compare the Admin UI, CLI, WebMCP, and
-MCP server](/content-management/). The connections below also support scripted
-and event-driven workflows.
+For day-to-day publishing, [compare ways to manage content](/content-management/).
+The connections below also support scripted and event-driven workflows.
 
 ## Compare automation connections
 
