@@ -3,12 +3,12 @@ title: Manage content with AI agents
 description: Connect an AI app over MCP, use the content CLI from a coding agent, or edit visible drafts with experimental dashboard WebMCP.
 ---
 
-microfeed has four [ways to manage content](/content-management/).
-Choose the connection that fits where you or your agent work.
+[Choose how to manage content](/content-management/) based on where you or
+your agent work.
 
 | Workflow | Start here |
 | --- | --- |
-| Work directly in a visual editor | Use the [Admin UI](/dashboard/). |
+| Write and review drafts yourself | Use the [Admin UI](/dashboard/) or [iOS app](/content-management/ios/). |
 | Give a coding agent a task in a local terminal | [Use the content CLI](../cli/) with browser-authorized access. |
 | Help with the draft visible in a compatible browser | Use experimental [WebMCP](#use-webmcp-for-visible-drafts). |
 | Ask an AI assistant to find content, create drafts, or publish | [Connect it to your site's remote MCP server](../mcp/). |

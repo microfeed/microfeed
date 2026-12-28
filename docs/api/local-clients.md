@@ -10,6 +10,8 @@ editing, publishing, and deleting content require an immediate online API save.
 
 ## Connect an official app
 
+For setup on iPhone or iPad, see [Connect your site in the iOS app](/content-management/ios/#connect-your-site).
+
 First [enable API access](/api/authentication/#enable-the-api) and
 [built-in login](/manage/domains-and-access/#enable-built-in-login).
 Cloudflare Access by itself does not provide this OAuth flow.

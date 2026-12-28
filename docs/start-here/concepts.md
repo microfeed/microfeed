@@ -3,11 +3,12 @@ title: How microfeed works
 description: Plain-language definitions for the parts of a microfeed installation.
 ---
 
-microfeed is a content management system, or **CMS**. People can use a private
-dashboard to publish content, run CLI commands, or work with an AI assistant
-through WebMCP or a remote MCP server. [Compare the four content-management
-workflows](/content-management/). Visitors use the public site or subscribe
-to its feeds.
+microfeed is a content management system, or **CMS**. You can publish from
+the private dashboard, the [iOS app](/content-management/ios/), or the CLI.
+You can also work with an AI assistant through WebMCP or a remote MCP server.
+Visitors read the public site or subscribe to its feeds.
+
+[Compare ways to manage content](/content-management/).
 
 You do not need to operate these Cloudflare services separately during normal
 use. Run `npx @microfeed/cli manage` from any folder to create, connect, update,
@@ -49,6 +50,9 @@ microfeed source repository keeps its own instance state instead.
 
 **Admin UI** is the private dashboard where you create items,
 upload media, and customize the channel. It is separate from the public site.
+
+**iOS app** lets site owners write and publish on iPhone and iPad. It syncs
+item text and tags so you can read and search your collection offline.
 
 **Content CLI** is the `microfeed` command exposed by the official
 `@microfeed/cli` package. After the instance owner enables API access, it lets

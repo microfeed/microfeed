@@ -31,10 +31,13 @@ Open the dashboard URL printed by the CLI. Then:
 
 ## Publish a test item
 
-Create a clearly labeled test item, preview its public page, and check the RSS
-and JSON feeds. You can publish it yourself in the Admin dashboard or
-[connect an AI app with MCP](/automation/mcp/) and ask it to save an
-unpublished draft for review before publishing.
+Create a clearly labeled test item in the Admin dashboard or
+[publish from your iPhone or iPad](/content-management/ios/). Check its public
+page and the RSS and JSON feeds. If you use the iOS app, pull down in **Feed**
+to sync the item for offline reading.
+
+You can also [connect an AI app with MCP](/automation/mcp/) and ask it to
+save an unpublished draft for review before publishing.
 
 For a terminal-based coding agent, first [enable API access and connect the
 CLI](/automation/cli/), then ask the agent to use the official
@@ -44,7 +47,7 @@ may use `yarn microfeed` as a shortcut; otherwise it should run the published
 `npx @microfeed/cli` command. You remain responsible for browser authorization
 and approval of destructive actions. Delete or unpublish the test when finished.
 
-Next: [choose between Admin UI, CLI, WebMCP, and MCP server](/content-management/).
+[Compare ways to manage content](/content-management/).
 
 ## Save the local connection
 

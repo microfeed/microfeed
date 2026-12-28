@@ -1,15 +1,14 @@
 ---
 title: Create and edit items
-description: Create, review, and publish items in the Admin UI, or work through the CLI, WebMCP, or remote MCP server.
+description: Create, review, and publish items in the Admin UI, upload media, and manage drafts.
 ---
 
 An **item** is one entry in your channel. Publishing it can create a public web
 page and add an entry to both RSS and JSON feeds.
 
-Manage items through the **Admin UI**, **CLI**, **WebMCP**, or **MCP server**.
-Start with [Choose how to manage content](/content-management/) to
-compare them. The steps below explain how to create and publish in the
-dashboard, followed by examples for working with an agent.
+The steps below cover the dashboard. On iPhone or iPad, you can
+[write a draft in the iOS app](/content-management/ios/) and finish it here.
+You can also [compare other ways to manage content](/content-management/).
 
 ## Create an item
 
