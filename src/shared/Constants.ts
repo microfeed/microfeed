@@ -54,10 +54,11 @@ export const PREDEFINED_SUBSCRIBE_METHODS = {
     enabled: true,
     editable: true,
   },
-  'google podcasts': {
-    name: 'Google Podcasts',
-    type: 'google podcasts',
+  'youtube': {
+    name: 'YouTube',
+    type: 'youtube',
     url: '',
+    // Existing subscribe methods store this path, including renamed Google Podcasts links.
     image: '/assets/brands/subscribe/google.png',
     enabled: true,
     editable: true,
